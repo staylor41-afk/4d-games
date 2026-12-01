@@ -1,0 +1,2316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="engine-web.js"></script>
+<script src="chess-online.js"></script>
+<meta charset="utf-8">
+<title>8D Chess — Visualizer</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#000; overflow:hidden; font-family:'Courier New',monospace; }
+
+#hud {
+  position:fixed; top:14px; left:16px;
+  font-size:11px; line-height:2.0; color:#3a4a6a;
+  pointer-events:none; text-transform:uppercase; letter-spacing:.05em;
+  text-shadow:0 0 8px #0008;
+}
+.val  { color:#0df; font-weight:bold; }
+.cap  { color:#fa0; font-weight:bold; }
+.pid  { font-weight:bold; }
+.dim  { color:#a0f; font-size:13px; font-weight:bold; }
+
+#legend {
+  position:fixed; top:14px; right:16px;
+  font-size:10px; line-height:2.0; color:#2a3858;
+  text-align:right; pointer-events:none;
+}
+#keys {
+  position:fixed; bottom:14px; left:16px;
+  font-size:10px; line-height:1.8; color:#1e2c44;
+  pointer-events:none;
+}
+#status {
+  position:fixed; bottom:14px; right:16px;
+  font-size:10px; line-height:1.8; color:#1e2c44;
+  text-align:right; pointer-events:none;
+}
+#movelog {
+  position:fixed; right:16px; bottom:48px;
+  width:230px; max-height:340px; overflow:hidden;
+  font-size:10px; line-height:1.7; font-family:'Courier New',monospace;
+  pointer-events:none; text-align:right;
+  mask-image:linear-gradient(to bottom, transparent 0%, black 18%);
+  -webkit-mask-image:linear-gradient(to bottom, transparent 0%, black 18%);
+}
+#dl-log {
+  position:fixed; bottom:14px; left:50%; transform:translateX(-50%);
+  background:#050d1c; border:1px solid #1e3868; color:#3a7;
+  padding:4px 14px; font-size:10px; font-family:'Courier New',monospace;
+  cursor:pointer; letter-spacing:.08em; z-index:10;
+  transition: border-color .2s, color .2s;
+}
+#dl-log:hover { border-color:#3a7; color:#6fd; }
+
+/* human-turn banner */
+#human-banner {
+  display:none;
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  background:rgba(0,0,0,0.82); border:1px solid #3a7;
+  padding:18px 36px; text-align:center;
+  font-size:13px; color:#3af; pointer-events:none;
+  letter-spacing:.1em; z-index:20;
+}
+#human-banner.active { display:block; }
+
+/* back-to-menu */
+#menu-btn {
+  position:fixed; top:14px; left:50%; transform:translateX(-50%);
+  background:#050d1c; border:1px solid #1e3060; color:#2a4880;
+  padding:3px 12px; font-size:10px; font-family:'Courier New',monospace;
+  cursor:pointer; letter-spacing:.08em; z-index:10;
+  transition: border-color .2s, color .2s;
+}
+#menu-btn:hover { border-color:#4060a0; color:#5080cc; }
+
+/* ── Slice Panel ─────────────────────────────────────────── */
+#vslice-panel{
+  position:fixed;bottom:0;left:0;right:0;height:280px;
+  background:rgba(4,6,14,0.94);border-top:2px solid #1e3868;
+  display:none;flex-direction:column;z-index:15;
+}
+#vslice-panel.open{display:flex;}
+#vslice-resize{height:7px;cursor:ns-resize;flex-shrink:0;border-bottom:1px solid #1e3060;}
+#vslice-resize:hover{background:rgba(62,207,207,.12);}
+.vslice-cols{display:flex;flex:1;overflow:hidden;min-height:0;}
+.vslice-col{flex:1;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid #1e3060;min-width:0;}
+.vslice-col:last-child{border-right:none;}
+.vsbar{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:2px 5px;background:rgba(3,5,12,.88);border-bottom:1px solid #141c30;flex-shrink:0;min-height:22px;}
+.vsbar .slbl{font-size:9px;color:#2a4070;letter-spacing:.1em;flex-shrink:0;font-family:'Courier New',monospace;}
+.ax-v{font-size:8px;padding:1px 4px;border:1px solid #1e3060;background:none;color:#2a4070;cursor:pointer;font-family:'Courier New',monospace;}
+.live-v{font-size:8px;padding:1px 5px;border:1px solid #1e3060;background:none;color:#2a4070;cursor:pointer;font-family:'Courier New',monospace;margin-left:auto;}
+.live-v.on{border-color:#3ecfcf;color:#3ecfcf;}
+.vstitle{font-size:8px;padding:1px 5px;color:#2a4070;font-family:'Courier New',monospace;flex-shrink:0;border-bottom:1px solid #141c30;}
+.vscwrap{flex:1;position:relative;overflow:hidden;min-height:0;}
+.vscwrap canvas{position:absolute;top:0;left:0;display:block;}
+.vfixrow{display:flex;align-items:center;gap:2px;}
+#slice-toggle{
+  position:fixed;top:14px;left:50%;transform:translateX(-50%) translateX(68px);
+  background:#050d1c;border:1px solid #1e3060;color:#2a4880;
+  padding:3px 10px;font-size:10px;font-family:'Courier New',monospace;
+  cursor:pointer;letter-spacing:.08em;z-index:10;
+  transition:border-color .2s,color .2s;
+}
+#slice-toggle:hover,#slice-toggle.on{border-color:#3ecfcf;color:#3ecfcf;}
+
+/* ── Settings Button ─────────────────────────────────────── */
+#settings-btn{
+  position:fixed;top:14px;left:50%;transform:translateX(-50%) translateX(138px);
+  background:#050d1c;border:1px solid #1e3060;color:#2a4880;
+  padding:3px 10px;font-size:10px;font-family:'Courier New',monospace;
+  cursor:pointer;letter-spacing:.08em;z-index:10;
+  transition:border-color .2s,color .2s;
+}
+#settings-btn:hover,#settings-btn.on{border-color:#a060f0;color:#c080ff;}
+
+/* ── Settings Panel ──────────────────────────────────────── */
+#settings-panel{
+  display:none;position:fixed;top:50%;right:20px;transform:translateY(-50%);
+  background:rgba(2,4,16,0.97);border:1px solid #a060f0;
+  padding:16px 20px;min-width:260px;z-index:25;
+  font-size:11px;font-family:'Courier New',monospace;letter-spacing:.06em;
+}
+#settings-panel.active{display:block;}
+#settings-title{font-size:12px;color:#c080ff;letter-spacing:.15em;margin-bottom:12px;text-align:center;}
+.stabs{display:flex;gap:4px;margin-bottom:14px;}
+.stab{flex:1;background:none;border:1px solid #3a3060;color:#5a4080;
+  font-family:'Courier New',monospace;font-size:9px;padding:3px 0;cursor:pointer;letter-spacing:.08em;}
+.stab.active{border-color:#a060f0;color:#c080ff;}
+.stab-content{display:none;}
+.stab-content.active{display:block;}
+.setting-row{display:flex;align-items:center;justify-content:space-between;margin:10px 0 3px;}
+.setting-label{color:#7a6090;letter-spacing:.08em;font-size:10px;}
+.setting-toggle{background:none;border:1px solid #3a3060;color:#5a4080;
+  font-family:'Courier New',monospace;font-size:9px;padding:2px 8px;cursor:pointer;
+  letter-spacing:.08em;min-width:36px;transition:border-color .15s,color .15s;}
+.setting-toggle.on{border-color:#a060f0;color:#c080ff;}
+.setting-desc{color:#3a3060;font-size:9px;line-height:1.5;margin-bottom:8px;}
+.setting-note{color:#3a3060;font-size:9px;margin-top:14px;border-top:1px solid #1e1030;padding-top:8px;}
+#settings-close{position:absolute;top:6px;right:8px;background:none;border:none;
+  color:#5a4080;font-size:14px;cursor:pointer;font-family:'Courier New',monospace;padding:0 4px;}
+#settings-close:hover{color:#c080ff;}
+.personality-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0;}
+.pers-badge{border:1px solid #2a2050;color:#4a3070;font-size:8px;padding:3px 6px;text-align:center;letter-spacing:.06em;}
+.pers-badge.on{border-color:#a060f0;color:#c080ff;background:rgba(160,96,240,.08);}
+
+/* ── LZ Targeting Box ───────────────────────────────────── */
+#lz-target{
+  display:none;
+  position:fixed;top:50%;right:20px;transform:translateY(-50%);
+  background:rgba(2,6,20,0.95);border:1px solid #3ecfcf;
+  padding:14px 18px;min-width:190px;z-index:25;
+  font-size:11px;font-family:'Courier New',monospace;
+  letter-spacing:.06em;pointer-events:auto;
+}
+#lz-target.active{display:block;}
+#lz-sym{font-size:32px;display:block;text-align:center;margin-bottom:10px;}
+.lz-row{color:#3a4a6a;margin:3px 0;line-height:1.6;}
+.lz-val{color:#0df;font-weight:bold;}
+.lz-pid-swatch{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle;}
+#lz-zoom-btn{
+  margin-top:12px;width:100%;background:none;border:1px solid #3ecfcf;
+  color:#0df;font-family:'Courier New',monospace;font-size:10px;
+  padding:5px 8px;cursor:pointer;letter-spacing:.08em;
+  transition:background .15s;
+}
+#lz-zoom-btn:hover{background:rgba(62,207,207,.15);}
+#lz-close{
+  position:absolute;top:6px;right:8px;background:none;border:none;
+  color:#3a4a6a;font-size:14px;cursor:pointer;font-family:'Courier New',monospace;
+  padding:0 4px;
+}
+#lz-close:hover{color:#0df;}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <span class="dim" id="h-title">ND CHESS</span><br>
+  <span style="color:#334">TURN ···</span> <span class="val" id="h-turn">—</span><br>
+  <span style="color:#334">PLAYER ·</span> <span class="pid" id="h-pid">—</span><br>
+  <span style="color:#334">PIECES ·</span> <span class="val" id="h-pcs">—</span><br>
+  <span style="color:#334">ALIVE ··</span> <span class="val" id="h-alive">—</span><span style="color:#334" id="h-np-label"></span><br>
+  <span style="color:#334">CAPTURES</span> <span class="cap"  id="h-caps">0</span><br>
+  <span style="color:#334;cursor:pointer" id="h-alliance-label" onclick="toggleAllianceHud()"
+        title="Click to expand / collapse the alliance list">ALLIANCE</span> <span class="val" id="h-alliance">—</span><br>
+  <span style="color:#334">MARKED ··</span> <span class="val" id="h-cain" style="color:#a33">—</span><br>
+  <span style="color:#334">T/SEC ··</span> <span class="val" id="h-tps">—</span><br>
+  <span style="color:#334">ORBIT ··</span> <span class="val" id="h-orbit" style="color:#3af">ON</span><br>
+  <span style="color:#334" id="gp-row" style="display:none">GAMEPAD ·</span><span class="val" id="h-gp" style="display:none"></span>
+</div>
+
+<div id="legend">
+  <span style="color:#1e3060">── LAYOUT ──────</span><br>
+  X·Y = board square<br>
+  Z·· = board height<br>
+  <span id="leg-extra"></span>
+  <br>
+  <span style="color:#1e3060">── SYMBOLS ─────</span><br>
+  ♚ King &nbsp; ♛ Queen<br>
+  ♜ Rook &nbsp; ♝ Bishop<br>
+  ♞ Knight ♟ Pawn
+</div>
+
+<div id="keys">
+  ↑↓←→ strafe · Z/X up/down · C=fly in · drag rotate · scroll zoom<br>
+  R=orbit · T/Y/U zoom levels · click piece (human turn)<br>
+  🎮 LS=spin board · RS=look · RB/ZR=fly in · A=speed
+</div>
+<div id="movelog"></div>
+<div id="status">⬤ initializing…</div>
+<button id="dl-log" title="Download full move log as CSV">⬇ LOG</button>
+<button id="dl-armies" title="Download army compositions as CSV">⬇ ARMIES</button>
+<button id="menu-btn" onclick="SPECTATE && window.eightdDesktop?.switchToView ? window.eightdDesktop.switchToView('dash') : (window.location.href='start.html')">← MENU</button>
+<button id="slice-toggle" onclick="toggleSlices()">⊞ SLICE</button>
+<button id="settings-btn" onclick="toggleSettings()">⚙ SETTINGS</button>
+
+<!-- Settings Panel -->
+<div id="settings-panel">
+  <button id="settings-close" onclick="toggleSettings()">✕</button>
+  <div id="settings-title">⚙ SETTINGS</div>
+  <div class="stabs">
+    <button class="stab active" onclick="switchTab('general',this)">GENERAL</button>
+    <button class="stab" onclick="switchTab('personalities',this)">PERSONAS</button>
+    <button class="stab" onclick="switchTab('armies',this)">ARMIES</button>
+  </div>
+
+  <div class="stab-content active" id="stab-general">
+    <div class="setting-row">
+      <span class="setting-label">PERSONALITIES</span>
+      <button class="setting-toggle on" id="tog-personalities" onclick="toggleConfig('personalities_enabled',this)">ON</button>
+    </div>
+    <div class="setting-desc">Each player gets a unique strategic personality affecting capture aggression, king-hunting, and risk tolerance.</div>
+    <div class="setting-row">
+      <span class="setting-label">REGICIDE MODE</span>
+      <button class="setting-toggle on" id="tog-regicide" onclick="toggleConfig('regicide_enabled',this)">ON</button>
+    </div>
+    <div class="setting-desc">When ≤32 players remain, non-pawn pieces exclusively hunt enemy kings to break late-game stalemates.</div>
+    <div class="setting-row">
+      <span class="setting-label">REGICIDE THRESHOLD</span>
+      <span id="reg-threshold-val" style="color:#c080ff;font-size:10px;">32</span>
+    </div>
+    <input type="range" min="8" max="64" value="32" id="reg-threshold"
+      style="width:100%;accent-color:#a060f0;margin:4px 0 8px;"
+      oninput="updateThreshold(this.value)">
+  </div>
+
+  <div class="stab-content" id="stab-personalities">
+    <div class="setting-desc" style="margin-bottom:8px;">Personality cycle applied per player (repeating):</div>
+    <div class="personality-grid" id="pers-grid"></div>
+    <div class="setting-desc" style="margin-top:8px;">
+      <b style="color:#7a6090">AGGRESSIVE</b> — high capture rate, strong king-hunt, low self-preservation<br>
+      <b style="color:#7a6090">DEFENSIVE</b> — cautious captures, king safety priority<br>
+      <b style="color:#7a6090">POSITIONAL</b> — strongest king-hunt, high advancement<br>
+      <b style="color:#7a6090">BALANCED</b> — standard weights<br>
+      <b style="color:#7a6090">GAMBLER</b> — highest capture aggression, ignores self-preservation<br>
+      <b style="color:#7a6090">ALLIANCE</b> — players may form temporary pacts (shown top-left); allies never attack each other and focus-fire the same weak target, spoils from a joint king capture split evenly, and a capture between allies or an uneven split dissolves the pact. A player who betrays a pact earns a Cain point (MARKED, top-left) — every point makes others less willing to ally with them for the rest of the game
+    </div>
+  </div>
+
+  <div class="stab-content" id="stab-armies">
+    <div class="setting-desc">Army setup coming soon — configure piece distributions, enable/disable fairy pieces, choose rotation mode.</div>
+  </div>
+
+  <div class="setting-note">Changes apply on next new game.</div>
+</div>
+<div id="vslice-panel">
+  <div id="vslice-resize"></div>
+  <div class="vslice-cols" id="vslice-cols"></div>
+</div>
+
+<div id="human-banner">
+  <span id="banner-text">YOUR TURN — click a piece</span>
+</div>
+
+<div id="lz-target">
+  <button id="lz-close">✕</button>
+  <span id="lz-sym">♚</span>
+  <div class="lz-row">TYPE &nbsp;·· <span class="lz-val" id="lz-type">—</span></div>
+  <div class="lz-row">PLAYER · <span class="lz-val" id="lz-pid-val">—</span></div>
+  <div class="lz-row">PIECES · <span class="lz-val" id="lz-pcount">—</span></div>
+  <div class="lz-row">STATUS · <span class="lz-val" id="lz-status">—</span></div>
+  <button id="lz-zoom-btn">ZOOM TO KING ♚</button>
+</div>
+
+<script type="importmap">
+{ "imports": {
+    "three":         "https://cdn.jsdelivr.net/npm/three@0.163/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE        from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ═══════════════════════════════════════════════════════════
+// URL PARAMS → CONFIG
+// ═══════════════════════════════════════════════════════════
+const params      = new URLSearchParams(location.search);
+const NDIM        = Math.min(8, Math.max(2, parseInt(params.get('dims') || '8')));
+const HUMAN_COUNT = Math.max(0, parseInt(params.get('humans') || '0'));
+const NP          = 1 << (NDIM - 1);          // 2^(NDIM-1)
+let   GAME_ID     = `vis${NDIM}d`;
+const HUMAN_PLAYERS = new Set(Array.from({length: Math.min(HUMAN_COUNT, NP)}, (_,i) => i));
+
+// SPECTATE mode: passive observer of the genetic runner's active game.
+// Activated by ?spectate=1 (set by the Electron BrowserView).
+// Uses /api/ prefix so the Electron file-server proxies to the correct engine port.
+const SPECTATE = params.get('spectate') === '1';
+const ENGINE   = SPECTATE ? '/api' : 'http://127.0.0.1:8766';
+// Optional ?game_id= pins the spectator to one exact game — used by the New
+// Sim "game picker" when PARALLEL_GAMES>1 makes several games live at once.
+// Without it, the old auto-discovery ("whichever game /dashboard reports as
+// active") is unchanged.
+const PINNED_GAME_ID = params.get('game_id') || null;
+const BSIZE    = 8;
+const DRAW_FPS = 4;
+
+document.getElementById('h-title').textContent   = `${NDIM}D CHESS`;
+document.getElementById('h-alive').textContent   = NP;
+document.getElementById('h-np-label').textContent = `/${NP}`;
+
+// ── Legend extras ──────────────────────────────────────────
+{
+  const extras = {
+    4: 'W·· = cube in row',
+    5: 'W·· = cube in row<br>V·· = floor/level',
+    6: 'W·U = cube in floor<br>V·· = floor in bldg',
+    7: 'W·U = cube in floor<br>V·· = floor in bldg<br>T·· = bldg in strip',
+    8: 'W·U = cube in floor<br>V·· = floor in bldg<br>T·S = bldg in city',
+  };
+  document.getElementById('leg-extra').innerHTML = extras[NDIM] || '';
+}
+
+// ═══════════════════════════════════════════════════════════
+// LAYOUT CONSTANTS
+// ═══════════════════════════════════════════════════════════
+const CELL       = 1;
+const CUBE_GAP   = 4;
+const FLOOR_GAP  = 10;
+const BLDG_GAP   = 32;
+const CUBE_STEP  = BSIZE*CELL + CUBE_GAP;           // 12
+const FLOOR_STEP = BSIZE*CELL + FLOOR_GAP;          // 18
+const BLDG_STEP  = BSIZE*CUBE_STEP + BLDG_GAP;     // 128
+const CUBE_SPAN  = (BSIZE-1)*CELL;                  // 7
+const FLOOR_SPAN = (BSIZE-1)*CUBE_STEP + CUBE_SPAN; // 91
+const BLDG_H     = (BSIZE-1)*FLOOR_STEP + CUBE_SPAN;// 133
+const CITY_W     = (BSIZE-1)*BLDG_STEP  + FLOOR_SPAN;// 987
+
+// World extents per dim
+const EXT_X = NDIM<=3 ? CUBE_SPAN : NDIM<=6 ? FLOOR_SPAN : CITY_W;
+const EXT_Y = NDIM<=2 ? 0.5 : NDIM<=4 ? CUBE_SPAN : BLDG_H;
+const EXT_Z = NDIM<=5 ? CUBE_SPAN : NDIM<=7 ? FLOOR_SPAN : CITY_W;
+const CX = EXT_X/2, CY = EXT_Y/2, CZ = EXT_Z/2;
+const MAX_EXT = Math.max(EXT_X, EXT_Y, EXT_Z);
+
+// ── Projection ─────────────────────────────────────────────
+function proj(c) {
+  return [
+    c[0]*CELL + (NDIM>3 ? c[3]*CUBE_STEP : 0) + (NDIM>6 ? c[6]*BLDG_STEP : 0),
+    (NDIM>2  ? c[2]*CELL : 0) + (NDIM>4  ? c[4]*FLOOR_STEP : 0),
+    c[1]*CELL + (NDIM>5  ? c[5]*CUBE_STEP : 0) + (NDIM>7 ? c[7]*BLDG_STEP : 0),
+  ];
+}
+
+// ═══════════════════════════════════════════════════════════
+// COLORS  — 8 perceptually-distinct hues × 16 S/L tiers
+//           bit-reversal on tier index keeps consecutive
+//           players maximally apart in lightness/saturation
+// ═══════════════════════════════════════════════════════════
+const PCOL = (() => {
+  // 8 hues in opposite-pair order: red/blue, green/magenta,
+  // yellow-green/purple, teal/orange — maximally distinct
+  const H = [5, 215, 125, 308, 75, 265, 168, 32];
+  // 16 S/L tiers spanning vivid↔muted and dark↔light
+  // Lightness capped at 0.60 — additive blending turns high-L into washed-out white.
+  // Saturation ≥ 0.80 across all tiers so nothing goes grey.
+  const SL = [
+    [1.00, 0.55],  //  0: vivid mid
+    [0.85, 0.60],  //  1: bright saturated
+    [1.00, 0.38],  //  2: deep vivid dark
+    [0.90, 0.52],  //  3: vivid medium-bright
+    [0.85, 0.58],  //  4: rich light
+    [0.95, 0.30],  //  5: very dark vivid
+    [0.88, 0.56],  //  6: vivid medium-light
+    [0.80, 0.48],  //  7: balanced medium
+    [0.82, 0.36],  //  8: dark saturated
+    [1.00, 0.44],  //  9: vivid medium-dark
+    [0.80, 0.54],  // 10: soft saturated
+    [0.88, 0.42],  // 11: rich medium-dark
+    [0.82, 0.58],  // 12: warm saturated light
+    [0.85, 0.40],  // 13: medium-dark saturated
+    [0.80, 0.50],  // 14: medium saturated
+    [0.92, 0.34],  // 15: dark rich
+  ];
+  // 4-bit reversal so tier groups are maximally spread
+  function brev4(n) { return ((n&1)<<3)|((n&2)<<1)|((n&4)>>1)|((n&8)>>3); }
+  return Array.from({length: NP}, (_, p) => {
+    const hi = p % 8;                          // cycle through 8 hues
+    const ti = brev4(Math.floor(p / 8) % 16); // bit-reversed tier
+    return new THREE.Color().setHSL(H[hi] / 360, SL[ti][0], SL[ti][1]);
+  });
+})();
+
+// ═══════════════════════════════════════════════════════════
+// PIECE SYMBOLS & SIZES  (scaled larger for fewer players)
+// ═══════════════════════════════════════════════════════════
+const PIECE_SYM  = {P:'♟', R:'♜', N:'♞', B:'♝', Q:'♛', K:'♚', S:'⛉', Z:'☗', G:'⬡', H:'⬢'};
+const TYPE_MAP   = {Pawn:'P',Rook:'R',Knight:'N',Bishop:'B',Queen:'Q',King:'K',SuperKnight:'S',Zebra:'Z',Knightrider:'G',Zebrarider:'H',
+                    P:'P',R:'R',N:'N',B:'B',Q:'Q',K:'K',S:'S',Z:'Z',G:'G',H:'H'};
+const PIECE_TYPES = ['P','R','N','B','Q','K','S','Z','G','H'];
+const SM_raw = Math.sqrt(128/NP);  // larger for fewer players
+// For dims ≤ 4 the within-slice cell spacing is CUBE_SPAN=7, so cap against
+// that rather than the full board extent (which is 91 in 4D, giving pieces
+// that are far too large). For dims ≥ 5 use the full extent as before.
+const SM_ext = NDIM <= 4 ? CUBE_SPAN : MAX_EXT;
+const SM_coef = NDIM <= 4 ? 0.30 : 0.20;  // 4D needs slightly larger pieces
+const SM = Math.min(SM_raw, Math.max(0.15, SM_ext * SM_coef / 6.0));
+const PIECE_SIZE = {P:2.2*SM, R:3.2*SM, N:3.2*SM, B:3.2*SM, Q:4.8*SM, K:6.0*SM};
+const TYPE_MAX   = {P:Math.min(130000,NP*1020), R:Math.min(2000,NP*16),
+                    N:Math.min(2000,NP*16), B:Math.min(2000,NP*16),
+                    Q:Math.min(1200,NP*10), K:Math.min(200,NP*2)};
+
+// 256px (was 96) so a piece stays crisp when the camera is close and the
+// sprite covers far more than 96 screen pixels — at 96 it was being magnified
+// and going soft. Power-of-two keeps mipmapping valid.
+function makeSymTex(sym, sz=256) {
+  const cv = document.createElement('canvas'); cv.width=cv.height=sz;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(sz/2,sz/2,0,sz/2,sz/2,sz*0.48);
+  g.addColorStop(0,'rgba(255,255,255,0.18)'); g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,sz,sz);
+  ctx.font=`${Math.floor(sz*0.74)}px "Segoe UI Symbol","Apple Symbols","Noto Chess",serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  // Shadow blur is in canvas pixels, so it must scale with sz or it becomes a
+  // hairline at 256 and loses the glow the piece reads by.
+  ctx.shadowColor='rgba(255,255,255,0.55)'; ctx.shadowBlur=sz*0.104;
+  ctx.fillStyle='rgba(255,255,255,0.96)'; ctx.fillText(sym,sz/2,sz/2+sz*0.021);
+  const t = new THREE.CanvasTexture(cv);
+  // Trilinear + anisotropic filtering: without mipmaps, thousands of distant
+  // sprites shimmer and crawl as the camera moves; anisotropy keeps them
+  // legible at grazing angles, which is most of this board.
+  t.minFilter    = THREE.LinearMipmapLinearFilter;
+  t.magFilter    = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy   = renderer.capabilities.getMaxAnisotropy();
+  t.needsUpdate  = true;
+  return t;
+}
+
+// ═══════════════════════════════════════════════════════════
+// THREE.JS SCENE
+// ═══════════════════════════════════════════════════════════
+// Antialiasing on: the board is mostly thin wireframe lines, which alias badly
+// without it. Cost is modest next to the ~100k point sprites already drawn.
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+
+// Render at the display's true pixel density. This used to be capped at 1.5,
+// which on a HiDPI screen meant rendering BELOW native resolution and letting
+// the browser upscale — the single biggest cause of the soft, muddy look at
+// fullscreen. Capped at 2 rather than uncapped so a 3x/4x display doesn't
+// quietly quadruple the fill cost on a 100k-sprite scene.
+const MAX_DPR = 2;
+function applyRenderSize(){
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.domElement.style.width  = innerWidth + 'px';
+  renderer.domElement.style.height = innerHeight + 'px';
+}
+applyRenderSize();
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x010308);
+const fogNear = MAX_EXT * 0.55, fogFar = MAX_EXT * 2.8;
+scene.fog = NDIM > 2 ? new THREE.Fog(0x010308, fogNear, fogFar) : null;
+
+// World pivot — left-stick "board rotation" spins worldPivot around the
+// scene centre (CX,CY,CZ) while the camera orbit (right stick) remains
+// independent.  worldContent is a child group offset by -centre so that
+// all geometry added at its original positions still appears correctly;
+// rotating worldPivot then orbits everything around (CX,CY,CZ).
+const worldPivot   = new THREE.Group();
+const worldContent = new THREE.Group();
+worldContent.position.set(-CX, -CY, -CZ);
+worldPivot.position.set(CX, CY, CZ);
+worldPivot.add(worldContent);
+scene.add(worldPivot);
+let gpCityRotY = 0, gpCityRotX = 0;
+
+const camera = new THREE.PerspectiveCamera(52, innerWidth/innerHeight, 0.1, MAX_EXT*5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(CX, CY, CZ);
+controls.enableDamping   = true;
+controls.dampingFactor   = 0.07;
+controls.autoRotate      = true;
+controls.autoRotateSpeed = Math.max(0.08, 0.35 - NDIM*0.04);
+controls.minDistance     = MAX_EXT * 0.01;
+controls.maxDistance     = MAX_EXT * 3.5;
+
+function resetCam() {
+  camera.position.set(CX - MAX_EXT*0.4, CY + MAX_EXT*0.32, CZ + MAX_EXT*0.62);
+  controls.target.set(CX, CY, CZ);
+  controls.update();
+  // Also reset city rotation
+  gpCityRotY = 0; gpCityRotX = 0;
+  worldPivot.rotation.set(0, 0, 0);
+}
+resetCam();
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  // Re-apply pixel ratio, not just size: entering fullscreen or dragging the
+  // window to a monitor with a different density changes devicePixelRatio, and
+  // leaving it stale is what made fullscreen look softer than the panel view.
+  applyRenderSize();
+  dirty = true;
+});
+// devicePixelRatio changes (monitor swap, OS zoom) don't always fire `resize`.
+if(window.matchMedia){
+  const dprWatch = () => {
+    applyRenderSize(); dirty = true;
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      .addEventListener('change', dprWatch, {once:true});
+  };
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+    .addEventListener('change', dprWatch, {once:true});
+}
+
+// ═══════════════════════════════════════════════════════════
+// WIREFRAMES (dynamic per NDIM)
+// ═══════════════════════════════════════════════════════════
+function addBox(v,x0,y0,z0,x1,y1,z1){
+  v.push(x0,y0,z0,x1,y0,z0, x1,y0,z0,x1,y0,z1, x1,y0,z1,x0,y0,z1, x0,y0,z1,x0,y0,z0,
+         x0,y1,z0,x1,y1,z0, x1,y1,z0,x1,y1,z1, x1,y1,z1,x0,y1,z1, x0,y1,z1,x0,y1,z0,
+         x0,y0,z0,x0,y1,z0, x1,y0,z0,x1,y1,z0, x1,y0,z1,x1,y1,z1, x0,y0,z1,x0,y1,z1);
+}
+function mkLines(verts, color, opacity) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts),3));
+  return new THREE.LineSegments(g,
+    new THREE.LineBasicMaterial({color, transparent:true, opacity, depthWrite:false}));
+}
+
+function buildWireframes() {
+  const bV=[], fV=[];
+
+  if (NDIM === 2) {
+    // Checkerboard tiles
+    for (let x=0;x<8;x++) for (let z=0;z<8;z++) {
+      const geo = new THREE.PlaneGeometry(CELL*0.96, CELL*0.96);
+      const mat = new THREE.MeshBasicMaterial({
+        color:(x+z)%2===0?0x0a1628:0x162444, transparent:true, opacity:0.65, depthWrite:false,
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.x=-Math.PI/2; m.position.set(x+0.5, 0, z+0.5); worldContent.add(m);
+    }
+    // Grid lines
+    const gV=[];
+    for(let i=0;i<=8;i++){gV.push(i*CELL,0,0,i*CELL,0,8*CELL);gV.push(0,0,i*CELL,8*CELL,0,i*CELL);}
+    worldContent.add(mkLines(gV,0x1a3060,0.55));
+    // Board border
+    addBox(bV,-0.15,-0.05,-0.15, 8*CELL+0.15,0.05,8*CELL+0.15);
+
+  } else if (NDIM === 3) {
+    // Cube outline
+    addBox(bV,-0.1,-0.1,-0.1, CUBE_SPAN+0.1,CUBE_SPAN+0.1,CUBE_SPAN+0.1);
+    // Z-level planes
+    for(let z=0;z<BSIZE;z++) addBox(fV, 0,z*CELL,0, CUBE_SPAN,z*CELL+0.05,CUBE_SPAN);
+    // Bottom grid
+    const gV=[];
+    for(let i=0;i<=8;i++){gV.push(i*CELL,0,0,i*CELL,0,BSIZE*CELL);gV.push(0,0,i*CELL,BSIZE*CELL,0,i*CELL);}
+    worldContent.add(mkLines(gV,0x061830,0.40));
+
+  } else if (NDIM === 4) {
+    // 8 cubes in a row, cube labels, rail box
+    for(let w=0;w<BSIZE;w++) addBox(bV, w*CUBE_STEP,0,0, w*CUBE_STEP+CUBE_SPAN,CUBE_SPAN,CUBE_SPAN);
+    addBox(fV, -0.5,-0.5,-0.5, FLOOR_SPAN+0.5,CUBE_SPAN+0.5,CUBE_SPAN+0.5);
+    // Checkered floor tiles inside each W-slice cube
+    for(let w=0;w<BSIZE;w++) {
+      const ox = w*CUBE_STEP;
+      for(let x=0;x<BSIZE;x++) for(let z=0;z<BSIZE;z++) {
+        const geo = new THREE.PlaneGeometry(CELL*0.97, CELL*0.97);
+        const mat = new THREE.MeshBasicMaterial({
+          color:(x+z)%2===0?0x060e1a:0x0e1f38, transparent:true, opacity:0.75, depthWrite:false,
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.rotation.x = -Math.PI/2;
+        m.position.set(ox + x*CELL + 0.5, -0.01, z*CELL + 0.5);
+        worldContent.add(m);
+      }
+    }
+    // Cube labels
+    for(let w=0;w<BSIZE;w++){
+      const sp = makeLabel(`W=${w}`);
+      sp.position.set(w*CUBE_STEP+CUBE_SPAN/2, CUBE_SPAN+3.5, CUBE_SPAN/2);
+      worldContent.add(sp);
+    }
+
+  } else if (NDIM === 5) {
+    // Wall of W×V cubes (8×8), single deep
+    addBox(bV, 0,0,0, FLOOR_SPAN,BLDG_H,CUBE_SPAN);
+    for(let v=0;v<BSIZE;v++) addBox(fV, 0,v*FLOOR_STEP,0, FLOOR_SPAN,v*FLOOR_STEP+CUBE_SPAN,CUBE_SPAN);
+    const cV=[];
+    for(let v=0;v<BSIZE;v++) for(let w=0;w<BSIZE;w++)
+      addBox(cV, w*CUBE_STEP,v*FLOOR_STEP,0, w*CUBE_STEP+CUBE_SPAN,v*FLOOR_STEP+CUBE_SPAN,CUBE_SPAN);
+    worldContent.add(mkLines(cV,0x061830,0.30));
+
+  } else if (NDIM === 6) {
+    // One building
+    addBox(bV, 0,0,0, FLOOR_SPAN,BLDG_H,FLOOR_SPAN);
+    for(let v=0;v<BSIZE;v++) addBox(fV, 0,v*FLOOR_STEP,0, FLOOR_SPAN,v*FLOOR_STEP+CUBE_SPAN,FLOOR_SPAN);
+    // Cube grid (sync, 512 cubes)
+    const cV=[];
+    for(let v=0;v<BSIZE;v++) for(let w=0;w<BSIZE;w++) for(let u=0;u<BSIZE;u++)
+      addBox(cV, w*CUBE_STEP,v*FLOOR_STEP,u*CUBE_STEP, w*CUBE_STEP+CUBE_SPAN,v*FLOOR_STEP+CUBE_SPAN,u*CUBE_STEP+CUBE_SPAN);
+    worldContent.add(mkLines(cV,0x06121e,0.28));
+
+  } else if (NDIM === 7) {
+    // Strip of 8 buildings (T)
+    for(let t=0;t<BSIZE;t++){
+      const bx=t*BLDG_STEP;
+      addBox(bV, bx,0,0, bx+FLOOR_SPAN,BLDG_H,FLOOR_SPAN);
+      for(let v=0;v<BSIZE;v++) addBox(fV, bx,v*FLOOR_STEP,0, bx+FLOOR_SPAN,v*FLOOR_STEP+CUBE_SPAN,FLOOR_SPAN);
+    }
+
+  } else { // 8D
+    // 8×8 city
+    for(let t=0;t<BSIZE;t++) for(let s=0;s<BSIZE;s++){
+      const bx=t*BLDG_STEP, bz=s*BLDG_STEP;
+      addBox(bV, bx,0,bz, bx+FLOOR_SPAN,BLDG_H,bz+FLOOR_SPAN);
+      for(let v=0;v<BSIZE;v++) addBox(fV, bx,v*FLOOR_STEP,bz, bx+FLOOR_SPAN,v*FLOOR_STEP+CUBE_SPAN,bz+FLOOR_SPAN);
+    }
+  }
+
+  if (bV.length) worldContent.add(mkLines(bV, 0x2060cc, NDIM<=4?0.92:0.72));
+  if (fV.length) worldContent.add(mkLines(fV, 0x0f2a66, NDIM<=4?0.55:0.40));
+}
+
+// Async cube grid for 7D/8D (too large to do sync)
+async function addCubeGrid() {
+  if (NDIM < 7) return;
+  const cV = [], yield_ = ()=>new Promise(r=>setTimeout(r,0));
+  const tMax = NDIM>=8 ? BSIZE : BSIZE;
+  const sMax = NDIM>=8 ? BSIZE : 1;
+  for(let t=0;t<tMax;t++){
+    for(let s=0;s<sMax;s++){
+      const bx=t*BLDG_STEP, bz=s*BLDG_STEP;
+      for(let v=0;v<BSIZE;v++) for(let w=0;w<BSIZE;w++) for(let u=0;u<BSIZE;u++)
+        addBox(cV, bx+w*CUBE_STEP,v*FLOOR_STEP,bz+u*CUBE_STEP,
+                   bx+w*CUBE_STEP+CUBE_SPAN,v*FLOOR_STEP+CUBE_SPAN,bz+u*CUBE_STEP+CUBE_SPAN);
+    }
+    await yield_();
+  }
+  worldContent.add(mkLines(cV, 0x06121e, 0.18));
+}
+
+function makeLabel(text) {
+  const cv = document.createElement('canvas'); cv.width=64; cv.height=24;
+  const ctx = cv.getContext('2d');
+  ctx.font='bold 14px "Courier New",monospace'; ctx.fillStyle='rgba(60,120,220,0.8)';
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(text,32,12);
+  const tex = new THREE.CanvasTexture(cv); tex.needsUpdate=true;
+  const sp  = new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(8,3,1); return sp;
+}
+
+// ═══════════════════════════════════════════════════════════
+// PIECE POINTS
+// ═══════════════════════════════════════════════════════════
+const symTex={}, ptsObj={};
+
+function initPiecePoints() {
+  for (const t of PIECE_TYPES) {
+    const mx  = TYPE_MAX[t];
+    const pos = new Float32Array(mx*3);
+    const col = new Float32Array(mx*3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color',   new THREE.BufferAttribute(col,3).setUsage(THREE.DynamicDrawUsage));
+    geo.setDrawRange(0,0);
+    symTex[t] = makeSymTex(PIECE_SYM[t]);
+    const mat = new THREE.PointsMaterial({
+      size:PIECE_SIZE[t], map:symTex[t], vertexColors:true, transparent:true,
+      alphaTest:0.04, sizeAttenuation:true, depthWrite:false,
+    });
+    const pts = new THREE.Points(geo, mat);
+    worldContent.add(pts);
+    ptsObj[t] = {pts, pos, col, n:0};
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TRAIL SYSTEM  — one LineSegments + one Points, single shared ring-buffer
+// ═══════════════════════════════════════════════════════════
+// Trail life scales down with player count so fast games don't flood:
+//   2 players → 10 s   |   128 players → ~2.5 s
+const TRAIL_LIFE = Math.min(10000, Math.max(2500, 10000 / Math.sqrt(NP/2)));
+const TRAIL_MAX  = 600;   // hard cap on stored segments
+
+// Ring buffer: each entry is [fx,fy,fz, tx,ty,tz, r,g,b, bornMs]
+const trailBuf = [];
+
+// ── Line geometry (from → to) ──────────────────────────────
+const trlLPos = new Float32Array(TRAIL_MAX * 6);   // 2 verts × 3
+const trlLCol = new Float32Array(TRAIL_MAX * 6);
+const trlLGeo = new THREE.BufferGeometry();
+trlLGeo.setAttribute('position', new THREE.BufferAttribute(trlLPos,3).setUsage(THREE.DynamicDrawUsage));
+trlLGeo.setAttribute('color',    new THREE.BufferAttribute(trlLCol,3).setUsage(THREE.DynamicDrawUsage));
+trlLGeo.setDrawRange(0,0);
+worldContent.add(new THREE.LineSegments(trlLGeo, new THREE.LineBasicMaterial({
+  vertexColors:true, transparent:true, opacity:1.0,
+  depthWrite:false, blending:THREE.AdditiveBlending,
+})));
+
+// ── Ghost-origin dots (small glow at "from" square) ─────────
+const trlDPos = new Float32Array(TRAIL_MAX * 3);
+const trlDCol = new Float32Array(TRAIL_MAX * 3);
+const trlDGeo = new THREE.BufferGeometry();
+trlDGeo.setAttribute('position', new THREE.BufferAttribute(trlDPos,3).setUsage(THREE.DynamicDrawUsage));
+trlDGeo.setAttribute('color',    new THREE.BufferAttribute(trlDCol,3).setUsage(THREE.DynamicDrawUsage));
+trlDGeo.setDrawRange(0,0);
+// Re-use the piece symbol texture for origin ghost (same art, just dimmer)
+const _trailDotTex = (() => {
+  const cv=document.createElement('canvas'); cv.width=cv.height=32;
+  const ctx=cv.getContext('2d');
+  const g=ctx.createRadialGradient(16,16,0,16,16,14);
+  g.addColorStop(0,'rgba(255,255,255,0.9)'); g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,32,32);
+  const t=new THREE.CanvasTexture(cv); t.needsUpdate=true; return t;
+})();
+worldContent.add(new THREE.Points(trlDGeo, new THREE.PointsMaterial({
+  size: PIECE_SIZE.P * 0.6, map:_trailDotTex, vertexColors:true,
+  transparent:true, alphaTest:0.01, sizeAttenuation:true,
+  depthWrite:false, blending:THREE.AdditiveBlending,
+})));
+
+function addTrail(from, to, pid) {
+  const [fx,fy,fz] = proj(from);
+  const [tx,ty,tz] = proj(to);
+  const c = PCOL[pid];
+  trailBuf.push({fx,fy,fz, tx,ty,tz, r:c.r, g:c.g, b:c.b, born:Date.now()});
+  if (trailBuf.length > TRAIL_MAX) trailBuf.shift();
+  dirty = true;
+}
+
+function updateTrails() {
+  const now = Date.now();
+  // Expire oldest entries (buffer is time-ordered, so trim from front)
+  while (trailBuf.length > 0 && now - trailBuf[0].born > TRAIL_LIFE) trailBuf.shift();
+
+  const n = trailBuf.length;
+  for (let i=0; i<n; i++) {
+    const tr = trailBuf[i];
+    const t  = (now - tr.born) / TRAIL_LIFE;   // 0=fresh → 1=expired
+    const a  = (1-t)*(1-t);                     // quadratic ease-out
+
+    // Line: dim "from" end, bright "to" end (shows direction)
+    trlLPos[i*6]   = tr.fx; trlLPos[i*6+1] = tr.fy; trlLPos[i*6+2] = tr.fz;
+    trlLCol[i*6]   = tr.r*a*0.18; trlLCol[i*6+1] = tr.g*a*0.18; trlLCol[i*6+2] = tr.b*a*0.18;
+    trlLPos[i*6+3] = tr.tx; trlLPos[i*6+4] = tr.ty; trlLPos[i*6+5] = tr.tz;
+    trlLCol[i*6+3] = tr.r*a;     trlLCol[i*6+4] = tr.g*a;     trlLCol[i*6+5] = tr.b*a;
+
+    // Ghost dot at origin — fades 2× faster so it reads as "departed"
+    const ao = Math.max(0, (1 - t*2)) * (1 - t*2);
+    trlDPos[i*3]   = tr.fx; trlDPos[i*3+1] = tr.fy; trlDPos[i*3+2] = tr.fz;
+    trlDCol[i*3]   = tr.r*ao*0.55; trlDCol[i*3+1] = tr.g*ao*0.55; trlDCol[i*3+2] = tr.b*ao*0.55;
+  }
+  trlLGeo.setDrawRange(0, n*2);
+  trlDGeo.setDrawRange(0, n);
+  trlLGeo.attributes.position.needsUpdate = true;
+  trlLGeo.attributes.color.needsUpdate    = true;
+  trlDGeo.attributes.position.needsUpdate = true;
+  trlDGeo.attributes.color.needsUpdate    = true;
+}
+
+// ═══════════════════════════════════════════════════════════
+// HUMAN PLAYER — LEGAL MOVE HIGHLIGHTS
+// ═══════════════════════════════════════════════════════════
+const HL_MAX    = 1000;
+const hlPos     = new Float32Array(HL_MAX*3);
+const hlGeo     = new THREE.BufferGeometry();
+hlGeo.setAttribute('position', new THREE.BufferAttribute(hlPos,3).setUsage(THREE.DynamicDrawUsage));
+hlGeo.setDrawRange(0,0);
+// Use a glowing circle texture for highlights
+function makeHlTex() {
+  const cv=document.createElement('canvas'); cv.width=cv.height=64;
+  const ctx=cv.getContext('2d');
+  const g=ctx.createRadialGradient(32,32,0,32,32,30);
+  g.addColorStop(0,'rgba(0,255,140,0.95)'); g.addColorStop(0.5,'rgba(0,255,140,0.45)');
+  g.addColorStop(1,'rgba(0,255,140,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(cv); t.needsUpdate=true; return t;
+}
+const hlPts = new THREE.Points(hlGeo, new THREE.PointsMaterial({
+  size: PIECE_SIZE.K * 1.4, map:makeHlTex(), transparent:true,
+  alphaTest:0.01, sizeAttenuation:true, depthWrite:false,
+}));
+worldContent.add(hlPts);
+
+// ── Pawn direction arrows ───────────────────────────────────────────────────
+let showPawnArrows = false;
+const arrowGroup = new THREE.Group();
+worldContent.add(arrowGroup);
+
+function rebuildPawnArrows() {
+  // Dispose old geometry/material to prevent WebGL memory leak
+  for (const child of arrowGroup.children) {
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) child.material.dispose();
+  }
+  while (arrowGroup.children.length) arrowGroup.remove(arrowGroup.children[0]);
+  if (!showPawnArrows) return;
+
+  // Collect one line segment per pawn: base → base + normalised direction * lineLen
+  const lineLen = Math.max(0.6, PIECE_SIZE.K * 0.9);
+  const verts = [], cols = [];
+  for (const [, pc] of board) {
+    if (pc.type !== 'P' || !pc.dir) continue;
+    const [wx, wy, wz] = proj(pc.coords);
+    const tCoords = pc.coords.map((v, i) => v + (pc.dir[i] || 0));
+    const [tx, ty, tz] = proj(tCoords);
+    const dx = tx - wx, dy = ty - wy, dz = tz - wz;
+    const len = Math.sqrt(dx*dx + dy*dy + dz*dz);
+    if (len < 0.001) continue;
+    const scale = lineLen / len;
+    const col = PCOL[pc.pid % PCOL.length] ?? new THREE.Color(0x00ffcc);
+    const yOff = 0.4;
+    // start point
+    verts.push(wx, wy + yOff, wz);
+    cols.push(col.r, col.g, col.b);
+    // end point
+    verts.push(wx + dx * scale, wy + yOff + dy * scale, wz + dz * scale);
+    cols.push(col.r, col.g, col.b);
+  }
+
+  if (verts.length === 0) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('color',    new THREE.Float32BufferAttribute(cols,  3));
+  const mat = new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.8,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  arrowGroup.add(new THREE.LineSegments(geo, mat));
+}
+
+// Throttle arrow rebuilds to max ~4/sec to avoid GPU memory churn at high move speeds
+let _arrowRebuildPending = false;
+function scheduleArrowRebuild() {
+  if (_arrowRebuildPending) return;
+  _arrowRebuildPending = true;
+  setTimeout(() => { _arrowRebuildPending = false; rebuildPawnArrows(); }, 250);
+}
+
+// Invisible sphere meshes for reliable click-hit-testing on highlights
+const _hlHitGeo = new THREE.SphereGeometry(1, 5, 4); // radius=1, scaled per-sphere
+// transparent: true + opacity: 0 keeps visible=true so raycaster still hits it;
+// visible:false would cause THREE.js to skip it during intersection tests.
+const _hlHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+const hlHitSpheres = [];   // active hit spheres in scene
+const hlHitRay    = new THREE.Raycaster();
+
+function _syncHitSpheres(moves) {
+  // Remove old spheres
+  hlHitSpheres.forEach(s => worldContent.remove(s));
+  hlHitSpheres.length = 0;
+  const r = Math.max(1.5, PIECE_SIZE.K * 2.0);  // generous hit radius — easier to click from any angle
+  moves.forEach((move, i) => {
+    const [wx, wy, wz] = proj(move);
+    const s = new THREE.Mesh(_hlHitGeo, _hlHitMat);
+    s.position.set(wx, wy + 0.3, wz);
+    s.scale.setScalar(r);
+    s.userData.moveIndex = i;
+    worldContent.add(s);
+    hlHitSpheres.push(s);
+  });
+}
+
+let humanTurnActive = false;
+let humanTurnPid    = -1;
+let resolveHumanMove = null;
+let selectedPieceKey = null;
+let legalMoves       = [];   // array of to-coord arrays
+
+function showHighlights(moves) {
+  const n = Math.min(moves.length, HL_MAX);
+  for (let i=0; i<n; i++) {
+    const [wx,wy,wz] = proj(moves[i]);
+    hlPos[i*3]=wx; hlPos[i*3+1]=wy+0.3; hlPos[i*3+2]=wz;
+  }
+  hlGeo.setDrawRange(0,n);
+  hlGeo.attributes.position.needsUpdate=true;
+  _syncHitSpheres(moves.slice(0, n));
+  if(vSlicesOpen) drawAllVSlices();
+}
+function clearHighlights() {
+  legalMoves=[]; selectedPieceKey=null;
+  hlGeo.setDrawRange(0,0);
+  hlGeo.attributes.position.needsUpdate=true;
+  hlHitSpheres.forEach(s => worldContent.remove(s));
+  hlHitSpheres.length = 0;
+  if(vSlicesOpen) drawAllVSlices();
+}
+
+// Project world pos to NDC [-1,1]
+const _projMat = new THREE.Matrix4();
+const _v4      = new THREE.Vector4();
+function worldToNDC(wx,wy,wz) {
+  _projMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  _v4.set(wx,wy,wz,1).applyMatrix4(_projMat);
+  if (_v4.w === 0) return null;
+  return {x:_v4.x/_v4.w, y:_v4.y/_v4.w, z:_v4.z/_v4.w};
+}
+
+// Pick threshold in NDC (for piece selection)
+const PICK_THRESH = 0.04;
+// Raycaster for highlight picking — threshold in world units
+const hlRaycaster = new THREE.Raycaster();
+
+// Convert game coords → Three.js world space (accounts for worldPivot rotation)
+const _pwVec = new THREE.Vector3();
+function projWorld(coords) {
+  const [wx, wy, wz] = proj(coords);
+  if (gpCityRotY === 0 && gpCityRotX === 0) return [wx, wy, wz];
+  _pwVec.set(wx - CX, wy - CY, wz - CZ);
+  _pwVec.applyEuler(worldPivot.rotation);
+  return [_pwVec.x + CX, _pwVec.y + CY, _pwVec.z + CZ];
+}
+
+renderer.domElement.addEventListener('pointerdown', async e => {
+  if (!humanTurnActive) return;
+  if (e.button !== 0) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mx = ((e.clientX - rect.left)/rect.width) * 2 - 1;
+  const my = -((e.clientY - rect.top)/rect.height) * 2 + 1;
+
+  // ── 1. Check if clicking on a legal move highlight ─────────────
+  // Use same NDC-distance method as piece selection — proven reliable vs raycaster hierarchy issues
+  if (selectedPieceKey && legalMoves.length > 0) {
+    let hlBestDist = Infinity, hlBestIdx = -1;
+    for (let i = 0; i < legalMoves.length; i++) {
+      const [wx, wy, wz] = projWorld(legalMoves[i]);
+      const n = worldToNDC(wx, wy + 0.3, wz);
+      if (!n || n.z > 1) continue;
+      const d = (n.x - mx) ** 2 + (n.y - my) ** 2;
+      if (d < hlBestDist) { hlBestDist = d; hlBestIdx = i; }
+    }
+    // Use generous threshold — glow circles are big
+    if (hlBestDist < 0.12 ** 2 && hlBestIdx >= 0) {
+      await applyHumanMove(selectedPieceKey, legalMoves[hlBestIdx]);
+      return;
+    }
+  }
+
+  // ── 2. Select a piece belonging to the human player ────────────
+  let bestDist=Infinity, bestKey=null;
+  for (const [k, pc] of board) {
+    if (pc.pid !== humanTurnPid) continue;
+    const [wx,wy,wz] = projWorld(pc.coords);
+    const n = worldToNDC(wx,wy,wz);
+    if (!n || n.z > 1) continue;
+    const d = (n.x-mx)**2 + (n.y-my)**2;
+    if (d < bestDist) { bestDist=d; bestKey=k; }
+  }
+  if (bestDist < PICK_THRESH**2 && bestKey) {
+    await selectPiece(bestKey);
+  }
+});
+
+async function selectPiece(key) {
+  const pc = board.get(key);
+  if (!pc) return;
+  clearHighlights(); // clear old highlights first (also nulls selectedPieceKey)
+  selectedPieceKey = key; // set AFTER clearHighlights so it isn't immediately nulled
+
+  // Fetch legal moves from engine
+  try {
+    const fromStr = pc.coords.join(',');
+    const r = await fetch(
+      `${ENGINE}/legal_moves?game_id=${GAME_ID}&from=${fromStr}`,
+      {signal: AbortSignal.timeout(2000)}
+    );
+    const d = await r.json();
+    if (d.ok && d.moves?.length > 0) {
+      legalMoves = d.moves;
+      showHighlights(d.moves);
+      document.getElementById('banner-text').textContent =
+        `P${pc.pid+1} ${PIECE_SYM[pc.type]} — ${d.moves.length} legal moves · click destination`;
+    } else {
+      legalMoves=[];
+      document.getElementById('banner-text').textContent = `P${pc.pid+1} — no legal moves for this piece`;
+    }
+  } catch(e) {
+    legalMoves=[];
+    document.getElementById('banner-text').textContent = 'could not fetch moves — engine may need restart';
+  }
+}
+
+window.VIS_applyRemote=(pid,from,to,t)=>{ const pt=TYPE_MAP[t.piece_type]??t.piece_type; applyMove(from,to,pt,t.captured_type,t.captured_pid,t.alive);
+  activePid=pid; turnNum=t.turn_number??turnNum+1; updateAllianceHud(t.alliances); updateCainHud(t.cain_points); dirty=true; };
+window.VIS_guestTurn=pid=>{ humanTurnPid=pid; humanTurnActive=true; activePid=pid; dirty=true; const st=document.getElementById('status');
+  st.textContent=`★ YOUR TURN · P${pid+1}`; st.style.color=PCOL[pid].getStyle(); document.getElementById('human-banner').classList.add('active');
+  document.getElementById('banner-text').textContent=`YOUR TURN · P${pid+1} — click one of your pieces`; controls.autoRotate=false; };
+window.VIS_test={ move:(fromKey,to)=>applyHumanMove(fromKey,to), board:()=>board, get turn(){ return humanTurnActive?humanTurnPid:null; }, get turnNum(){ return turnNum; } };
+async function applyHumanMove(fromKey, to) {
+  const pc = board.get(fromKey);
+  if (!pc) return;
+  clearHighlights();
+  document.getElementById('banner-text').textContent = 'applying move…';
+
+  try {
+    const r = await fetch(`${ENGINE}/apply_move`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({player:humanTurnPid, game_id:GAME_ID, from:pc.coords, to:to,
+                             token: gameTokens[humanTurnPid]}),
+      signal: AbortSignal.timeout(3000),
+    });
+    const d = await r.json();
+    if (d.ok && d.turn && !window.CHESS_GUEST) {
+      const pt = TYPE_MAP[d.turn.piece_type] ?? d.turn.piece_type;
+      applyMove(pc.coords, to, pt, d.turn.captured_type, d.turn.captured_pid, d.turn.alive);
+      activePid = humanTurnPid;
+      turnNum   = d.turn.turn_number ?? turnNum+1;
+      updateAllianceHud(d.turn.alliances);
+      updateCainHud(d.turn.cain_points);
+    }
+  } catch(e) {
+    console.warn('apply_move failed:', e);
+  }
+
+  humanTurnActive = false;
+  if (resolveHumanMove) { resolveHumanMove(); resolveHumanMove=null; }
+  document.getElementById('human-banner').classList.remove('active');
+}
+
+// ═══════════════════════════════════════════════════════════
+// LOCAL BOARD STATE
+// ═══════════════════════════════════════════════════════════
+const BACK = ['R','N','B','Q','K','B','N','R'];
+function ck(c){ return c.join('|'); }
+
+function homeFor(pid) {
+  const c = new Array(NDIM).fill(0);
+  for(let i=1;i<NDIM;i++) c[i]=(pid>>(i-1))&1?7:0;
+  return c;
+}
+
+async function buildBoard() {
+  // ── Try to load actual state from engine (handles mid-game reconnects) ─────
+  try {
+    const r = await fetch(`${ENGINE}/state?game_id=${GAME_ID}`,
+                          {signal: AbortSignal.timeout(30000)});
+    if (r.ok) {
+      const d = await r.json();
+      if (d.ok && d.state?.pieces?.length) {
+        const bd = new Map();
+        const TYPE_REV = {Pawn:'P',Rook:'R',Knight:'N',Bishop:'B',Queen:'Q',King:'K'};
+        for(const p of d.state.pieces){
+          const coords = p.coords.length >= NDIM ? p.coords.slice(0,NDIM)
+                       : [...p.coords, ...new Array(NDIM-p.coords.length).fill(0)];
+          bd.set(ck(coords), {pid:p.pid, type:TYPE_REV[p.type]??p.type, coords, dir:p.dir||null});
+        }
+        // Sync alive[] and turn from the engine snapshot
+        if(d.state.alive) for(let i=0;i<d.state.alive.length&&i<alive.length;i++) alive[i]=d.state.alive[i];
+        if(d.state.turn_number) turnNum = d.state.turn_number;
+        return bd;
+      }
+    }
+  } catch(_) { /* engine not ready yet — fall through to local reconstruction */ }
+
+  // ── Fallback: reconstruct initial board locally (new game or engine offline) ─
+  const bd = new Map();
+  const yield_ = ()=>new Promise(r=>setTimeout(r,0));
+  for(let pid=0;pid<NP;pid++){
+    if(pid%16===0) await yield_();
+    const h=homeFor(pid);
+    for(let x=0;x<BSIZE;x++){const c=[...h];c[0]=x;bd.set(ck(c),{pid,type:BACK[x],coords:c});}
+    const seen=new Set();
+    for(let opp=0;opp<NP;opp++){
+      if(opp===pid) continue;
+      const oh=homeFor(opp);const dir=new Array(NDIM).fill(0);let any=false;
+      for(let a=1;a<NDIM;a++){const d=oh[a]-h[a];dir[a]=d>0?1:d<0?-1:0;if(dir[a])any=true;}
+      if(!any) continue;const dk=dir.join(',');if(seen.has(dk)) continue;seen.add(dk);
+      for(let x=0;x<BSIZE;x++){
+        const c=h.map((v,i)=>i===0?x:v+dir[i]);
+        if(c.some(v=>v<0||v>=BSIZE)) continue;
+        const k=ck(c);if(!bd.has(k)) bd.set(k,{pid,type:'P',coords:c});
+      }
+    }
+  }
+  return bd;
+}
+
+// ═══════════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════════
+let board     = new Map();
+let alive     = new Array(NP).fill(true);
+let activePid = 0;
+let turnNum   = 0;
+let capCount  = 0;
+let dirty     = false;
+let running   = false;
+// pid -> secret token, handed back once by /new_game and required on every
+// /apply_move for that seat (see engine_py.py's player_tokens). Only ever
+// populated for games THIS client created — a spectator never gets tokens.
+let gameTokens = {};
+// In spectate mode, the engine's own piece count (from /moves' `pieces`
+// field) is authoritative; the client's locally-reconstructed board.size
+// can drift from it slightly (different code paths track captures/king
+// spoils differently), and displaying whichever one happened to update
+// last made the PIECES counter visibly bounce between two close but
+// different numbers. Once specPollMoves has a real server count, both HUD
+// writers use it instead of board.size — see rebuildBuffers() below.
+let lastServerPieces = null;
+// Same reasoning as lastServerPieces: the spectator joins at the live edge
+// and never replays history, so its own capCount starts at 0 mid-game and
+// under-reports badly (measured 987 vs a true 4,328). The engine's total is
+// authoritative; capCount remains the fallback for local non-spectate play.
+let lastServerCaptures = null;
+let turnCount = 0, tpsTimer = Date.now(), lastTPS = 0;
+// Spectator turn-rate tracking. The counter above is only maintained inside
+// gameLoop(), which runs exclusively in NON-spectate mode — so the Game View /
+// Watch Game panes always showed a frozen "0.0/s". Spectators don't drive
+// turns, so the rate is derived from how far the engine's turn number advanced
+// between polls instead.
+let _specTpsTurn = null, _specTpsAt = 0;
+
+const MAX_LOG = 28;
+const moveLog = [], fullLog = [];
+const recentMoves = new Map();
+
+// ═══════════════════════════════════════════════════════════
+// GPU REBUILD (4fps)
+// ═══════════════════════════════════════════════════════════
+const FLASH_MS = 1400;
+
+function rebuildBuffers() {
+  const now = Date.now();
+  if (!dirty && recentMoves.size===0 && trailBuf.length===0) return;
+  dirty = false;
+  for(const [k,t] of recentMoves){if(now-t>FLASH_MS) recentMoves.delete(k);}
+  updateTrails();
+
+  for(const t of PIECE_TYPES) ptsObj[t].n=0;
+
+  for(const pc of board.values()){
+    const o=ptsObj[pc.type]; if(!o) continue;
+    const i=o.n++;
+    if(i>=TYPE_MAX[pc.type]){o.n=TYPE_MAX[pc.type];continue;}
+    const [wx,wy,wz]=proj(pc.coords);
+    o.pos[i*3]=wx;o.pos[i*3+1]=wy;o.pos[i*3+2]=wz;
+    const col=PCOL[pc.pid];
+    const mt=recentMoves.get(ck(pc.coords));
+    const flash=mt?Math.exp(-(now-mt)/400):0;
+    const isSelected = (pc.pid===humanTurnPid && ck(pc.coords)===selectedPieceKey);
+    const br = isSelected ? 2.2 : (pc.pid===activePid ? 1.55 : 1.0+flash*2.2);
+    o.col[i*3]  =Math.min(1,col.r*br+flash*0.55+(isSelected?0.4:0));
+    o.col[i*3+1]=Math.min(1,col.g*br+flash*0.55+(isSelected?0.4:0));
+    o.col[i*3+2]=Math.min(1,col.b*br+flash*0.55+(isSelected?0.4:0));
+  }
+
+  for(const t of PIECE_TYPES){
+    const o=ptsObj[t];
+    o.pts.geometry.setDrawRange(0,o.n);
+    o.pts.geometry.attributes.position.needsUpdate=true;
+    o.pts.geometry.attributes.color.needsUpdate=true;
+  }
+
+  document.getElementById('h-turn').textContent  = turnNum.toLocaleString();
+  document.getElementById('h-pcs').textContent   = (SPECTATE && lastServerPieces != null ? lastServerPieces : board.size).toLocaleString();
+  document.getElementById('h-alive').textContent = alive.filter(Boolean).length;
+  document.getElementById('h-caps').textContent  = (SPECTATE && lastServerCaptures != null ? lastServerCaptures : capCount).toLocaleString();
+  document.getElementById('h-tps').textContent   = lastTPS.toFixed(1)+'/s';
+  const el=document.getElementById('h-pid'); const col=PCOL[activePid];
+  el.textContent=`P${activePid+1}`; el.style.color=col.getStyle();
+
+  const logEl=document.getElementById('movelog');
+  let html='';
+  for(const m of moveLog){
+    const c=PCOL[m.pid].getStyle();
+    const cn=m.capPid!=null?PCOL[m.capPid].getStyle():'#fa0';
+    const tag = HUMAN_PLAYERS.has(m.pid) ? '★' : '';
+    if(m.cap)
+      html+=`<div><span style="color:${c}">${tag}P${m.pid+1} ${m.sym}</span> <span style="color:#f60">×</span> <span style="color:${cn}">${m.capSym}</span></div>`;
+    else
+      html+=`<div style="color:${c}">${tag}P${m.pid+1} ${m.sym} →</div>`;
+  }
+  logEl.innerHTML=html;
+}
+
+// ═══════════════════════════════════════════════════════════
+// APPLY MOVE
+// ═══════════════════════════════════════════════════════════
+function applyMove(from,to,ptype,capType,capPid,engineAlive){
+  // Server always sends 8-dim coords; trim to client NDIM so board keys match
+  from=from.slice(0,NDIM); to=to.slice(0,NDIM);
+  const fk=from.join('|'),tk=to.join('|');
+  const pc=board.get(fk); if(!pc) return;
+  board.delete(fk);
+  const victim=board.get(tk); const isCapture=!!victim;
+  if(isCapture){capCount++;board.delete(tk);}
+  if(ptype) pc.type=ptype;
+  addTrail(from, to, pc.pid);   // trail: from square → to square
+  pc.coords=to; board.set(tk,pc);
+  vSliceLastFrom=from; vSliceLastTo=to;
+  recentMoves.set(tk,Date.now());
+  const ct=capType?(TYPE_MAP[capType]??capType):(victim?.type??'P');
+  const resolvedCapPid = victim?.pid ?? capPid ?? null;
+
+  // ── King captured: eliminate loser + transfer their client-side pieces ──────
+  if(ct==='K' && resolvedCapPid!==null && resolvedCapPid!==pc.pid){
+    alive[resolvedCapPid] = false;
+    for(const [,p] of board){
+      if(p.pid===resolvedCapPid) p.pid=pc.pid;
+    }
+  }
+  // Hard-sync alive[] from engine snapshot if provided (authoritative)
+  if(engineAlive){
+    for(let i=0;i<engineAlive.length&&i<alive.length;i++) alive[i]=engineAlive[i];
+  }
+
+  const entry={pid:pc.pid,sym:PIECE_SYM[pc.type]??pc.type,cap:isCapture,
+               capSym:PIECE_SYM[ct]??ct,capPid:resolvedCapPid,turn:turnNum};
+  moveLog.push(entry); fullLog.push(entry);
+  if(moveLog.length>MAX_LOG) moveLog.shift();
+  if(showPawnArrows) scheduleArrowRebuild();
+  afterMoveVSlices();
+  dirty=true;
+}
+
+// ═══════════════════════════════════════════════════════════
+// SPECTATOR LOOP  (activated when ?spectate=1)
+// Passively watches the genetic runner's active game via:
+//   /api/dashboard → finds active game_id
+//   /api/state?game_id=X → full board snapshot on init/game-change
+//   /api/moves?game_id=X&since=N → lightweight delta feed
+// Never calls /new_game or /apply_ai_turn — zero interference with the runner.
+// ═══════════════════════════════════════════════════════════
+let spectating   = SPECTATE;
+let specGameId   = null;
+let specMoveIdx  = 0;
+
+async function specFindGame() {
+  if (PINNED_GAME_ID) return PINNED_GAME_ID;
+  try {
+    const r = await fetch(`${ENGINE}/dashboard`, {signal: AbortSignal.timeout(4000)});
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.ok ? (d.game_id || null) : null;
+  } catch { return null; }
+}
+
+async function specSyncBoard(gid, attempt = 0) {
+  const status = document.getElementById('status');
+  try {
+    if (attempt > 0) status.textContent = `⬤ spectator · syncing board (attempt ${attempt+1})…`;
+    const r = await fetch(`${ENGINE}/state?game_id=${gid}`, {signal: AbortSignal.timeout(20000)});
+    if (!r.ok) return false;
+    const d = await r.json();
+    if (!d.ok || !d.state) return false;
+    const TYPE_REV = {Pawn:'P',Rook:'R',Knight:'N',Bishop:'B',Queen:'Q',King:'K'};
+    const bd = new Map();
+    for (const p of (d.state.pieces || [])) {
+      const coords = p.coords.length >= NDIM
+        ? p.coords.slice(0, NDIM)
+        : [...p.coords, ...new Array(NDIM - p.coords.length).fill(0)];
+      bd.set(ck(coords), {pid: p.pid, type: TYPE_REV[p.type] ?? p.type, coords, dir: p.dir || null});
+    }
+    board = bd;
+    if (d.state.alive) for (let i = 0; i < d.state.alive.length && i < alive.length; i++) alive[i] = d.state.alive[i];
+    if (d.state.turn_number !== undefined) turnNum = d.state.turn_number;
+    dirty = true;
+    return true;
+  } catch(e) {
+    if (attempt < 4) {
+      await new Promise(r => setTimeout(r, 2000));
+      return specSyncBoard(gid, attempt + 1);
+    }
+    return false;
+  }
+}
+
+async function specPollMoves(gid) {
+  try {
+    const r = await fetch(`${ENGINE}/moves?game_id=${gid}&since=${specMoveIdx}`,
+                         {signal: AbortSignal.timeout(3000)});
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d.ok) return;
+    for (const m of (d.moves || [])) {
+      applyMove(m.f, m.t, m.pt, m.ct, m.cp, null);
+    }
+    specMoveIdx = d.idx;
+    activePid   = d.active ?? activePid;
+    turnNum     = d.turn   ?? turnNum;
+    // Update HUD — must match rebuildBuffers()'s formatting (toLocaleString
+    // for turn/pieces/captures) exactly, or the two independent writers
+    // (this poll, ~every 300ms, vs. the rAF render loop picking up the same
+    // `dirty` flag moments later) visibly fight over the same DOM text,
+    // flickering between "9997" and "9,997" every cycle.
+    if(d.pieces != null) lastServerPieces = d.pieces;
+    if(d.captures != null) lastServerCaptures = d.captures;
+
+    // Turn rate from the engine's own turn counter over wall time. Sampled on
+    // a >=2s window so it doesn't jitter with individual ~300ms polls. A
+    // negative delta means the spectator switched to a fresh game (turn number
+    // restarts near 0) — rebaseline rather than report a nonsense rate.
+    const _nowMs = Date.now();
+    if(_specTpsTurn === null || turnNum < _specTpsTurn){
+      _specTpsTurn = turnNum; _specTpsAt = _nowMs;
+    } else if(_nowMs - _specTpsAt >= 2000){
+      lastTPS = (turnNum - _specTpsTurn) / ((_nowMs - _specTpsAt) / 1000);
+      _specTpsTurn = turnNum; _specTpsAt = _nowMs;
+    }
+
+    document.getElementById('h-turn').textContent  = turnNum.toLocaleString();
+    document.getElementById('h-pid').textContent   = `P${(activePid ?? 0) + 1}`;
+    document.getElementById('h-pcs').textContent   = (lastServerPieces ?? board.size).toLocaleString();
+    document.getElementById('h-alive').textContent = alive.filter(Boolean).length;
+    document.getElementById('h-caps').textContent  = (lastServerCaptures ?? capCount).toLocaleString();
+    document.getElementById('h-tps').textContent   = lastTPS.toFixed(1)+'/s';
+    updateAllianceHud(d.alliances);
+    updateCainHud(d.cain_points);
+  } catch {}
+}
+
+async function spectatorLoop() {
+  const status = document.getElementById('status');
+  let lastGameCheck = 0;
+
+  // Wait for the active game
+  status.textContent = '⬤ spectator · waiting for sim…';
+  while (spectating && !specGameId) {
+    specGameId = await specFindGame();
+    if (!specGameId) {
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+  if (!spectating) return;
+
+  // Sync board from engine snapshot
+  status.textContent = `⬤ spectator · syncing board…`;
+  await specSyncBoard(specGameId);
+
+  // Advance move index to the live edge (don't replay history)
+  try {
+    const r = await fetch(`${ENGINE}/moves?game_id=${specGameId}&since=0`,
+                         {signal: AbortSignal.timeout(3000)});
+    const d = await r.json();
+    if (d.ok) {
+      specMoveIdx = d.idx;
+      turnNum     = d.turn   ?? 0;
+      activePid   = d.active ?? 0;
+    }
+  } catch {}
+
+  status.textContent = `⬤ spectating ${NDIM}D · ${specGameId}`;
+  status.style.color = '#34d399';
+  lastGameCheck = Date.now();
+
+  // Delta-poll loop
+  while (spectating) {
+    await new Promise(r => setTimeout(r, 300));
+    if (!spectating) break;
+
+    // Check for a new game every 4 s — skipped entirely when pinned to a
+    // specific game_id, since with PARALLEL_GAMES>1 /dashboard's own
+    // auto-discovery would otherwise swap away from the user's chosen game.
+    if (!PINNED_GAME_ID && Date.now() - lastGameCheck > 4000) {
+      lastGameCheck = Date.now();
+      const newGid = await specFindGame();
+      if (newGid && newGid !== specGameId) {
+        specGameId  = newGid;
+        specMoveIdx = 0;
+        alive = new Array(NP).fill(true);
+        board = new Map(); dirty = true; capCount = 0;
+        status.textContent = `⬤ spectator · new game detected, syncing…`;
+        await specSyncBoard(specGameId);
+        try {
+          const r = await fetch(`${ENGINE}/moves?game_id=${specGameId}&since=0`,
+                               {signal: AbortSignal.timeout(3000)});
+          const d = await r.json();
+          if (d.ok) specMoveIdx = d.idx;
+        } catch {}
+        status.textContent = `⬤ spectating ${NDIM}D · ${specGameId}`;
+      }
+    }
+
+    await specPollMoves(specGameId);
+  }
+}
+
+// Pause / resume messages from main.js (sent when BrowserView is toggled)
+window.addEventListener('message', e => {
+  if (!SPECTATE) return;
+  if (e.data === 'spectate-pause' && spectating) {
+    spectating = false;
+  } else if (e.data === 'spectate-resume' && !spectating) {
+    spectating = true;
+    spectatorLoop();
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// GAME LOOP
+// ═══════════════════════════════════════════════════════════
+async function gameLoop() {
+  running = true;
+  let cur = 0;
+  const status = document.getElementById('status');
+  const banner = document.getElementById('human-banner');
+
+  while (running) {
+    if (!alive[cur]) { cur=(cur+1)%NP; continue; }
+
+    // ── Human turn ─────────────────────────────────────────
+    if (HUMAN_PLAYERS.has(cur) && window.ChessOnline && ChessOnline.isRemote && ChessOnline.isRemote(cur)) {
+      activePid=cur; dirty=true; status.textContent=`⬤ WAITING FOR ${ChessOnline.nameOf(cur)}`; status.style.color=PCOL[cur].getStyle();
+      await ChessOnline.waitRemote(cur); cur=(cur+1)%NP; continue;
+    }
+    if (HUMAN_PLAYERS.has(cur)) {
+      humanTurnPid    = cur;
+      humanTurnActive = true;
+      activePid       = cur;
+      dirty = true;
+      status.textContent = `★ YOUR TURN · P${cur+1}`;
+      status.style.color = PCOL[cur].getStyle();
+      banner.classList.add('active');
+      document.getElementById('banner-text').textContent = `YOUR TURN · P${cur+1} — click one of your pieces`;
+
+      // Disable orbit while picking
+      controls.autoRotate = false;
+      document.getElementById('h-orbit').textContent='OFF';
+      document.getElementById('h-orbit').style.color='#a33';
+
+      await new Promise(resolve => { resolveHumanMove = resolve; });
+
+      cur = (cur+1)%NP;
+      continue;
+    }
+
+    // ── AI turn ────────────────────────────────────────────
+    try {
+      const r = await fetch(
+        `${ENGINE}/apply_ai_turn?player=${cur}&game_id=${GAME_ID}`,
+        {signal: AbortSignal.timeout(60000)}
+      );
+      if (!r.ok) {
+        status.textContent='⬤ restarting game…'; status.style.color='#a80';
+        try {
+          const rg = await fetch(`${ENGINE}/new_game`,{
+            method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({dims:NDIM,players:NP,game_id:GAME_ID}),
+            signal:AbortSignal.timeout(5000),
+          });
+          const dg = await rg.json();
+          if(dg.ok) gameTokens = dg.tokens || {};
+        } catch {}
+        // buildBoard() syncs alive[] and turnNum from engine state snapshot
+        alive=new Array(NP).fill(true);
+        board=await buildBoard();
+        capCount=0;cur=0;dirty=true;moveLog.length=0;
+        continue;
+      }
+      const d = await r.json();
+      if (!d.ok||d.turn?.pass){cur=(cur+1)%NP;continue;}
+
+      const t=d.turn;
+      if(t.move?.from&&t.move?.to){
+        applyMove(t.move.from,t.move.to,TYPE_MAP[t.piece_type]??t.piece_type,t.captured_type,t.captured_pid,t.alive);
+      }
+      updateAllianceHud(t.alliances);
+      updateCainHud(t.cain_points);
+      activePid = t.player??cur;
+      turnNum   = t.turn_number??turnNum+1;
+      turnCount++;
+      const now=Date.now();
+      if(now-tpsTimer>=2000){lastTPS=turnCount/((now-tpsTimer)/1000);turnCount=0;tpsTimer=now;}
+      if(t.game_over){
+        status.textContent=`★ GAME OVER · winner P${(t.winner??0)+1}`;
+        status.style.color='#fa0'; running=false; break;
+      }
+      status.textContent=`⬤ ${NDIM}D · ${ENGINE.split('//')[1]}`;
+      status.style.color='#1a6';
+    } catch(e){
+      status.textContent=`⬤ engine error: ${e.message} — retrying…`;
+      status.style.color='#a33';
+      await new Promise(r=>setTimeout(r,1000));
+    }
+    cur=(cur+1)%NP;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// KEYBOARD
+// ═══════════════════════════════════════════════════════════
+const keysDown = new Set();
+const MOVE_KEYS = new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC']);
+
+// Orbit presets (scale with scene size)
+const OT_FULL  = new THREE.Vector3(CX, CY, CZ);
+const OT_MID   = new THREE.Vector3(NDIM>=7?FLOOR_SPAN/2:CX, CY, NDIM>=7?FLOOR_SPAN/2:CZ);
+const OT_SMALL = new THREE.Vector3(CUBE_SPAN/2, CY*0.5, CUBE_SPAN/2);
+
+window.addEventListener('keydown', e => {
+  if(MOVE_KEYS.has(e.code)) e.preventDefault();
+  keysDown.add(e.code);
+  const setOrbit = on => {
+    controls.autoRotate=on;
+    const el=document.getElementById('h-orbit');
+    el.textContent=on?'ON':'OFF'; el.style.color=on?'#3af':'#a33';
+  };
+  switch(e.code){
+    case 'Space': e.preventDefault(); // falls through
+    case 'KeyR': setOrbit(!controls.autoRotate); break;
+    case 'KeyT': controls.target.copy(OT_FULL);
+      camera.position.set(CX-MAX_EXT*0.4,CY+MAX_EXT*0.32,CZ+MAX_EXT*0.62);
+      setOrbit(true); break;
+    case 'KeyY': controls.target.copy(OT_MID);
+      camera.position.set(OT_MID.x-MAX_EXT*0.1,OT_MID.y+MAX_EXT*0.15,OT_MID.z+MAX_EXT*0.3);
+      setOrbit(true); break;
+    case 'KeyU': controls.target.copy(OT_SMALL);
+      camera.position.set(OT_SMALL.x-8,OT_SMALL.y+15,OT_SMALL.z+30);
+      setOrbit(true); break;
+    case 'Digit1': camera.position.set(CX,CY+MAX_EXT*0.8,CZ+5); controls.target.copy(OT_FULL); break;
+    case 'Digit2': resetCam(); break;
+    case 'Digit3': camera.position.set(OT_MID.x,OT_MID.y+MAX_EXT*0.2,OT_MID.z+MAX_EXT*0.35);
+      controls.target.copy(OT_MID); break;
+    case 'Escape': clearHighlights(); break;
+    case 'KeyA':
+      showPawnArrows = !showPawnArrows;
+      rebuildPawnArrows();
+      break;
+  }
+});
+window.addEventListener('keyup', e=>keysDown.delete(e.code));
+
+const _fwd=new THREE.Vector3(),_right=new THREE.Vector3(),_delta=new THREE.Vector3();
+function handleMovement(){
+  if(keysDown.size===0) return;
+  const speed=Math.max(0.2,camera.position.distanceTo(controls.target)*0.025);
+  camera.getWorldDirection(_fwd); _fwd.y=0; _fwd.normalize();
+  _right.crossVectors(_fwd,camera.up).normalize();
+  _delta.set(0,0,0);
+  if(keysDown.has('ArrowUp'))    _delta.addScaledVector(_fwd,   speed);
+  if(keysDown.has('ArrowDown'))  _delta.addScaledVector(_fwd,  -speed);
+  if(keysDown.has('ArrowLeft'))  _delta.addScaledVector(_right,-speed);
+  if(keysDown.has('ArrowRight')) _delta.addScaledVector(_right, speed);
+  if(keysDown.has('KeyZ'))       _delta.y+=speed;
+  if(keysDown.has('KeyX'))       _delta.y-=speed;
+  if(keysDown.has('KeyC')){
+    // Fly toward dead-center of screen — true camera direction including pitch
+    const _fwdC=new THREE.Vector3(); camera.getWorldDirection(_fwdC);
+    _delta.addScaledVector(_fwdC, speed*2);
+  }
+  if(_delta.lengthSq()>0){camera.position.add(_delta);controls.target.add(_delta);}
+}
+
+// ═══════════════════════════════════════════════════════════
+// GAMEPAD  (Xbox / standard gamepad API)
+// ═══════════════════════════════════════════════════════════
+const GP_DEADZONE = 0.12;
+
+// Three speed tiers — orbit is angular (rad/frame), fly is world-units/frame
+// at unit distance; scaled by actual camera distance at runtime.
+const GP_SPEEDS = [
+  { name: 'SLOW',   orbit: 0.007, fly: 0.006 },
+  { name: 'NORMAL', orbit: 0.022, fly: 0.018 },
+  { name: 'FAST',   orbit: 0.065, fly: 0.055 },
+];
+let gpSpeedIdx  = 1;   // start at NORMAL
+let gpConnected = false;
+let gpAWasDown  = false;
+let gpLzWasDown = false;
+
+// Re-use Three.js objects to avoid per-frame allocations
+const _gpSph = new THREE.Spherical();
+const _gpOff = new THREE.Vector3();
+const _gpDir = new THREE.Vector3();
+
+function deadzone(v) {
+  // Apply deadzone then rescale so the full range is still 0→1
+  return Math.abs(v) < GP_DEADZONE
+    ? 0
+    : (v - Math.sign(v) * GP_DEADZONE) / (1 - GP_DEADZONE);
+}
+
+function handleGamepad() {
+  // navigator.getGamepads() returns a live list; must re-query every frame
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pad = null;
+  for (const p of pads) { if (p && p.connected) { pad = p; break; } }
+
+  // ── connection state → HUD ───────────────────────────────
+  if (!!pad !== gpConnected) {
+    gpConnected = !!pad;
+    const row = document.getElementById('gp-row');
+    const el  = document.getElementById('h-gp');
+    if (gpConnected) {
+      row.style.display = ''; el.style.display = '';
+    } else {
+      row.style.display = 'none'; el.style.display = 'none';
+      gpAWasDown = false;
+      return;
+    }
+  }
+  if (!pad) return;
+
+  const speed    = GP_SPEEDS[gpSpeedIdx];
+  const camDist  = camera.position.distanceTo(controls.target);
+  // Fly speed scales with distance so it feels consistent at any zoom level
+  const flySpeed = speed.fly * Math.max(0.01, camDist * 0.08);
+
+  // ── Left Stick → board/world rotation (spins worldPivot) ────────────
+  // axes[0] = LS X  (-1=left, +1=right)
+  // axes[1] = LS Y  (-1=up,   +1=down )
+  {
+    const lx = deadzone(pad.axes[0] ?? 0);
+    const ly = deadzone(pad.axes[1] ?? 0);
+    if (lx !== 0 || ly !== 0) {
+      gpCityRotY += lx * speed.orbit * 0.8;
+      gpCityRotX += ly * speed.orbit * 0.6;
+      gpCityRotX = Math.max(-Math.PI * 0.4, Math.min(Math.PI * 0.4, gpCityRotX));
+      worldPivot.rotation.y = gpCityRotY;
+      worldPivot.rotation.x = gpCityRotX;
+      dirty = true;
+    }
+  }
+
+  // ── Right Stick → camera orbit around target ─────────────
+  // axes[2] = RS X  (-1=left, +1=right)
+  // axes[3] = RS Y  (-1=up,   +1=down )
+  const lx = deadzone(pad.axes[2] ?? 0);
+  const ly = deadzone(pad.axes[3] ?? 0);
+
+  if (lx !== 0 || ly !== 0) {
+    _gpOff.copy(camera.position).sub(controls.target);
+    _gpSph.setFromVector3(_gpOff);
+
+    // theta = azimuth (left/right), phi = polar (up/down)
+    _gpSph.theta -= lx * speed.orbit;
+    _gpSph.phi   += ly * speed.orbit;
+    // Clamp so camera never flips past the poles
+    _gpSph.phi = Math.max(0.04, Math.min(Math.PI - 0.04, _gpSph.phi));
+
+    _gpOff.setFromSpherical(_gpSph);
+    camera.position.copy(controls.target).add(_gpOff);
+    controls.update();
+
+    // Disable auto-rotate while the user is manually orbiting
+    if (controls.autoRotate) {
+      controls.autoRotate = false;
+      const el = document.getElementById('h-orbit');
+      el.textContent = 'OFF'; el.style.color = '#a33';
+    }
+  }
+
+
+  // ── RB (buttons[5]) = fly forward ───────────────────────
+  // ── ZR (buttons[7]) = fly forward (analog, same as C key + right stick)
+  // When a target is locked, forward moves toward it.
+  const rbPressed = pad.buttons[5]?.pressed ? 1 : 0;
+  const zrValue   = pad.buttons[7]?.value   // analog 0→1
+    ?? (pad.buttons[7]?.pressed ? 1 : 0);
+
+  // Both RB and ZR fly forward — ZR + right stick = fly toward wherever you're looking
+  const flyAmount = (rbPressed + zrValue) * flySpeed;
+  if (Math.abs(flyAmount) > 0.0001) {
+    if (lzTarget) {
+      // Move toward the locked target
+      _gpDir.copy(lzTarget.worldPos).sub(camera.position).normalize();
+    } else {
+      camera.getWorldDirection(_gpDir);
+    }
+    camera.position.addScaledVector(_gpDir,    flyAmount);
+    controls.target.addScaledVector(_gpDir,    flyAmount);
+    controls.update();
+  }
+
+  // ── LZ (buttons[6]) → open targeting box (6D–8D only) ───
+  const lzNow = !!(pad.buttons[6]?.pressed || (pad.buttons[6]?.value ?? 0) > 0.5);
+  if (lzNow && !gpLzWasDown && NDIM >= 6) {
+    if (lzTarget) {
+      lzCloseTarget();
+    } else {
+      lzOpenTarget();
+    }
+  }
+  gpLzWasDown = lzNow;
+
+  // ── A (buttons[0]) → cycle speed on rising edge ─────────
+  const aDown = !!pad.buttons[0]?.pressed;
+  if (aDown && !gpAWasDown) {
+    gpSpeedIdx = (gpSpeedIdx + 1) % GP_SPEEDS.length;
+    const el = document.getElementById('h-gp');
+    el.textContent = GP_SPEEDS[gpSpeedIdx].name;
+    // Brief flash so user notices the change
+    el.style.color = '#ff0';
+    setTimeout(() => { el.style.color = '#0df'; }, 400);
+    dirty = true;
+  }
+  gpAWasDown = aDown;
+
+  // Update HUD speed label every frame (cheap)
+  document.getElementById('h-gp').textContent = GP_SPEEDS[gpSpeedIdx].name;
+}
+
+// Show/hide gamepad row on connect/disconnect events
+window.addEventListener('gamepadconnected', e => {
+  console.log('[gamepad] connected:', e.gamepad.id);
+  gpConnected = true;
+  document.getElementById('gp-row').style.display = '';
+  document.getElementById('h-gp').style.display   = '';
+  document.getElementById('h-gp').textContent     = GP_SPEEDS[gpSpeedIdx].name;
+  document.getElementById('h-gp').style.color     = '#0df';
+});
+window.addEventListener('gamepaddisconnected', e => {
+  console.log('[gamepad] disconnected:', e.gamepad.id);
+  gpConnected = false;
+  document.getElementById('gp-row').style.display = 'none';
+  document.getElementById('h-gp').style.display   = 'none';
+});
+
+// ═══════════════════════════════════════════════════════════
+// LZ TARGETING  (6D–8D, gamepad left trigger)
+// ═══════════════════════════════════════════════════════════
+let lzTarget = null;  // { pid, type, worldPos:THREE.Vector3 } or null
+
+const _lzRayDir = new THREE.Vector3();
+const _lzVec    = new THREE.Vector3();
+const PIECE_SYMS_VIS = {P:'♟',R:'♜',N:'♞',B:'♝',Q:'♛',K:'♚'};
+
+function lzPieceWorldPos(coords) {
+  const [wx, wy, wz] = proj(coords);
+  _lzVec.set(wx - CX, wy - CY, wz - CZ);
+  _lzVec.applyEuler(worldPivot.rotation);
+  return new THREE.Vector3(_lzVec.x + CX, _lzVec.y + CY, _lzVec.z + CZ);
+}
+
+function lzOpenTarget() {
+  if (!board || board.size === 0) return;
+
+  // Cast ray from camera centre → find closest piece by angular distance
+  camera.getWorldDirection(_lzRayDir);
+
+  let bestAngle = Infinity, bestPid = -1, bestType = null;
+  let bestWP = null;
+
+  for (const [, piece] of board) {
+    const wp = lzPieceWorldPos(piece.coords);
+    _lzVec.copy(wp).sub(camera.position).normalize();
+    const angle = _lzRayDir.angleTo(_lzVec);
+    if (angle < bestAngle) {
+      bestAngle = angle;
+      bestPid   = piece.pid;
+      bestType  = piece.type;
+      bestWP    = wp;
+    }
+  }
+
+  if (bestPid < 0 || bestAngle > 0.35) return;  // nothing in view
+
+  lzTarget = { pid: bestPid, type: bestType, worldPos: bestWP };
+  lzRefreshUI();
+  document.getElementById('lz-target').classList.add('active');
+}
+
+function lzCloseTarget() {
+  lzTarget = null;
+  document.getElementById('lz-target').classList.remove('active');
+}
+
+function lzRefreshUI() {
+  if (!lzTarget) return;
+  const { pid, type } = lzTarget;
+
+  // Count pieces for this player
+  let count = 0;
+  for (const [, p] of board) { if (p.pid === pid) count++; }
+
+  const col   = '#' + PCOL[pid].getHexString();
+  const isAlive = alive[pid];
+
+  document.getElementById('lz-sym').textContent     = PIECE_SYMS_VIS[type] ?? '?';
+  document.getElementById('lz-sym').style.color     = col;
+  document.getElementById('lz-type').textContent    = type === 'K' ? 'KING' : type === 'Q' ? 'QUEEN' :
+    type === 'R' ? 'ROOK' : type === 'N' ? 'KNIGHT' : type === 'B' ? 'BISHOP' : 'PAWN';
+  document.getElementById('lz-pid-val').innerHTML   =
+    `<span class="lz-pid-swatch" style="background:${col}"></span>P${pid+1}`;
+  document.getElementById('lz-pcount').textContent  = count;
+  document.getElementById('lz-status').textContent  = isAlive ? 'ALIVE' : 'ELIMINATED';
+  document.getElementById('lz-status').style.color  = isAlive ? '#0f9' : '#f44';
+}
+
+function lzZoomToKing() {
+  if (!lzTarget) return;
+  const { pid } = lzTarget;
+  let kingPos = null;
+  for (const [, p] of board) {
+    if (p.pid === pid && p.type === 'K') { kingPos = p.coords; break; }
+  }
+  if (!kingPos) return;
+
+  const wp = lzPieceWorldPos(kingPos);
+  lzTarget.worldPos = wp;  // re-target to king
+
+  // Animate camera to look at king — keep current distance, new target
+  const dist = camera.position.distanceTo(controls.target);
+  controls.target.copy(wp);
+  const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+  camera.position.copy(wp).addScaledVector(dir, dist);
+  controls.update();
+  dirty = true;
+}
+
+// Wire up close / zoom buttons
+document.getElementById('lz-close').addEventListener('click', lzCloseTarget);
+document.getElementById('lz-zoom-btn').addEventListener('click', lzZoomToKing);
+
+// ═══════════════════════════════════════════════════════════
+// SLICE PANEL  (2-D cross-section viewer for 6D–8D)
+// ═══════════════════════════════════════════════════════════
+const AXES_V  = ['X','Y','Z','W','V','U','T','S'];
+const AXCLR_V = ['#6496e0','#50c878','#3ecfcf','#f0b030','#e060d0','#ff8c40','#e8e840','#e8a0ff'];
+const PCOL_CSS = PCOL.map(c => '#' + c.getHexString());
+
+function _mkFixed(va){ const f={}; for(let i=0;i<NDIM;i++) if(!va.includes(i)) f[i]=0; return f; }
+function _makeVSlices(){
+  const v0=[0,1], v1=[0,Math.min(2,NDIM-1)];
+  const v2=[Math.max(0,NDIM-2),NDIM-1];
+  const safe2=(v2[0]===v2[1])?[0,1]:v2;
+  return [
+    {id:0,viewAxes:[...v0],   fixed:_mkFixed(v0),   armed:null,live:true, label:'A'},
+    {id:1,viewAxes:[...v1],   fixed:_mkFixed(v1),   armed:null,live:false,label:'B'},
+    {id:2,viewAxes:[...safe2],fixed:_mkFixed(safe2),armed:null,live:false,label:'C'},
+  ];
+}
+let VSLICES = _makeVSlices();
+let vSlicesOpen=false, vSliceLastFrom=null, vSliceLastTo=null;
+
+function _hexRGB(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)].join(',');}
+
+function refreshVSliceBar(s){
+  const axw=document.getElementById('vsaxbtns'+s.id); if(!axw)return;
+  axw.innerHTML='';
+  for(let i=0;i<NDIM;i++){
+    const b=document.createElement('button');
+    const isV=s.viewAxes.includes(i),isA=s.armed===i;
+    b.textContent=AXES_V[i]; b.className='ax-v';
+    if(isV||isA) b.style.cssText=`border-color:${AXCLR_V[i]};color:${AXCLR_V[i]};background:rgba(${_hexRGB(AXCLR_V[i])},.18)`;
+    b.onclick=()=>clickVSliceAxis(s,i);
+    axw.appendChild(b);
+  }
+  const fw=document.getElementById('vsfixc'+s.id); if(!fw)return;
+  fw.innerHTML='';
+  for(let i=0;i<NDIM;i++){
+    if(s.viewAxes.includes(i))continue;
+    const row=document.createElement('div'); row.className='vfixrow';
+    const lbl=document.createElement('span');
+    lbl.style.cssText=`color:${AXCLR_V[i]};font-size:8px;font-family:'Courier New',monospace`;
+    lbl.textContent=AXES_V[i]+'=';
+    const sl=document.createElement('input');
+    sl.type='range';sl.min=0;sl.max=BSIZE-1;sl.value=s.fixed[i]||0;sl.step=1;
+    sl.style.cssText=`accent-color:${AXCLR_V[i]};width:48px`;
+    const num=document.createElement('span');
+    num.style.cssText=`color:${AXCLR_V[i]};font-size:8px;font-family:'Courier New',monospace;min-width:10px`;
+    num.textContent=(s.fixed[i]||0)+1;
+    sl.oninput=()=>{
+      s.fixed[i]=+sl.value;num.textContent=+sl.value+1;
+      s.live=false;const lb=document.getElementById('vslive'+s.id);if(lb)lb.className='live-v';
+      drawVSlicePanel(s);
+    };
+    row.appendChild(lbl);row.appendChild(sl);row.appendChild(num);
+    fw.appendChild(row);
+  }
+}
+
+function buildVSlicePanels(){
+  const wrap=document.getElementById('vslice-cols'); wrap.innerHTML='';
+  VSLICES.forEach(s=>{
+    const col=document.createElement('div');col.className='vslice-col';col.id='vscol'+s.id;
+    const bar=document.createElement('div');bar.className='vsbar';bar.id='vsbar'+s.id;
+    const lbl=document.createElement('span');lbl.className='slbl';lbl.textContent='SLICE '+s.label;
+    bar.appendChild(lbl);
+    const axw=document.createElement('div');axw.style.cssText='display:flex;gap:2px';axw.id='vsaxbtns'+s.id;
+    bar.appendChild(axw);
+    const fw=document.createElement('div');fw.style.cssText='display:flex;gap:3px;align-items:center;flex-wrap:wrap';fw.id='vsfixc'+s.id;
+    bar.appendChild(fw);
+    const lb=document.createElement('button');
+    lb.className='live-v'+(s.live?' on':'');lb.id='vslive'+s.id;lb.textContent='⬤ LIVE';
+    lb.onclick=()=>{s.live=!s.live;lb.className='live-v'+(s.live?' on':'');if(s.live)syncVLiveSlice(s);refreshVSliceBar(s);drawVSlicePanel(s);};
+    bar.appendChild(lb);
+    col.appendChild(bar);
+    const title=document.createElement('div');title.className='vstitle';title.id='vstitle'+s.id;title.textContent='—';
+    col.appendChild(title);
+    const cw=document.createElement('div');cw.className='vscwrap';cw.id='vscwrap'+s.id;
+    const cv=document.createElement('canvas');cv.id='vscv'+s.id;
+    cv.style.cursor='pointer';
+    cv.addEventListener('click', async e => {
+      if (!humanTurnActive) return;
+      const rect=cv.getBoundingClientRect();
+      const cs=+(cv.dataset.cs||20), ox=+(cv.dataset.ox||0), oy=+(cv.dataset.oy||0);
+      const ia=Math.floor((e.clientX-rect.left-ox)/cs);
+      const ib=Math.floor((e.clientY-rect.top -oy)/cs);
+      if(ia<0||ia>=BSIZE||ib<0||ib>=BSIZE)return;
+      const coords=new Array(NDIM).fill(0);
+      coords[s.viewAxes[0]]=ia; coords[s.viewAxes[1]]=ib;
+      for(const[fa,fv]of Object.entries(s.fixed))coords[+fa]=+fv;
+      const key=coords.join('|');
+      // Click on a legal move destination → execute move
+      if(selectedPieceKey&&legalMoves.length>0){
+        const hit=legalMoves.find(m=>m.slice(0,NDIM).join('|')===key);
+        if(hit){await applyHumanMove(selectedPieceKey,hit);return;}
+      }
+      // Click on own piece → select it
+      const piece=board.get(key);
+      if(piece&&piece.pid===humanTurnPid){await selectPiece(key);}
+    });
+    cw.appendChild(cv);col.appendChild(cw);wrap.appendChild(col);
+    refreshVSliceBar(s);
+  });
+}
+
+function clickVSliceAxis(s,idx){
+  const isV=s.viewAxes.includes(idx),isA=s.armed===idx;
+  if(isA){s.armed=null;}
+  else if(isV){s.armed=idx;}
+  else{
+    if(s.armed!==null){
+      s.fixed[s.armed]=0;s.viewAxes=s.viewAxes.filter(a=>a!==s.armed);
+      s.viewAxes.push(idx);s.viewAxes.sort((a,b)=>a-b);delete s.fixed[idx];s.armed=null;
+    }else{
+      const rem=s.viewAxes.shift();s.fixed[rem]=0;
+      s.viewAxes.push(idx);s.viewAxes.sort((a,b)=>a-b);delete s.fixed[idx];
+    }
+  }
+  refreshVSliceBar(s);drawVSlicePanel(s);
+}
+
+function syncVLiveSlice(s){
+  if(!vSliceLastFrom||!vSliceLastTo)return;
+  const diff=vSliceLastTo.map((v,i)=>Math.abs(v-vSliceLastFrom[i]));
+  const ranked=[...Array(NDIM).keys()].sort((a,b)=>diff[b]-diff[a]);
+  let nv;
+  if(s.id===0){nv=[0,1];}
+  else if(s.id===1){const best=ranked.find(a=>a!==0)||1;nv=[0,best].sort((a,b)=>a-b);}
+  else{nv=[ranked[0],ranked[1]].sort((a,b)=>a-b);}
+  if(nv[0]===nv[1])nv=[0,1];
+  s.viewAxes=[...nv];s.fixed={};
+  for(let i=0;i<NDIM;i++) if(!s.viewAxes.includes(i)) s.fixed[i]=vSliceLastFrom[i];
+  s.armed=null;
+}
+
+function drawVSlicePanel(s){
+  if(!vSlicesOpen)return;
+  const cw=document.getElementById('vscwrap'+s.id);if(!cw)return;
+  const cv=document.getElementById('vscv'+s.id);if(!cv)return;
+  const W=cw.offsetWidth||300,H=cw.offsetHeight||200;
+  if(W<10||H<10)return;
+  cv.width=W;cv.height=H;cv.style.width=W+'px';cv.style.height=H+'px';
+  const c2=cv.getContext('2d');
+  c2.clearRect(0,0,W,H);c2.fillStyle='#030610';c2.fillRect(0,0,W,H);
+  const axA=s.viewAxes[0],axB=s.viewAxes[1];
+  const te=document.getElementById('vstitle'+s.id);
+  if(te)te.innerHTML=`<span style="color:${AXCLR_V[axA]}">${AXES_V[axA]}</span><span style="color:#2a4070"> × </span><span style="color:${AXCLR_V[axB]}">${AXES_V[axB]}</span>`;
+  const PAD=26,LSZ=16;
+  const cs=Math.max(12,Math.min(Math.floor((W-PAD*2-LSZ)/BSIZE),Math.floor((H-PAD*2-LSZ)/BSIZE),60));
+  const ox=Math.floor((W-cs*BSIZE)/2)+LSZ, oy=Math.floor((H-cs*BSIZE)/2)+LSZ;
+  // Store layout for click handler
+  cv.dataset.cs=cs; cv.dataset.ox=ox; cv.dataset.oy=oy;
+  // Build legal-move set for this draw (trim 8D engine coords to NDIM)
+  const _legalSet=new Set(legalMoves.map(m=>m.slice(0,NDIM).join('|')));
+  const lf=Math.max(6,Math.min(cs*.27,11));
+  c2.font=`bold ${lf}px "Courier New",monospace`;c2.textAlign='center';c2.textBaseline='middle';
+  for(let i=0;i<BSIZE;i++){
+    c2.fillStyle=AXCLR_V[axA]+'99';c2.fillText(i+1,ox+i*cs+cs/2,oy-7);
+    c2.fillStyle=AXCLR_V[axB]+'99';c2.fillText(i+1,ox-7,oy+i*cs+cs/2);
+  }
+  for(let ia=0;ia<BSIZE;ia++){
+    for(let ib=0;ib<BSIZE;ib++){
+      const px=ox+ia*cs, py=oy+ib*cs;
+      const coords=new Array(NDIM).fill(0);
+      coords[axA]=ia;coords[axB]=ib;
+      for(const[fa,fv]of Object.entries(s.fixed))coords[+fa]=+fv;
+      const key=coords.join('|');
+      c2.fillStyle=(ia+ib)%2===0?'#0a1422':'#06101c';c2.fillRect(px,py,cs,cs);
+      if(vSliceLastTo&&coords.every((v,i)=>v===vSliceLastTo[i])){
+        c2.fillStyle='rgba(0,220,180,.28)';c2.fillRect(px,py,cs,cs);
+      }else if(vSliceLastFrom&&coords.every((v,i)=>v===vSliceLastFrom[i])){
+        c2.fillStyle='rgba(0,180,220,.14)';c2.fillRect(px,py,cs,cs);
+      }
+      // Legal move destination highlight
+      if(_legalSet.has(key)){
+        c2.fillStyle='rgba(0,255,140,0.30)';c2.fillRect(px,py,cs,cs);
+        c2.strokeStyle='rgba(0,255,140,0.75)';c2.lineWidth=2;c2.strokeRect(px+1,py+1,cs-2,cs-2);
+      }
+      // Selected piece highlight
+      if(selectedPieceKey&&key===selectedPieceKey){
+        c2.fillStyle='rgba(80,180,255,0.35)';c2.fillRect(px,py,cs,cs);
+      }
+      c2.strokeStyle='#0d1a30';c2.lineWidth=.5;c2.strokeRect(px+.25,py+.25,cs-.5,cs-.5);
+      const piece=board.get(key);
+      if(piece){
+        const col=piece.pid<PCOL_CSS.length?PCOL_CSS[piece.pid]:'#fff';
+        const sym=PIECE_SYM[piece.type]??piece.type;
+        const fs=Math.max(8,Math.min(cs*.70,40));
+        c2.font=`${fs}px "Segoe UI Symbol","Apple Symbols","Noto Chess",serif`;
+        c2.textAlign='center';c2.textBaseline='middle';
+        c2.shadowColor=col;c2.shadowBlur=5;c2.fillStyle=col;
+        c2.fillText(sym,px+cs/2,py+cs/2+1);c2.shadowBlur=0;
+      }
+    }
+  }
+}
+
+function drawAllVSlices(){VSLICES.forEach(s=>drawVSlicePanel(s));}
+
+function afterMoveVSlices(){
+  VSLICES.forEach(s=>{if(s.live){syncVLiveSlice(s);refreshVSliceBar(s);}drawVSlicePanel(s);});
+}
+
+// ═══════════════════════════════════════════════════════════
+// SETTINGS PANEL
+// ═══════════════════════════════════════════════════════════
+const ENGINE_PORT = 8766;
+let _engineConfig = {personalities_enabled:true, regicide_enabled:true, regicide_threshold:32};
+
+async function fetchConfig(){
+  try{
+    const r = await fetch(`http://127.0.0.1:${ENGINE_PORT}/config`);
+    const d = await r.json();
+    if(d.ok){ _engineConfig = d.config; applyConfigToUI(); }
+  }catch(e){}
+}
+
+async function postConfig(update){
+  Object.assign(_engineConfig, update);
+  try{
+    await fetch(`http://127.0.0.1:${ENGINE_PORT}/config`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(update)
+    });
+  }catch(e){}
+}
+
+function applyConfigToUI(){
+  const togP = document.getElementById('tog-personalities');
+  const togR = document.getElementById('tog-regicide');
+  const thr  = document.getElementById('reg-threshold');
+  const thrV = document.getElementById('reg-threshold-val');
+  if(togP){ const on=_engineConfig.personalities_enabled!==false;
+    togP.textContent=on?'ON':'OFF'; togP.classList.toggle('on',on); }
+  if(togR){ const on=_engineConfig.regicide_enabled!==false;
+    togR.textContent=on?'ON':'OFF'; togR.classList.toggle('on',on); }
+  if(thr && thrV){ const v=_engineConfig.regicide_threshold||32;
+    thr.value=v; thrV.textContent=v; }
+  buildPersonalityGrid();
+}
+
+function toggleConfig(key, btn){
+  const now = _engineConfig[key] !== false;
+  const next = !now;
+  btn.textContent = next?'ON':'OFF';
+  btn.classList.toggle('on', next);
+  postConfig({[key]: next});
+}
+
+function updateThreshold(val){
+  document.getElementById('reg-threshold-val').textContent = val;
+  postConfig({regicide_threshold: parseInt(val)});
+}
+
+// ── Alliance HUD (collapsible) ───────────────────────────────────────────────
+// At 128 players a mature game carries 70+ simultaneous pacts, which rendered
+// as a wall of text that pushed the rest of the HUD off-screen. Collapsed by
+// default to just a count; the choice persists across reloads. Even expanded
+// the list is height-capped and scrolls internally so it can never again crowd
+// out TURN/PIECES/ALIVE below it.
+let allianceHudOpen = false;
+try { allianceHudOpen = localStorage.getItem('allianceHudOpen') === '1'; } catch {}
+let _allianceList = [];
+
+function toggleAllianceHud(){
+  allianceHudOpen = !allianceHudOpen;
+  try { localStorage.setItem('allianceHudOpen', allianceHudOpen ? '1' : '0'); } catch {}
+  renderAllianceHud();
+}
+
+function updateAllianceHud(list){
+  _allianceList = list || [];
+  renderAllianceHud();
+}
+// Module scripts aren't global — inline onclick can't see these otherwise.
+window.toggleAllianceHud = toggleAllianceHud;
+
+function renderAllianceHud(){
+  const el = document.getElementById('h-alliance');
+  if(!el) return;
+  const list = _allianceList;
+  if(!list.length){
+    el.removeAttribute('style');
+    el.textContent = '—';
+    return;
+  }
+  const caret = `<span style="color:#7a6090;cursor:pointer" onclick="toggleAllianceHud()">${allianceHudOpen ? '▾' : '▸'}</span>`;
+  if(!allianceHudOpen){
+    el.removeAttribute('style');
+    el.innerHTML = `${caret} <span style="color:#7a6090;cursor:pointer" onclick="toggleAllianceHud()">`
+                 + `${list.length} pact${list.length === 1 ? '' : 's'}</span>`;
+    return;
+  }
+  el.setAttribute('style',
+    'display:inline-block;vertical-align:top;max-width:60vw;max-height:22vh;overflow-y:auto');
+  el.innerHTML = caret + ' ' + list.map(([a,b]) =>
+    `<span style="color:${PCOL[a].getStyle()}">P${a+1}</span><span style="color:#334">&#8596;</span><span style="color:${PCOL[b].getStyle()}">P${b+1}</span>`
+  ).join('<span style="color:#334">, </span>');
+}
+
+function updateCainHud(points){
+  const el = document.getElementById('h-cain');
+  if(!el) return;
+  const entries = points ? Object.entries(points) : [];
+  if(!entries.length){ el.textContent='—'; return; }
+  el.innerHTML = entries.map(([pid,n]) =>
+    `<span style="color:${PCOL[+pid].getStyle()}">P${+pid+1}</span><span style="color:#a33">×${n}</span>`
+  ).join('<span style="color:#334">, </span>');
+}
+
+function buildPersonalityGrid(){
+  const grid = document.getElementById('pers-grid');
+  if(!grid) return;
+  const names = ['AGGRESSIVE','DEFENSIVE','POSITIONAL','BALANCED','GAMBLER'];
+  const on = _engineConfig.personalities_enabled !== false;
+  grid.innerHTML = names.map(n=>
+    `<div class="pers-badge ${on?'on':''}">${n}</div>`
+  ).join('');
+}
+
+function switchTab(name, btn){
+  document.querySelectorAll('.stab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.stab-content').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('stab-'+name).classList.add('active');
+  if(name==='personalities') buildPersonalityGrid();
+}
+
+function toggleSettings(){
+  const panel = document.getElementById('settings-panel');
+  const btn   = document.getElementById('settings-btn');
+  const active = panel.classList.toggle('active');
+  btn.classList.toggle('on', active);
+  if(active) fetchConfig();
+}
+
+// Fetch config on load
+setTimeout(fetchConfig, 2000);
+
+function toggleSlices(){
+  vSlicesOpen=!vSlicesOpen;
+  const panel=document.getElementById('vslice-panel');
+  const btn=document.getElementById('slice-toggle');
+  panel.classList.toggle('open',vSlicesOpen);
+  btn.classList.toggle('on',vSlicesOpen);
+  if(vSlicesOpen){
+    if(!document.getElementById('vscol0'))buildVSlicePanels();
+    drawAllVSlices();
+  }
+}
+// Expose to global scope for inline onclick handlers (module scripts are not global)
+window.toggleSlices = toggleSlices;
+
+// Resize drag handle
+{
+  const handle=document.getElementById('vslice-resize');
+  let drag=false,startY=0,startH=0;
+  handle.addEventListener('mousedown',e=>{
+    drag=true;startY=e.clientY;
+    startH=document.getElementById('vslice-panel').offsetHeight;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!drag)return;
+    const panel=document.getElementById('vslice-panel');
+    const nh=Math.max(120,Math.min(window.innerHeight*.7,startH-(e.clientY-startY)));
+    panel.style.height=nh+'px';drawAllVSlices();
+  });
+  document.addEventListener('mouseup',()=>{drag=false;});
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER LOOP
+// ═══════════════════════════════════════════════════════════
+const DRAW_INTERVAL=1000/DRAW_FPS;
+let lastDraw=0;
+function animate(now){
+  requestAnimationFrame(animate);
+  handleMovement();
+  handleGamepad();   // runs every frame; no-ops if no controller connected
+  controls.update();
+  if(now-lastDraw>=DRAW_INTERVAL){lastDraw=now;rebuildBuffers();}
+  // Keep rebuilding while trails or highlights are live
+  if(selectedPieceKey || trailBuf.length>0) dirty=true;
+  renderer.render(scene,camera);
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+(async()=>{
+  const status=document.getElementById('status');
+
+  status.textContent='⬤ building geometry…';
+  initPiecePoints();
+  buildWireframes();
+
+  if (NDIM === 2) {
+    // For 2D, add file/rank labels
+    function makeLabel2D(text, color='rgba(80,140,240,0.85)'){
+      const cv=document.createElement('canvas');cv.width=32;cv.height=32;
+      const ctx=cv.getContext('2d');
+      ctx.font='bold 18px "Courier New",monospace'; ctx.fillStyle=color;
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(text,16,16);
+      const tex=new THREE.CanvasTexture(cv);tex.needsUpdate=true;
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+      sp.scale.set(1.2,1.2,1); return sp;
+    }
+    const files='abcdefgh',ranks='12345678';
+    for(let i=0;i<8;i++){
+      const fs=makeLabel2D(files[i]); fs.position.set(i+0.5,0.25,8.8); worldContent.add(fs);
+      const rs=makeLabel2D(ranks[i]); rs.position.set(-0.9,0.25,i+0.5); worldContent.add(rs);
+    }
+  }
+
+  status.textContent=`⬤ building ${NP}-player board…`;
+  board=await buildBoard(); dirty=true; rebuildBuffers();
+
+  if (window.CHESS_GUEST) { spectating=true; status.textContent='⬤ joining your friend\'s game…'; spectatorLoop(); }
+  else if (SPECTATE) {
+    // ── Spectator mode: watch the genetic runner's game ─────────────────────
+    // Menu button already handles switchToView in spectate mode.
+    // Hide controls that only apply to an active game.
+    document.getElementById('dl-log').style.display    = 'none';
+    document.getElementById('dl-armies').style.display = 'none';
+    document.getElementById('menu-btn').textContent    = '📊 DASHBOARD';
+    document.getElementById('menu-btn').style.cssText +=
+      ';border-color:#34d399;color:#34d399;background:#0a1a0f';
+    spectatorLoop();
+  } else {
+    // ── Normal mode: start own game ──────────────────────────────────────────
+    status.textContent=`⬤ starting ${NDIM}D game…`;
+    try {
+      const r=await fetch(`${ENGINE}/new_game`,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({dims:NDIM,players:NP,game_id:GAME_ID}),
+        signal:AbortSignal.timeout(5000),
+      });
+      const d=await r.json();
+      if(d.ok){
+        gameTokens = d.tokens || {};
+        alive=new Array(NP).fill(true);
+        board=await buildBoard();  // syncs alive[] + turnNum from engine
+        capCount=0;activePid=0;dirty=true;
+        status.textContent=`⬤ ${NDIM}D game ready!`;
+      }
+    } catch(e){
+      status.textContent='⬤ engine still loading…';
+      status.style.color='#a33';
+      await new Promise(r=>setTimeout(r,2000));
+    }
+  }
+
+  // Download move log
+  document.getElementById('dl-log').addEventListener('click',()=>{
+    const lines=['turn,player,piece,capture,captured_piece,captured_player'];
+    fullLog.forEach((m,i)=>{
+      lines.push([m.turn??i+1,`P${m.pid+1}`,m.sym,m.cap?1:0,m.cap?m.capSym:'',m.capPid!=null?`P${m.capPid+1}`:''].join(','));
+    });
+    const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`${NDIM}d-chess-t${fullLog.length}-${Date.now()}.csv`;
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+
+  // Download army compositions
+  document.getElementById('dl-armies').addEventListener('click',()=>{
+    if(!window._armyData||!Object.keys(window._armyData).length){
+      alert('No army data yet — start a game first.'); return;
+    }
+    const SYM={'K':'♚','Q':'♛','R':'♜','B':'♝','N':'♞'};
+    const lines=['player,pos0,pos1,pos2,pos3,pos4,pos5,pos6,pos7,queens,rooks,bishops,knights'];
+    Object.entries(window._armyData).sort((a,b)=>parseInt(a[0])-parseInt(b[0])).forEach(([pid,rank])=>{
+      const label=`P${parseInt(pid)+1}`;
+      const syms=rank.map(p=>SYM[p]||p);
+      const q=rank.filter(p=>p==='Q').length, r=rank.filter(p=>p==='R').length;
+      const b=rank.filter(p=>p==='B').length, n=rank.filter(p=>p==='N').length;
+      lines.push([label,...syms,q,r,b,n].join(','));
+    });
+    const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`${NDIM}d-chess-armies-${Date.now()}.csv`;
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+
+  if (!SPECTATE && !window.CHESS_GUEST) (window.ChessOnline&&ChessOnline.role==='host'?ChessOnline.whenStart():Promise.resolve()).then(gameLoop);
+  requestAnimationFrame(animate);
+  addCubeGrid();   // async background task for large scenes
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="chess-online.js"></script>
+<meta charset="utf-8">
+<title>8D Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap"></noscript>
+<style>
+:root {
+  --bg:     #04060c;
+  --panel:  #080d18;
+  --border: #141e34;
+  --gold:   #c8a84b;
+  --cyan:   #3ecfcf;
+  --muted:  #4a607a;
+  --ink:    #8aaccc;
+  --rose:   #e05060;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Share Tech Mono', 'Courier New', Courier, monospace;
+  font-size: .92rem;
+  overflow-x: hidden;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 28px 16px;
+  gap: 0;
+}
+
+/* ── Title ─────────────────────────────────────────────── */
+h1 {
+  font-family: 'Orbitron', 'Segoe UI', 'Arial Black', Arial, sans-serif;
+  font-size: clamp(1.5rem, 4vw, 2.8rem);
+  font-weight: 900;
+  color: var(--gold);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  text-shadow: 0 0 32px rgba(200,168,75,.35), 0 0 64px rgba(200,168,75,.15);
+  margin-bottom: 4px;
+}
+.copyright {
+  font-size: .54rem;
+  color: var(--muted);
+  letter-spacing: .1em;
+  margin-bottom: 26px;
+}
+
+/* ── Mode tabs ─────────────────────────────────────────── */
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.tab-btn {
+  font-family: 'Orbitron', 'Segoe UI', 'Arial Black', Arial, sans-serif;
+  font-size: .6rem;
+  padding: .32rem .9rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 3px;
+  letter-spacing: .08em;
+  transition: all .14s;
+}
+.tab-btn.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(200,168,75,.07);
+}
+
+/* ── Dimension cards ───────────────────────────────────── */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  max-width: 940px;
+  margin-bottom: 24px;
+}
+.card {
+  width: 116px;
+  padding: 16px 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color .15s, box-shadow .15s, transform .1s;
+  user-select: none;
+  position: relative;
+}
+.card:hover { border-color: var(--cyan); transform: translateY(-2px); box-shadow: 0 0 18px rgba(62,207,207,.08); }
+.card.selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(200,168,75,.18);
+  background: rgba(200,168,75,.04);
+}
+.card-dim {
+  font-family: 'Orbitron', 'Segoe UI', 'Arial Black', Arial, sans-serif;
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 7px;
+  color: var(--gold);
+}
+.card.selected .card-dim { text-shadow: 0 0 14px rgba(200,168,75,.5); }
+.card-layout {
+  font-size: .56rem;
+  color: var(--muted);
+  line-height: 1.65;
+  margin-bottom: 7px;
+  letter-spacing: .04em;
+}
+.card-syms { font-size: 15px; color: var(--muted); margin-bottom: 6px; letter-spacing: 2px; }
+.card-players {
+  font-family: 'Orbitron', 'Segoe UI', 'Arial Black', Arial, sans-serif;
+  font-size: .52rem;
+  font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: .06em;
+}
+
+/* ── Controls row ──────────────────────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 26px;
+}
+.ctrl-label {
+  font-family: 'Orbitron', 'Segoe UI', 'Arial Black', Arial, sans-serif;
+  font-size: .56rem;
+  color: var(--muted);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+select#human-count {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--cyan);
+  font-family: 'Share Tech Mono', 'Courier New', Courier, monospace;
+  font-size: .75rem;
+  padding: .3rem .7rem;
+  border-radius: 3px;
+  cursor: pointer;
+  outline: none;
+  min-width: 130px;
+}
+select#human-count:focus { border-color: var(--cyan); }
+
+.launch-btn {
+  font-family: 'Orbitron', 'Segoe UI', 'Arial Black', Arial, sans-serif;
+  font-size: .72rem;
+  padding: .52rem 1.7rem;
+  border: 2px solid var(--gold);
+  background: rgba(200,168,75,.08);
+  color: var(--gold);
+  cursor: pointer;
+  border-radius: 4px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  transition: all .15s;
+}
+.launch-btn:hover:not(:disabled) { background: rgba(200,168,75,.22); }
+.launch-btn:disabled { opacity: .25; cursor: default; }
+
+/* ── Puzzle controls ───────────────────────────────────── */
+#puzzle-controls {
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.puzzle-hint {
+  font-family: 'Orbitron', 'Segoe UI', 'Arial Black', Arial, sans-serif;
+  font-size: .52rem;
+  color: var(--muted);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+/* ── Legend ────────────────────────────────────────────── */
+.legend {
+  font-size: .58rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 2.1;
+  letter-spacing: .06em;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  max-width: 680px;
+  width: 100%;
+  margin-top: 4px;
+}
+.tagline {
+  font-size: .56rem;
+  color: rgba(100,120,160,.4);
+  letter-spacing: .08em;
+  text-align: center;
+  margin-top: 14px;
+}
+</style>
+</head>
+<body>
+
+<h1>8D Chess</h1>
+<div class="copyright">© Samuel M G Taylor, 2003 &nbsp;·&nbsp; Original concept &amp; implementation</div>
+
+<!-- ── Mode tabs ─────────────────────────────────────────── -->
+<div class="tabs">
+  <button class="tab-btn active" id="tab-game">♚ GAME</button>
+</div>
+
+<!-- ── Game mode: dimension cards ─────────────────────────── -->
+<div id="cards" class="cards">
+  <div class="card d2" data-dims="2" data-np="2">
+    <div class="card-dim">2D</div>
+    <div class="card-layout">Classic board<br>8 × 8</div>
+    <div class="card-syms">♚♛♟</div>
+    <div class="card-players">2 players</div>
+  </div>
+  <div class="card d3" data-dims="3" data-np="4">
+    <div class="card-dim">3D</div>
+    <div class="card-layout">8×8×8 cube<br>3 axes</div>
+    <div class="card-syms">♚♛♟</div>
+    <div class="card-players">4 players</div>
+  </div>
+  <div class="card d4" data-dims="4" data-np="8">
+    <div class="card-dim">4D</div>
+    <div class="card-layout">Row of 8 cubes<br>4 axes</div>
+    <div class="card-syms">♚♛♟</div>
+    <div class="card-players">8 players</div>
+  </div>
+  <div class="card d5" data-dims="5" data-np="16">
+    <div class="card-dim">5D</div>
+    <div class="card-layout">8×8 wall<br>5 axes</div>
+    <div class="card-syms">♚♛♟</div>
+    <div class="card-players">16 players</div>
+  </div>
+  <div class="card d6" data-dims="6" data-np="32" style="border-color:rgba(62,207,207,.15)">
+    <div class="card-dim">6D</div>
+    <div class="card-layout">One building<br>6 axes</div>
+    <div class="card-syms">♚♛♟</div>
+    <div class="card-players">32 players</div>
+  </div>
+  <div class="card d7" data-dims="7" data-np="64" style="border-color:rgba(62,207,207,.15)">
+    <div class="card-dim">7D</div>
+    <div class="card-layout">8-building strip<br>7 axes</div>
+    <div class="card-syms">♚♛♟</div>
+    <div class="card-players">64 players</div>
+  </div>
+  <div class="card d8" data-dims="8" data-np="128" style="border-color:rgba(62,207,207,.15)">
+    <div class="card-dim">8D</div>
+    <div class="card-layout">8×8 city<br>64 buildings</div>
+    <div class="card-syms">♚♛♟</div>
+    <div class="card-players">128 players</div>
+  </div>
+</div>
+
+<!-- ── Game controls ──────────────────────────────────────── -->
+<div class="controls" id="game-controls">
+  <span class="ctrl-label">Human players</span>
+  <select id="human-count">
+    <option value="0">0 — full AI</option>
+  </select>
+  <button class="launch-btn" id="launch" disabled>▶ START GAME</button>
+</div>
+
+<!-- ── Legend ─────────────────────────────────────────────── -->
+<div class="legend" id="game-legend">
+  Human: click piece → legal moves highlight → click destination &nbsp;·&nbsp; Capture a King to inherit all their pieces
+</div>
+
+<div class="tagline">P1 moves first &nbsp;·&nbsp; All rights reserved</div>
+
+<script>
+let selectedDims = null;
+let selectedNP   = null;
+
+const humanSel  = document.getElementById('human-count');
+const launchBtn = document.getElementById('launch');
+
+document.getElementById('cards').addEventListener('click', e => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  document.querySelectorAll('#cards .card.selected').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  selectedDims = parseInt(card.dataset.dims);
+  selectedNP   = parseInt(card.dataset.np);
+  rebuildDropdown(selectedNP);
+  launchBtn.disabled = false;
+});
+
+function rebuildDropdown(np) {
+  const prev = parseInt(humanSel.value);
+  humanSel.innerHTML = '<option value="0">0 — full AI</option>';
+  for (let i = 1; i <= np; i++) {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = i === 1 ? '1 — you vs AI' : `${i} — ${i} humans`;
+    humanSel.appendChild(opt);
+  }
+  humanSel.value = Math.min(prev, np);
+}
+
+launchBtn.addEventListener('click', () => {
+  if (!selectedDims) return;
+  const humans = parseInt(humanSel.value);
+  // 2D-5D: classic canvas renderer (great for low dims) — 6D-8D: Three.js
+  // city-scale visualizer. See ENGINEERING_LOG.md 2026-09-13 entry: this
+  // routing was silently lost at some point and chess-classic.html became
+  // unreachable from the launcher even though the file itself was fine.
+  const target = selectedDims <= 5 ? 'chess-classic.html' : 'visualizer.html';
+  window.location.href = `${target}?dims=${selectedDims}&humans=${humans}`;
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && selectedDims) launchBtn.click();
+});
+
+// Pre-select 8D on load
+const d8 = document.querySelector('#cards .card[data-dims="8"]');
+if (d8) d8.click();
+
+</script>
+</body>
+</html>
