@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>4D Blast</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#000; overflow:hidden; font-family:'Courier New',monospace; color:#3a4a6a; user-select:none; }
+canvas#gl { display:block; }
+.hud { position:fixed; pointer-events:none; font-size:12px; line-height:1.8; text-transform:uppercase; letter-spacing:.06em; text-shadow:0 0 8px #000; }
+.val { color:#0df; font-weight:bold; }
+#info   { top:14px; left:16px; }
+#viewlbl{ top:14px; left:50%; transform:translateX(-50%); text-align:center; color:#2a4070; }
+#viewlbl b { color:#c080ff; font-size:13px; letter-spacing:.12em; }
+#hp   { bottom:16px; left:18px; font-size:15px; }
+#hp b { font-size:30px; color:#5f8; letter-spacing:.04em; }
+#ammo { bottom:16px; right:18px; font-size:13px; text-align:right; line-height:1.6; }
+#ammo .on { color:#0df; font-weight:bold; font-size:16px; }
+#lockBox { position:fixed; width:56px; height:56px; margin:-28px 0 0 -28px; pointer-events:none; display:none; border:2px solid #ff3cc8;
+  border-radius:6px; box-shadow:0 0 10px #ff3cc8, inset 0 0 8px #ff3cc855; transition:width .1s,height .1s; }
+#lockBox span { position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:4px; font:bold 10px monospace; color:#ff3cc8; letter-spacing:.15em; white-space:nowrap; text-shadow:0 0 6px #000; }
+#cross { position:fixed; left:50%; top:50%; width:22px; height:22px; transform:translate(-50%,-50%); pointer-events:none; }
+#cross:before,#cross:after { content:''; position:absolute; background:#0dfc; }
+#cross:before { left:10px; top:0; width:2px; height:22px; }
+#cross:after  { top:10px; left:0; height:2px; width:22px; }
+#cross.hit:before,#cross.hit:after { background:#ff3050; }
+#sense { position:fixed; left:50%; top:calc(50% + 70px); transform:translateX(-50%); pointer-events:none; }
+#map { position:fixed; top:40px; right:14px; pointer-events:none; }
+#banner { position:fixed; top:28%; left:50%; transform:translate(-50%,-50%); font-size:22px; letter-spacing:.3em; pointer-events:none;
+          text-shadow:0 0 18px currentColor; opacity:0; transition:opacity .3s; white-space:nowrap; }
+#quip { position:fixed; bottom:70px; left:50%; transform:translateX(-50%); font-size:15px; color:#f0b030; letter-spacing:.08em; pointer-events:none;
+        text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; font-style:italic; white-space:nowrap; }
+#flash { position:fixed; inset:0; pointer-events:none; background:#ff2020; opacity:0; }
+#title { position:fixed; inset:0; background:rgba(1,3,8,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:30; cursor:pointer; overflow:auto; }
+#title h1 { font-size:58px; letter-spacing:.4em; color:#f0b030; text-shadow:0 0 24px #f0b03088; font-weight:normal; }
+#title h2 { font-size:12px; letter-spacing:.35em; color:#7a6090; margin:10px 0 22px; font-weight:normal; }
+#title .res { font-size:16px; letter-spacing:.2em; color:#5f8; margin-bottom:16px; min-height:1em; text-align:center; line-height:1.7; }
+#title .cols { display:flex; gap:40px; }
+#title table { font-size:12px; color:#3a4a6a; border-collapse:collapse; }
+#title td { padding:3px 10px; }
+#title td:first-child { color:#c080ff; text-align:right; white-space:nowrap; }
+#title th { color:#50c878; font-weight:normal; letter-spacing:.2em; padding-bottom:8px; text-align:left; }
+#title .idea { margin-top:20px; font-size:11px; color:#3a4a6a; max-width:780px; text-align:center; line-height:1.7; }
+#title .go { margin-top:22px; font-size:13px; color:#3ecfcf; letter-spacing:.3em; animation:pulse 1.6s infinite; }
+#title .back { margin-top:12px; font-size:11px; color:#7a6090; letter-spacing:.25em; }
+@keyframes pulse { 50% { opacity:.35; } }
+</style>
+<script src="rec4d.js"></script>
+<script type="importmap">
+{ "imports": {
+    "three":         "https://cdn.jsdelivr.net/npm/three@0.163/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163/examples/jsm/"
+} }
+</script>
+<script>
+// U = fullscreen on / off (all the 4D games)
+addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaKey||e.altKey) return; const t=e.target&&e.target.tagName; if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT') return;
+  e.preventDefault(); const d=document, el=d.documentElement, on=d.fullscreenElement||d.webkitFullscreenElement;
+  if(on) (d.exitFullscreen||d.webkitExitFullscreen).call(d); else { const r=el.requestFullscreen||el.webkitRequestFullscreen; if(r){ const p=r.call(el,{navigationUI:'hide'}); if(p&&p.catch) p.catch(()=>{}); } } },true);
+</script>
+</head>
+<body>
+<div id="info" class="hud"></div>
+<div id="viewlbl" class="hud"></div>
+<div id="hp" class="hud"></div>
+<div id="ammo" class="hud"></div>
+<div id="cross"></div>
+<div id="lockBox"><span></span></div>
+<canvas id="sense" width="300" height="34"></canvas>
+<canvas id="map" width="300" height="120"></canvas>
+<div id="banner"></div>
+<div id="quip"></div>
+<div id="flash"></div>
+
+<div id="title">
+  <h1>4D BLAST</h1>
+  <h2>MAX TESSER · FIND YOUR WAY THROUGH A FOUR-DIMENSIONAL MAZE</h2>
+  <div class="res" id="res"></div>
+  <div class="cols">
+  <table>
+    <tr><th colspan="2">XBOX CONTROLLER</th></tr>
+    <tr><td>LEFT STICK ↕</td><td>walk forward / back</td></tr>
+    <tr><td>LEFT STICK ↔</td><td>scroll your look into the 4th dimension</td></tr>
+    <tr><td>RIGHT STICK</td><td>turn · aim up / down</td></tr>
+    <tr><td>LB · RB</td><td>strafe left / right</td></tr>
+    <tr><td>RT · HOLD LT</td><td>fire · spray paint (each press = next colour)</td></tr>
+    <tr><td>A</td><td>jump</td></tr>
+    <tr><td>X</td><td>lock on: your view follows that foe through all 4 dimensions · X again lets go</td></tr>
+    <tr><td>B · Y</td><td>reset 4D look · look straight into W</td></tr>
+    <tr><td>D-PAD ↔ · ↓</td><td>weapon · throw a hyper-grenade</td></tr>
+    <tr><td>VIEW · MENU</td><td>4D map · pause</td></tr>
+  </table>
+  <table>
+    <tr><th colspan="2">KEYBOARD + MOUSE</th></tr>
+    <tr><td>W A S D</td><td>walk · strafe</td></tr>
+    <tr><td>MOUSE · ← →</td><td>turn · aim</td></tr>
+    <tr><td>WHEEL · Q / E</td><td>spin your look into the 4th dimension (W)</td></tr>
+    <tr><td>CLICK · HOLD RIGHT CLICK / R</td><td>fire · spray paint (each press = next colour)</td></tr>
+    <tr><td>G</td><td>throw a hyper-grenade</td></tr>
+    <tr><td>SPACE</td><td>jump</td></tr>
+    <tr><td>F</td><td>lock on: your view follows that foe through all 4 dimensions · F again lets go</td></tr>
+    <tr><td>U</td><td>fullscreen on / off</td></tr>
+    <tr><td>T · V</td><td>reset 4D look · look straight into W</td></tr>
+    <tr><td>1 2 3</td><td>weapon</td></tr>
+    <tr><td>TAB · K · ESC</td><td>4D map · voice on/off · pause</td></tr>
+  </table>
+  </div>
+  <div class="idea">Each level is a <b style="color:#55ff88">maze of rooms in four dimensions</b> — every room can have doors along X, Z <i>and</i> <span style="color:#f0b030">W</span>.
+  Find your way to the <span style="color:#55ff88">green goal</span> — take as long as you like. Like in 4D Tanks you see a 3D slice through yourself and can only walk where your slice goes;
+  <span style="color:#f0b030">amber walls</span> stand between W layers, so scroll your look into 4D to swing their doors into view.
+  <b style="color:#ff3cc8">Spray paint</b> the walls and floors to mark where you've been — paint sits in the slice you sprayed it from, so you see it again when you come back that way.
+  The map only shows rooms you've explored; <span style="color:#55ff88">GOAL</span> on the HUD says how far away it is in a straight 4D line.
+  A few <span style="color:#ff3050">guards</span> roam the maze — they only see you, and you them, while your slice passes through them.</div>
+  <div class="go" id="goLine">CLICK · ENTER · OR PRESS A TO PLAY</div>
+  <div class="back" id="newLine" style="display:none">N · OR Y — START A NEW MAZE FROM MAZE 1 (THE SAVED ONE IS REPLACED)</div>
+  <div class="back" id="recLine">YOUR RUNS ARE RECORDED TO F:\4d-tanks\runs</div>
+  <div class="back">B · BACKSPACE — BACK TO 4D TANKS</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass }     from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass }from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass }     from 'three/addons/postprocessing/OutputPass.js';
+
+// ═══════════════════════════════════════════════════════════
+// WORLD: 4D points are [x, y, z, w] with y = up. The ground is the 3D space x, z, w.
+//   Ground vectors are 3-vectors [x, z, w]. Every wall, crate and foe is an axis-aligned 4D box.
+// ═══════════════════════════════════════════════════════════
+const C=24, T=1, WALL_H=8, DOOR=6.5, DOOR_H=6.4, VIEW=95, EYE=1.6, PR=.45;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const RR=(a,b)=>a+(b-a)*Math.random();
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const len3=a=>Math.hypot(a[0],a[1],a[2]);
+const norm3=a=>{ const l=len3(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
+const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const COL_X=new THREE.Color('#8aa8ff'), COL_Z=new THREE.Color('#3ecfcf'), COL_W=new THREE.Color('#f0b030'), WHITE=new THREE.Color(1,1,1),
+      COL_GO=new THREE.Color('#55ff88'), COL_AMMO=new THREE.Color('#ffe23c'), COL_NADE=new THREE.Color('#ff8c40');
+const LAYER=['#3a5cc0','#9a60f0','#e060d0','#3ecfcf'].map(c=>new THREE.Color(c));
+const KIND={ grunt:{col:'#ff3050',hp:4,r:.55,hy:1.95,spd:3.4,keep:7,rate:1.7,dmg:9,pts:100,name:'GRUNT'},
+             drifter:{col:'#b060ff',hp:3,r:.85,hy:0,spd:2.8,keep:9,rate:2.1,dmg:7,pts:150,name:'DRIFTER'},
+             brute:{col:'#ff8c40',hp:12,r:1.0,hy:2.8,spd:5.6,keep:0,rate:1.1,dmg:18,pts:400,name:'BRUTE'} };
+for(const k in KIND) KIND[k].c=new THREE.Color(KIND[k].col);
+
+// ═══ RENDERER ═══
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.setSize(innerWidth,innerHeight);
+renderer.domElement.id='gl'; document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x02040c); scene.fog=new THREE.Fog(0x02040c,18,VIEW);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,400); camera.rotation.order='YXZ'; scene.add(camera);
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.7,.4,.22));
+composer.addPass(new OutputPass());
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
+
+class DynBuf{
+  constructor(max,kind,mat){
+    this.max=max; this.n=0; this.pos=new Float32Array(max*3); this.col=new Float32Array(max*4);
+    const g=new THREE.BufferGeometry();
+    this.pa=new THREE.BufferAttribute(this.pos,3).setUsage(THREE.DynamicDrawUsage);
+    this.ca=new THREE.BufferAttribute(this.col,4).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position',this.pa); g.setAttribute('color',this.ca);
+    this.obj=kind==='lines'?new THREE.LineSegments(g,mat):new THREE.Mesh(g,mat); this.obj.frustumCulled=false; scene.add(this.obj);
+  }
+  v(p,c,a){ const i=this.n++; this.pos[i*3]=p[0]; this.pos[i*3+1]=p[1]; this.pos[i*3+2]=p[2];
+    this.col[i*4]=c.r; this.col[i*4+1]=c.g; this.col[i*4+2]=c.b; this.col[i*4+3]=a; }
+  seg(p,q,c,a){ if(this.n+2>this.max) return; this.v(p,c,a); this.v(q,c,a); }
+  tri(p,q,r,c,a){ if(this.n+3>this.max) return; this.v(p,c,a); this.v(q,c,a); this.v(r,c,a); }
+  commit(){ this.obj.geometry.setDrawRange(0,this.n); this.pa.needsUpdate=true; this.ca.needsUpdate=true; }
+}
+const faces=new DynBuf(240000,'mesh',new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
+const solid=new DynBuf(160000,'lines',new THREE.LineBasicMaterial({vertexColors:true,transparent:true}));
+const glow=new DynBuf(60000,'lines',new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+glow.obj.renderOrder=5;
+
+// ═══ THE VIEW = A 3D SLICE THROUGH YOU ═══
+//   E1 = screen forward, E2 = screen right, N = the hidden ground direction (always E1 × E2).
+//   A ground offset d shows on screen at (E2·d, y, −E1·d); N·d says how far off your slice it is.
+const F={E1:[1,0,0],E2:[0,1,0],N:[0,0,1]};
+const player={p:[0,0,0],y:0,vy:0,hp:100,pitch:0,onGround:true,dead:false,inv:0,cool:0,wep:0,ammo:[Infinity,24,4],deadT:0,recoil:0};
+function ortho(){ F.E1=norm3(F.E1); const k=dot3(F.E2,F.E1); F.E2=norm3(F.E2.map((x,i)=>x-k*F.E1[i])); F.N=cross3(F.E1,F.E2); }
+function yaw(a){ const c=Math.cos(a), s=Math.sin(a), e1=F.E1, e2=F.E2;
+  F.E1=e1.map((x,i)=>c*x+s*e2[i]); F.E2=e2.map((x,i)=>-s*e1[i]+c*x); ortho(); }
+function look4(b){ const c=Math.cos(b), s=Math.sin(b), e1=F.E1, n=F.N;
+  F.E1=e1.map((x,i)=>c*x+s*n[i]); ortho(); }
+let turnTo=null;     // {which:'E1'|'N', t:[...]}: an animated rotation of the whole frame
+function rotFrameToward(which,t,step){
+  const v=F[which].slice(), c=clamp(dot3(v,t),-1,1), ang=Math.acos(c);
+  if(ang<2e-3) return true;
+  let tp=t.map((x,i)=>x-c*v[i]); const l=len3(tp);
+  tp=l<1e-6?(which==='E1'?F.N.slice():F.E1.slice()):tp.map(x=>x/l);
+  const s=Math.min(step,ang), cs=Math.cos(s)-1, sn=Math.sin(s);
+  for(const k of ['E1','E2','N']){ const x=F[k], xv=dot3(x,v), xt=dot3(x,tp);
+    F[k]=x.map((q,i)=>q+xv*(cs*v[i]+sn*tp[i])+xt*(-sn*v[i]+cs*tp[i])); }
+  ortho(); return s>=ang-1e-4;
+}
+const g3=q=>[q[0],q[2],q[3]];                      // 4D point → its ground part
+function toScr(q){ const d=[q[0]-player.p[0],q[2]-player.p[1],q[3]-player.p[2]]; return [dot3(F.E2,d),q[1],-dot3(F.E1,d)]; }
+function hidOf(g){ return dot3(F.N,sub3(g,player.p)); }
+function scrDir(v){ return [F.E2[0]*v[0]-F.E1[0]*v[2], v[1], F.E2[1]*v[0]-F.E1[1]*v[2], F.E2[2]*v[0]-F.E1[2]*v[2]]; }   // screen direction → 4D direction
+const eye4=()=>[player.p[0],player.y+EYE,player.p[1],player.p[2]];
+
+// ═══ SLICING A 4D BOX ═══
+//   The box is (3D ground box) × (y range). The slice cuts the ground box in a convex polygon; extrude it along y.
+//   Each polygon edge lies on one face of the ground box, so we know if it's an X, Z or W face.
+const EDGES=[]; for(let i=0;i<8;i++) for(let b=0;b<3;b++){ const j=i|(1<<b); if(j!==i) EDGES.push([i,j,b]); }
+const _h=new Float64Array(8), _u=new Float64Array(8), _v=new Float64Array(8);
+function slicePoly(lo,hi){
+  const P=player.p, E1=F.E1, E2=F.E2, N=F.N; let pos=0, neg=0;
+  for(let i=0;i<8;i++){ const dx=(i&1?hi[0]:lo[0])-P[0], dz=(i&2?hi[1]:lo[1])-P[1], dw=(i&4?hi[2]:lo[2])-P[2];
+    const h=N[0]*dx+N[1]*dz+N[2]*dw; _h[i]=h; _u[i]=E2[0]*dx+E2[1]*dz+E2[2]*dw; _v[i]=E1[0]*dx+E1[1]*dz+E1[2]*dw; if(h>=0) pos++; else neg++; }
+  if(!pos||!neg) return null;
+  const pts=[]; let cu=0, cv=0;
+  for(const [i,j,b] of EDGES){ if((_h[i]>=0)===(_h[j]>=0)) continue;
+    const t=_h[i]/(_h[i]-_h[j]), u=_u[i]+(_u[j]-_u[i])*t, v=_v[i]+(_v[j]-_v[i])*t;
+    const a1=(b+1)%3, a2=(b+2)%3; pts.push({u,v,f0:a1*2+((i>>a1)&1),f1:a2*2+((i>>a2)&1)}); cu+=u; cv+=v; }
+  if(pts.length<3) return null;
+  cu/=pts.length; cv/=pts.length; for(const p of pts) p.a=Math.atan2(p.v-cv,p.u-cu);
+  pts.sort((p,q)=>p.a-q.a); return pts;
+}
+const scaleC=(c,k)=>({r:c.r*k,g:c.g*k,b:c.b*k});
+function faceCols(col,fm){ return [scaleC(col,fm), scaleC(col,fm*.74), scaleC(col.clone().lerp(COL_W,.5),fm*.9), scaleC(col,fm*1.25)]; }
+function drawBox(lo,hi,y0,y1,fc,lc,o={}){
+  const poly=slicePoly(lo,hi); if(!poly) return null;
+  const n=poly.length, A=poly.map(p=>[p.u,y0,-p.v]), B=poly.map(p=>[p.u,y1,-p.v]), lb=o.glow?glow:solid, la=o.la??.75;
+  for(let k=0;k<n;k++){ const p=poly[k], q=poly[(k+1)%n], k2=(k+1)%n;
+    const f=(p.f0===q.f0||p.f0===q.f1)?p.f0:p.f1, ax=f>>1;
+    if(fc){ const c=fc[ax]; faces.tri(A[k],A[k2],B[k2],c,1); faces.tri(A[k],B[k2],B[k],c,1); }
+    const lcol=ax===2&&o.wTint?o.wTint:lc;
+    if(!o.noBottom) lb.seg(A[k],A[k2],lcol,la); lb.seg(B[k],B[k2],lcol,la); if(!o.noVert) lb.seg(A[k],B[k],lcol,la*.8);
+    if(o.bands) for(const yb of o.bands){ if(yb<=y0||yb>=y1) continue; solid.seg([A[k][0],yb,A[k][2]],[A[k2][0],yb,A[k2][2]],lcol,la*.45); } }
+  if(fc&&o.top!==false) for(let k=1;k<n-1;k++) faces.tri(B[0],B[k],B[k+1],fc[3],1);
+  return poly;
+}
+function circle(c,r,ax,col,a,n=24,buf=glow){ for(let i=0;i<n;i++){ const t0=i/n*6.2832, t1=(i+1)/n*6.2832;
+  const p=t=>ax===0?[c[0],c[1]+Math.cos(t)*r,c[2]+Math.sin(t)*r]:ax===1?[c[0]+Math.cos(t)*r,c[1],c[2]+Math.sin(t)*r]:[c[0]+Math.cos(t)*r,c[1]+Math.sin(t)*r,c[2]];
+  buf.seg(p(t0),p(t1),col,a); } }
+function hyperSphere(q,R,col,a,inner){ const h=hidOf(g3(q)); if(Math.abs(h)>=R) return false;     // a hypersphere's slice is a sphere that shrinks off-centre
+  const r=Math.sqrt(R*R-h*h), c=toScr(q); circle(c,r,0,col,a); circle(c,r,1,col,a*.7); circle(c,r,2,col,a*.7); if(inner) circle(c,r*.45,1,WHITE,a*.6,14); return true; }
+
+// ═══ LEVEL: a 4D grid of rooms ═══
+let NX=3, NZ=3, NW=3, LS=[NX*C,NZ*C,NW*C], NC=27;
+let boxes=[], doors=[], enemies=[], pickups=[], bolts=[], nades=[], booms=[], tracers=[], exitP=null, door=[], visited=null, distP=null, distX=null;
+let level=1, score=0, kills=0, levelT=0, startCell=0;
+const cid=(i,j,k)=>i+NX*(j+NZ*k);
+const cco=c=>[c%NX,Math.floor(c/NX)%NZ,Math.floor(c/(NX*NZ))];
+const DIMS=()=>[NX,NZ,NW];
+function nb(c,a,s){ const q=cco(c); q[a]+=s; if(q[a]<0||q[a]>=DIMS()[a]) return -1; return cid(q[0],q[1],q[2]); }
+function isOpen(c,a,s){ if(s>0) return nb(c,a,1)>=0&&door[a][c]; const o=nb(c,a,-1); return o>=0&&door[a][o]; }
+function cellOf(g){ return cid(clamp(Math.floor(g[0]/C),0,NX-1),clamp(Math.floor(g[1]/C),0,NZ-1),clamp(Math.floor(g[2]/C),0,NW-1)); }
+const cellCentre=c=>{ const q=cco(c); return [q[0]*C+C/2,q[1]*C+C/2,q[2]*C+C/2]; };
+function doorCentre(c,a,s){ const m=cellCentre(c); m[a]+=s*C/2; return m; }
+function bfs(from){ const d=new Int16Array(NC).fill(-1), q=[from]; d[from]=0;
+  while(q.length){ const c=q.shift(); for(let a=0;a<3;a++) for(const s of [-1,1]) if(isOpen(c,a,s)){ const o=nb(c,a,s); if(d[o]<0){ d[o]=d[c]+1; q.push(o); } } }
+  return d; }
+function addBox(lo,hi,y0,y1,col,kind,fm){
+  const b={lo,hi,y0,y1,kind,mn:[lo[0],y0,lo[1],lo[2]],mx:[hi[0],y1,hi[1],hi[2]],cx:[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2]};
+  b.rad=Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2; b.fc=faceCols(col,fm); b.lc=col.clone().lerp(WHITE,.25); boxes.push(b); return b; }
+function wall(a,c,lo,hi,hole,col){
+  const b1=(a+1)%3, b2=(a+2)%3, wc=a===2?col.clone().lerp(COL_W,.7):col;
+  const mk=(r1,r2,y0,y1)=>{ const L=[0,0,0], Hh=[0,0,0]; L[a]=c-T/2; Hh[a]=c+T/2; L[b1]=r1[0]; Hh[b1]=r1[1]; L[b2]=r2[0]; Hh[b2]=r2[1]; addBox(L,Hh,y0,y1,wc,'wall',.3); };
+  if(!hole){ mk([lo[b1],hi[b1]],[lo[b2],hi[b2]],0,WALL_H); return; }
+  const m1=(lo[b1]+hi[b1])/2, m2=(lo[b2]+hi[b2])/2, d=DOOR/2;
+  mk([lo[b1],m1-d],[lo[b2],hi[b2]],0,WALL_H); mk([m1+d,hi[b1]],[lo[b2],hi[b2]],0,WALL_H);
+  mk([m1-d,m1+d],[lo[b2],m2-d],0,WALL_H); mk([m1-d,m1+d],[m2+d,hi[b2]],0,WALL_H);
+  mk([m1-d,m1+d],[m2-d,m2+d],DOOR_H,WALL_H);
+  const L=[0,0,0], Hh=[0,0,0]; L[a]=c-T/2-.02; Hh[a]=c+T/2+.02; L[b1]=m1-d; Hh[b1]=m1+d; L[b2]=m2-d; Hh[b2]=m2+d;
+  doors.push({lo:L,hi:Hh,col:a===2?COL_W:COL_GO,w:a===2});
+}
+function mulberry(a){ return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+let mazeSeed=0;
+function genLevel(lv,seed){ mazeSeed=seed??((Math.random()*2**31)>>>0); const realRand=Math.random; Math.random=mulberry(mazeSeed);
+  try{ genLevelInner(lv); } finally { Math.random=realRand; } }
+function genLevelInner(lv){
+  NX=lv>=3?5:4; NZ=lv>=5?5:4; NW=lv>=4?4:3; LS=[NX*C,NZ*C,NW*C]; NC=NX*NZ*NW;
+  boxes=[]; doors=[]; enemies=[]; pickups=[]; bolts=[]; nades=[]; booms=[]; tracers=[];
+  door=[0,1,2].map(()=>new Uint8Array(NC)); visited=new Uint8Array(NC);
+  // a random spanning tree keeps every room reachable, plus some extra doors for loops
+  const seenC=new Uint8Array(NC), stack=[0]; seenC[0]=1;
+  while(stack.length){ const c=stack[stack.length-1], opts=[];
+    for(let a=0;a<3;a++) for(const s of [-1,1]){ const o=nb(c,a,s); if(o>=0&&!seenC[o]) opts.push([a,s,o]); }
+    if(!opts.length){ stack.pop(); continue; }
+    const [a,s,o]=pick(opts); if(s>0) door[a][c]=1; else door[a][o]=1; seenC[o]=1; stack.push(o); }
+  for(let c=0;c<NC;c++) for(let a=0;a<3;a++) if(nb(c,a,1)>=0&&Math.random()<.04) door[a][c]=1;
+  // walls between rooms
+  for(let c=0;c<NC;c++){ const q=cco(c), lo=[q[0]*C,q[1]*C,q[2]*C], hi=[lo[0]+C,lo[1]+C,lo[2]+C], col=LAYER[q[2]%LAYER.length];
+    for(let a=0;a<3;a++) if(nb(c,a,1)>=0) wall(a,hi[a],lo,hi,door[a][c],col);
+    addBox(lo,hi,-.3,0,col.clone().lerp(new THREE.Color(0x101428),.55),'floor',.22);
+    // crates sit in the corners, out of the way of the doors
+    const n=1+Math.floor(Math.random()*3);
+    for(let i=0;i<n;i++){ const cen=[0,1,2].map(a=>Math.random()<.5?lo[a]+RR(2.6,6.5):hi[a]-RR(2.6,6.5)), hs=[0,1,2].map(()=>RR(.9,2.1)), ht=RR(1.1,2.8);
+      const cc=new THREE.Color().setHSL(RR(.05,.13),RR(.25,.5),RR(.32,.45));
+      addBox(cen.map((x,a)=>x-hs[a]),cen.map((x,a)=>x+hs[a]),0,ht,cc,'crate',.45);
+      if(Math.random()<.25){ const h2=hs.map(x=>x*.6); addBox(cen.map((x,a)=>x-h2[a]),cen.map((x,a)=>x+h2[a]),ht,ht+RR(.8,1.6),cc,'crate',.5); } }
+  }
+  // outer walls
+  for(let a=0;a<3;a++) for(const s of [0,1]){ const lo=[-T,-T,-T], hi=[LS[0]+T,LS[1]+T,LS[2]+T]; if(s) lo[a]=LS[a]; else hi[a]=0;
+    addBox(lo,hi,0,WALL_H,a===2?COL_W.clone().multiplyScalar(.6):new THREE.Color('#2a3a70'),'outer',.25); }
+  // start, exit, foes, pickups
+  startCell=0; const d0=bfs(startCell); let far=0; for(let c=0;c<NC;c++) if(d0[c]>d0[far]) far=c;
+  exitP=[...cellCentre(far)]; exitP={p:exitP,y:1.9,R:2.3,cell:far};
+  const kinds=lv>=3?['grunt','drifter','brute']:['grunt','grunt','drifter']; let foeLeft=Math.round(NC/8+lv);
+  for(let c=0;c<NC;c++){ if(d0[c]<=0) continue;
+    if(d0[c]>=2&&foeLeft>0&&Math.random()<(foeLeft/NC)*2.2){ spawnFoe(c,pick(kinds)); foeLeft--; }
+    if(Math.random()<.22){ const k=pick(['health','health','ammo','nade']); const g=freeSpot(c,1); if(g) pickups.push({kind:k,p:g,y:1.1,R:1.2,t:Math.random()*6}); } }
+  if(lv>=3) spawnFoe(far,'grunt');
+  // you
+  player.p=cellCentre(startCell); player.p[0]-=6; player.y=0; player.vy=0; player.pitch=0; player.dead=false; player.inv=1;
+  F.E1=[1,0,0]; F.E2=[0,1,0]; F.N=[0,0,1]; turnTo=null; levelT=0; kills=0; lockFoe=null;
+  distX=bfs(far); distP=null; splats.length=0; plume.length=0; paintIdx=0;
+}
+function freeSpot(c,r){ const q=cco(c); for(let tries=0;tries<30;tries++){
+    const g=[q[0]*C+RR(4,C-4),q[1]*C+RR(4,C-4),q[2]*C+RR(4,C-4)];
+    if(!boxes.some(b=>b.kind!=='floor'&&g.every((x,a)=>x>b.lo[a]-r&&x<b.hi[a]+r))) return g; } return null; }
+function spawnFoe(c,kind){ const K=KIND[kind], g=freeSpot(c,K.r+.5); if(!g) return;
+  enemies.push({kind,K,p:g,y:kind==='drifter'?2.4:0,hp:K.hp,cool:RR(.8,2),flash:0,t:Math.random()*9,awake:false,los:false,losT:Math.random()*.3,off:0,wind:0,cell:c}); }
+
+// ═══ SPRAY PAINT: each splat sits at a 4D point on a wall or floor, with a little thickness across the hidden
+//     direction, so you see it in (and near) the slice you sprayed it from. ═══
+const PAINT_COLS=['#ff3cc8','#3cff6a','#ffe23c','#3cc8ff','#ff7a1c','#ffffff','#a05cff'].map(c=>new THREE.Color(c));
+const PAINT_MAX=9000, PAINT_R4=7;          // paint reaches 7 units across the hidden direction (rooms are 24)
+const splats=[]; let paintIdx=0, paintColI=-1, paintWas=false, paintT=0, sprayHiss=0;
+const paintBuf=new DynBuf(200000,'mesh',new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,depthWrite:false,
+  polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6})); paintBuf.obj.renderOrder=3;
+function rayWorldHit(o,d,tMax){ let best=tMax, hb=null; for(const b of boxes){ const t=rayBox(o,d,b.mn,b.mx,best); if(t!=null&&t<best){ best=t; hb=b; } } return {t:best,b:hb}; }
+function boxNormal(b,q){ let bi=1,bs=1,bd=1e9; for(let i=0;i<4;i++){ const a=Math.abs(q[i]-b.mn[i]), c=Math.abs(b.mx[i]-q[i]); if(a<bd){bd=a;bi=i;bs=-1;} if(c<bd){bd=c;bi=i;bs=1;} }
+  const n=[0,0,0,0]; n[bi]=bs; return n; }
+const nozzle=()=>{ const o=eye4(); return [o[0]+F.E2[0]*.2+F.E1[0]*.45,o[1]-.18,o[2]+F.E2[1]*.2+F.E1[1]*.45,o[3]+F.E2[2]*.2+F.E1[2]*.45]; };
+function sprayPaint(dt){
+  const on=!!(mouseRight||keys.KeyR||PAD.paint)&&!player.dead;
+  if(on&&!paintWas){ paintColI=(paintColI+1)%PAINT_COLS.length; rec.ev('paint',{col:paintColI}); }
+  if(on) saveDirty=true;   // each new press → next colour
+  paintWas=on; if(!on) return;
+  const col=PAINT_COLS[paintColI], cp=Math.cos(player.pitch), sp=Math.sin(player.pitch), up=[0,cp,sp], noz=nozzle();
+  paintT+=dt;
+  while(paintT>=1/50){ paintT-=1/50;
+    const j=.028, a=RR(-j,j), bb=RR(-j,j), v=[a,sp+up[1]*bb,-cp+up[2]*bb], l=Math.hypot(...v), d=scrDir(v.map(x=>x/l)), o=eye4();
+    const r=rayWorldHit(o,d,30);
+    plumeStream(noz,r.b?o.map((x,k)=>x+d[k]*r.t):null,col);
+    if(!r.b) continue;
+    const q=o.map((x,k)=>x+d[k]*r.t), sp2={p:q,n:boxNormal(r.b,q),r:RR(.22,.42),col};
+    if(splats.length<PAINT_MAX) splats.push(sp2); else { splats[paintIdx]=sp2; paintIdx=(paintIdx+1)%PAINT_MAX; }
+  }
+  sprayHiss-=dt; if(sprayHiss<=0){ snd('spray'); sprayHiss=.09; }
+  for(let i=0;i<2;i++){ const jj=.25, d=scrDir([RR(-jj,jj),sp+RR(-jj,jj),-cp]); plumeAdd(noz,d.map(x=>x*RR(4,9)),RR(.2,.4),.05,.6,col,.35); }
+}
+// soft glowing paint particles in 4D, drawn when they're near your slice
+const PLUME_MAX=1500, plume=[];
+function plumeAdd(p,v,life,s0,s1,col,a,end){ if(plume.length>=PLUME_MAX) plume.shift(); plume.push({p:p.slice(),v,age:0,life,s0,s1,col,a,end}); }
+function plumeStream(o,end,col){ const dd=end?[end[0]-o[0],end[1]-o[1],end[2]-o[2],end[3]-o[3]]:scrDir([0,Math.sin(player.pitch),-Math.cos(player.pitch)]).map(x=>x*14);
+  const L=Math.hypot(...dd)||1, sp=22*RR(.85,1.1); plumeAdd(o,dd.map(x=>x/L*sp),Math.min(L,14)/sp,.08,1.4,col,.7,end); }
+function updatePlume(dt){
+  for(let i=plume.length-1;i>=0;i--){ const q=plume[i]; q.age+=dt;
+    if(q.age>=q.life){ if(q.end&&Math.random()<.5) plumeAdd(q.end,[RR(-1.5,1.5),RR(.3,1.8),RR(-1.5,1.5),RR(-1.5,1.5)],RR(.4,.8),.8,2.4,q.col,.7); plume.splice(i,1); continue; }
+    for(let k=0;k<4;k++) q.p[k]+=q.v[k]*dt;
+    if(!q.end){ for(const k of [0,2,3]) q.v[k]*=1-1.5*dt; q.v[1]=q.v[1]*(1-1.5*dt)+.5*dt; } }
+}
+const plumeGeo=new THREE.BufferGeometry(), plPos=new Float32Array(PLUME_MAX*3), plCol=new Float32Array(PLUME_MAX*3), plSz=new Float32Array(PLUME_MAX);
+plumeGeo.setAttribute('position',new THREE.BufferAttribute(plPos,3)); plumeGeo.setAttribute('color',new THREE.BufferAttribute(plCol,3)); plumeGeo.setAttribute('size',new THREE.BufferAttribute(plSz,1));
+const plumeMat=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, vertexColors:true, uniforms:{uScale:{value:1}},
+  vertexShader:`attribute float size; varying vec3 vC; uniform float uScale;
+    void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=min(size*uScale/max(.3,-mv.z),48.); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader:`varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.05,d); if(a<.01) discard; gl_FragColor=vec4(vC*a,a); }`});
+const plumePts=new THREE.Points(plumeGeo,plumeMat); plumePts.frustumCulled=false; plumePts.renderOrder=6; scene.add(plumePts);
+function drawPaint(){
+  paintBuf.n=0;
+  for(const sp of splats){ const hd=hidOf(g3(sp.p)); if(Math.abs(hd)>=PAINT_R4) continue;
+    const n3=[F.E2[0]*sp.n[0]+F.E2[1]*sp.n[2]+F.E2[2]*sp.n[3], sp.n[1], -(F.E1[0]*sp.n[0]+F.E1[1]*sp.n[2]+F.E1[2]*sp.n[3])], nl=Math.hypot(...n3);
+    if(nl<.25) continue;                                  // the surface faces mostly into the hidden direction
+    n3[0]/=nl; n3[1]/=nl; n3[2]/=nl;
+    const fq=Math.abs(hd)/PAINT_R4, rr=sp.r*(fq<.6?1:Math.sqrt(1-((fq-.6)/.4)**2))*Math.min(1,nl*1.5), c=toScr(sp.p); c[0]+=n3[0]*.03; c[1]+=n3[1]*.03; c[2]+=n3[2]*.03;
+    let u=Math.abs(n3[1])<.9?[n3[2],0,-n3[0]]:[1,0,0]; const un=Math.hypot(...u); u=u.map(x=>x/un);
+    const v=[n3[1]*u[2]-n3[2]*u[1],n3[2]*u[0]-n3[0]*u[2],n3[0]*u[1]-n3[1]*u[0]];
+    const K=7, pt=k=>{ const th=k/K*6.2832, cs=Math.cos(th), sn=Math.sin(th); return [c[0]+(u[0]*cs+v[0]*sn)*rr,c[1]+(u[1]*cs+v[1]*sn)*rr,c[2]+(u[2]*cs+v[2]*sn)*rr]; };
+    const pc=sp.pc||(sp.pc=scaleC(sp.col,.62)); for(let k=0;k<K;k++) paintBuf.tri(c,pt(k),pt(k+1),pc,.95); }
+  paintBuf.commit();
+  plumeMat.uniforms.uScale.value=innerHeight*renderer.getPixelRatio()/(2*Math.tan(camera.fov*Math.PI/360))*.1;
+  let n=0;
+  for(const q of plume){ const hd=Math.abs(hidOf(g3(q.p))); if(hd>2.5) continue;
+    const u=q.age/q.life, P=toScr(q.p), fade=(1-u*u)*(1-hd/2.5)*q.a;
+    plPos[n*3]=P[0]; plPos[n*3+1]=P[1]; plPos[n*3+2]=P[2]; plCol[n*3]=q.col.r*fade; plCol[n*3+1]=q.col.g*fade; plCol[n*3+2]=q.col.b*fade;
+    plSz[n]=q.s0+(q.s1-q.s0)*Math.sqrt(u); n++; }
+  plumeGeo.setDrawRange(0,n); for(const k of ['position','color','size']) plumeGeo.attributes[k].needsUpdate=true;
+}
+
+// ═══ COLLISION (a 4D ball of radius r in the ground, from y to y+ht) ═══
+function collide(g,y,ht,r){
+  for(const b of boxes){ if(b.kind==='floor') continue; if(y>=b.y1-.05||y+ht<=b.y0) continue;
+    if(Math.abs(g[0]-b.cx[0])>b.rad+r&&Math.abs(g[1]-b.cx[1])>b.rad+r) continue;
+    const q=[clamp(g[0],b.lo[0],b.hi[0]),clamp(g[1],b.lo[1],b.hi[1]),clamp(g[2],b.lo[2],b.hi[2])], d=sub3(g,q), l=len3(d);
+    if(l>=r) continue;
+    if(l>1e-6){ const k=(r-l)/l; g[0]+=d[0]*k; g[1]+=d[1]*k; g[2]+=d[2]*k; }
+    else { let bestA=0, bestD=1e9, bestS=1; for(let a=0;a<3;a++){ const d1=g[a]-b.lo[a], d2=b.hi[a]-g[a]; if(d1<bestD){ bestD=d1; bestA=a; bestS=-1; } if(d2<bestD){ bestD=d2; bestA=a; bestS=1; } }
+      g[bestA]+=bestS*(bestD+r); } }
+}
+function groundUnder(g,y,r){ let top=0;
+  for(const b of boxes){ if(b.kind==='floor'||b.y1>y+.5) continue;
+    if(g[0]>b.lo[0]-r*.6&&g[0]<b.hi[0]+r*.6&&g[1]>b.lo[1]-r*.6&&g[1]<b.hi[1]+r*.6&&g[2]>b.lo[2]-r*.6&&g[2]<b.hi[2]+r*.6) top=Math.max(top,b.y1); }
+  return top; }
+function inSolid(q,r=0){ for(const b of boxes){ if(q[1]<b.y0-r||q[1]>b.y1+r) continue;
+    if(q[0]>b.lo[0]-r&&q[0]<b.hi[0]+r&&q[2]>b.lo[1]-r&&q[2]<b.hi[1]+r&&q[3]>b.lo[2]-r&&q[3]<b.hi[2]+r) return b; } return null; }
+function rayBox(o,d,mn,mx,tMax){ let t0=0,t1=tMax;
+  for(let i=0;i<4;i++){ if(Math.abs(d[i])<1e-9){ if(o[i]<mn[i]||o[i]>mx[i]) return null; continue; }
+    let a=(mn[i]-o[i])/d[i], b=(mx[i]-o[i])/d[i]; if(a>b){ const q=a; a=b; b=q; } if(a>t0) t0=a; if(b<t1) t1=b; if(t0>t1) return null; }
+  return t0; }
+function raySphere(o,d,c,r){ const m=[o[0]-c[0],o[1]-c[1],o[2]-c[2],o[3]-c[3]], b=m[0]*d[0]+m[1]*d[1]+m[2]*d[2]+m[3]*d[3], cc=m[0]*m[0]+m[1]*m[1]+m[2]*m[2]+m[3]*m[3]-r*r;
+  if(cc>0&&b>0) return null; const disc=b*b-cc; if(disc<0) return null; return Math.max(0,-b-Math.sqrt(disc)); }
+function rayWorld(o,d,tMax){ let best=tMax; for(const b of boxes){ const t=rayBox(o,d,b.mn,b.mx,best); if(t!=null&&t<best) best=t; } return best; }
+const foeCentre=e=>e.kind==='drifter'?[e.p[0],e.y,e.p[1],e.p[2]]:[e.p[0],e.y+e.K.hy*.6,e.p[1],e.p[2]];
+function rayFoe(o,d,e,tMax){ if(e.kind==='drifter') return raySphere(o,d,foeCentre(e),e.K.r);
+  const r=e.K.r; return rayBox(o,d,[e.p[0]-r,e.y,e.p[1]-r,e.p[2]-r],[e.p[0]+r,e.y+e.K.hy,e.p[1]+r,e.p[2]+r],tMax); }
+function clearLine(a,b){ const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2],b[3]-a[3]], L=Math.hypot(...d); if(L<1e-6) return true;
+  return rayWorld(a,d.map(x=>x/L),L)>=L-.01; }
+
+// ═══ AUDIO + VOICE ═══
+let AC=null, noiseBuf=null, voiceOn=true;
+function initAudio(){ if(AC) return; try{ AC=new AudioContext(); noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+  const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }catch(e){} }
+function snd(kind,vol=1){
+  if(!AC) return; const t=AC.currentTime, g=AC.createGain(); g.connect(AC.destination);
+  const noise=(dur,fc,gain)=>{ const s=AC.createBufferSource(); s.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='lowpass';
+    f.frequency.setValueAtTime(fc,t); f.frequency.exponentialRampToValueAtTime(60,t+dur); s.connect(f); f.connect(g);
+    g.gain.setValueAtTime(gain*vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur); s.start(t); s.stop(t+dur); };
+  const tone=(type,f0,f1,dur,gain)=>{ const o=AC.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    o.connect(g); g.gain.setValueAtTime(gain*vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur); o.start(t); o.stop(t+dur+.02); };
+  if(kind==='blaster'){ tone('sawtooth',1300,220,.1,.06); noise(.08,4000,.08); }
+  else if(kind==='scatter'){ noise(.35,2600,.5); tone('square',160,50,.25,.08); }
+  else if(kind==='throw') tone('triangle',300,600,.15,.06);
+  else if(kind==='bounce') tone('sine',500,300,.06,.04);
+  else if(kind==='boom') noise(1.1,1700,.7);
+  else if(kind==='eshot') tone('square',420,160,.18,.04);
+  else if(kind==='hurt') noise(.35,2400,.45);
+  else if(kind==='thud') noise(.15,1100,.18);
+  else if(kind==='die') { tone('sawtooth',260,40,.5,.08); noise(.5,900,.3); }
+  else if(kind==='pickup') tone('sine',660,1320,.25,.09);
+  else if(kind==='jump') tone('sine',220,330,.12,.04);
+  else if(kind==='exit'){ tone('sine',440,1760,.9,.08); tone('triangle',660,2000,.9,.05); }
+  else if(kind==='wake') tone('sawtooth',90,140,.4,.05);
+  else if(kind==='click') tone('square',900,900,.03,.03);
+  else if(kind==='spray') noise(.11,7000,.045);
+}
+const QUIPS={ start:['Four dimensions. Zero mercy.','Somebody ordered a hyper-beating?','Time to slice and dice.','Let\'s see who\'s hiding in W.'],
+  kill:['Sliced.','Hope you liked your W coordinate.','Hyperspace is my house.','That\'s what you get for living sideways.','Out of my dimension.','Tesseract THAT.'],
+  multi:['Four-dimensional fireworks!','Now that\'s a hyper-grenade.'],
+  hurt:['Ow. In all four directions.','Who shot me from W?'],
+  exit:['Next dimension, please.','I\'m outta this hypercube.'],
+  die:['Folded.','Flattened into three dimensions...'] };
+let quipT=0, quipCool=0; const quipEl=document.getElementById('quip');
+function quip(kind,chance=1){ if(quipCool>0||Math.random()>chance) return; const line=pick(QUIPS[kind]); quipEl.textContent='“'+line+'”'; quipEl.style.opacity=1; quipT=2.6; quipCool=4;
+  if(voiceOn&&window.speechSynthesis){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(line); u.pitch=.45; u.rate=1.02; u.volume=.9; speechSynthesis.speak(u); }catch(e){} } }
+
+// ═══ GUN (a plain 3D model held in front of the camera) ═══
+const gun=new THREE.Group(); camera.add(gun); gun.scale.setScalar(.42); gun.position.set(.27,-.24,-.62);
+const gunMat=new THREE.MeshBasicMaterial({color:0x0a1830}), gunEdge=new THREE.LineBasicMaterial({color:0x00ddff});
+for(const [sx,sy,sz,px,py,pz] of [[.16,.16,.62,0,0,0],[.07,.07,.4,0,.03,-.48],[.1,.22,.12,0,-.16,.16],[.2,.05,.3,0,.1,-.05]]){
+  const g=new THREE.BoxGeometry(sx,sy,sz), m=new THREE.Mesh(g,gunMat); m.position.set(px,py,pz); gun.add(m);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),gunEdge); e.position.copy(m.position); gun.add(e); }
+const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0xffe080})); muzzle.position.set(0,.03,-.72); gun.add(muzzle); muzzle.visible=false;
+const WEPS=[{name:'BLASTER',col:0x00ddff,rate:.17},{name:'SCATTER',col:0xff8c40,rate:.72},{name:'HYPER-GRENADES',col:0xffe23c,rate:.6}];
+
+// ═══ PLAYER ACTIONS ═══
+let muzzleT=0, hitT=0;
+const crossEl=document.getElementById('cross');
+function fireWeapon(){
+  const w=WEPS[player.wep]; if(player.cool>0||player.dead) return;
+  if(player.wep===2){ throwNade(); return; }
+  if(player.ammo[player.wep]<=0){ snd('click'); player.cool=.3; banner('OUT OF AMMO','#ff8c40',700); return; }
+  player.ammo[player.wep]--; player.cool=w.rate; muzzleT=.06; player.recoil=player.wep===1?1:.45;
+  const cp=Math.cos(player.pitch), sp=Math.sin(player.pitch), fwd=[0,sp,-cp], up=[0,cp,sp];
+  const shots=player.wep===1?8:1, spread=player.wep===1?.075:.006;
+  snd(player.wep===1?'scatter':'blaster'); rumble(player.wep===1?.6:.25,.3,player.wep===1?140:60);
+  let anyHit=false;
+  for(let i=0;i<shots;i++){
+    const a=(Math.random()*2-1)*spread, b=(Math.random()*2-1)*spread, v=[a,fwd[1]+up[1]*b,fwd[2]+up[2]*b], l=Math.hypot(...v), d=scrDir(v.map(x=>x/l));
+    const o=eye4(); let best=rayWorld(o,d,80), hitE=null;
+    for(const e of enemies){ if(e.dead) continue; const t=rayFoe(o,d,e,best); if(t!=null&&t<best){ best=t; hitE=e; } }
+    const end=o.map((x,k)=>x+d[k]*best), start=[o[0]+(F.E2[0]*.3-F.E1[0]*0)+F.E1[0]*.6,o[1]-.25,o[2]+F.E2[1]*.3+F.E1[1]*.6,o[3]+F.E2[2]*.3+F.E1[2]*.6];
+    tracers.push({a:start,b:end,t:.07,col:player.wep===1?COL_NADE:COL_Z});
+    if(hitE){ damageFoe(hitE,1); anyHit=true; }
+  }
+  if(anyHit){ hitT=.12; snd('thud'); }
+}
+function throwNade(){
+  if(player.ammo[2]<=0){ snd('click'); player.cool=.3; banner('NO GRENADES','#ff8c40',700); return; }
+  player.ammo[2]--; player.cool=WEPS[2].rate; snd('throw');
+  const cp=Math.cos(player.pitch), sp=Math.sin(player.pitch), d=scrDir([0,sp+.25,-cp]), o=eye4();
+  nades.push({q:[o[0]+F.E1[0]*.6,o[1]-.2,o[2]+F.E1[1]*.6,o[3]+F.E1[2]*.6],v:d.map(x=>x*15),fuse:1.9});
+}
+function explode(q,R,dmg){
+  booms.push({q:q.slice(),t:0,T:1,R,col:COL_NADE}); snd('boom'); shake=Math.max(shake,.5); rumble(.9,.8,300);
+  let n=0;
+  for(const e of enemies){ if(e.dead) continue; const c=foeCentre(e), d=Math.hypot(c[0]-q[0],c[1]-q[1],c[2]-q[2],c[3]-q[3]);
+    if(d<R+e.K.r){ damageFoe(e,Math.ceil(dmg*(1-.6*d/(R+e.K.r)))); if(e.dead) n++; } }
+  const pc=[player.p[0],player.y+1,player.p[1],player.p[2]], dp=Math.hypot(pc[0]-q[0],pc[1]-q[1],pc[2]-q[2],pc[3]-q[3]);
+  if(dp<R) hurt(Math.round(28*(1-dp/R)));
+  if(n>=2) quip('multi');
+}
+function damageFoe(e,d){ if(e.dead) return; e.hp-=d; e.flash=.12; e.awake=true; rec.ev(e.hp<=0?'kill':'hit',{kind:e.kind,p:[e.p[0],e.y,e.p[1],e.p[2]],dmg:d});
+  if(e.hp<=0){ e.dead=true; kills++; score+=e.K.pts; booms.push({q:foeCentre(e),t:0,T:.7,R:e.K.r*3.2+1,col:e.K.c}); snd('die'); quip('kill',.3);
+    if(Math.random()<.22){ pickups.push({kind:pick(['health','ammo','nade']),p:e.p.slice(),y:1.1,R:1.2,t:0}); } } }
+function hurt(d){ if(player.dead||d<=0) return; player.hp-=d; rec.ev(player.hp<=0?'died':'hurt',{dmg:d,hp:player.hp}); flash(.8); shake=Math.max(shake,.35); snd('hurt'); rumble(.7,.5,200);
+  if(player.hp<=0){ player.hp=0; player.dead=true; player.deadT=2.8; banner('MAX GOT FOLDED','#ff3050',2600); quipCool=0; quip('die'); }
+  else if(player.hp<40) quip('hurt',.25); }
+
+// ═══ INPUT ═══
+const keys={}; let state='title', mapOn=true, locked=false;
+const titleEl=document.getElementById('title'), resEl=document.getElementById('res');
+const toTanks=()=>{ location.href='4d-tanks.html'; };
+function start(fresh){ initAudio(); if(state==='paused'){ state='play'; banner('','#fff',1); lockMouse(); return; }
+  score=0; player.hp=100; player.ammo=[Infinity,36,6]; player.wep=0;
+  const sv=!fresh&&savedMaze;
+  if(sv){ level=sv.level; genLevel(level,sv.seed); loadPaint(sv); }
+  else { level=1; genLevel(level); }
+  state='play'; titleEl.style.display='none';
+  banner(sv?`MAZE ${level} — CONTINUING · ${splats.length} PAINT MARKS`:'MAZE 1 — FIND THE GREEN GOAL','#55ff88',2200); quipCool=0; quip('start'); lockMouse();
+  rec.begin({maze:level,seed:mazeSeed,continued:!!sv,size:[NX,NZ,NW],room:C}); rec.ev('maze',{maze:level,seed:mazeSeed}); saveMaze(); }
+// ═══ SAVING: the maze (its seed) + your paint + rooms explored + where you stand, in F:\4d-tanks\saves\blast-maze.json ═══
+let savedMaze=null, saveT=0, saveDirty=false;
+function mazeData(){ return {v:1,level,seed:mazeSeed,saved:new Date().toISOString(),
+  player:{p:player.p.map(x=>+x.toFixed(2)),y:+player.y.toFixed(2),E1:F.E1,E2:F.E2,N:F.N,hp:Math.ceil(player.hp)},
+  visited:Array.from(visited),
+  paint:splats.map(sp=>[...sp.p.map(x=>+x.toFixed(3)),sp.n.findIndex(x=>x!==0)*2+(sp.n.find(x=>x!==0)>0?1:0),+sp.r.toFixed(2),PAINT_COLS.indexOf(sp.col)])}; }
+function loadPaint(sv){ splats.length=0; paintIdx=0;
+  for(const a of sv.paint||[]){ const n=[0,0,0,0]; n[a[4]>>1]=a[4]&1?1:-1; splats.push({p:a.slice(0,4),n,r:a[5],col:PAINT_COLS[a[6]]||PAINT_COLS[0]}); }
+  if(sv.visited) visited.set(sv.visited.slice(0,visited.length));
+  if(sv.player){ player.p=sv.player.p.slice(); player.y=sv.player.y; player.vy=0; F.E1=sv.player.E1.slice(); F.E2=sv.player.E2.slice(); F.N=sv.player.N.slice(); if(sv.player.hp>0) player.hp=sv.player.hp; } }
+function saveMaze(){ if(state==='title') return; const d=mazeData(); savedMaze=d; saveDirty=false; saveT=0;
+  try{ localStorage.setItem('4db_maze',JSON.stringify(d)); }catch(e){}
+  Rec4D.saveFile('maze','blast-maze.json',d); }
+function showSaved(){ const g=document.getElementById('goLine'), n=document.getElementById('newLine');
+  if(savedMaze){ g.textContent=`CLICK · ENTER · OR PRESS A TO CONTINUE MAZE ${savedMaze.level} (${savedMaze.paint.length} PAINT MARKS)`; n.style.display=''; }
+  else { g.textContent='CLICK · ENTER · OR PRESS A TO PLAY'; n.style.display='none'; } }
+(async()=>{ let d=await Rec4D.loadFile('saves','blast-maze.json');
+  if(!d){ try{ d=JSON.parse(localStorage.getItem('4db_maze')); }catch(e){} }
+  if(d&&d.v===1) savedMaze=d; showSaved(); })();
+addEventListener('pagehide',()=>{ if(state!=='title'&&saveDirty){ const d=mazeData(); try{ localStorage.setItem('4db_maze',JSON.stringify(d)); }catch(e){} navigator.sendBeacon('/save-maze?name=blast-maze.json',new Blob([JSON.stringify(d)])); } });
+// ═══ RUN RECORDING (rec4d.js → F:\4d-tanks\runs\blast_<date>.json) ═══
+const rec=Rec4D('blast');
+const recSnap=()=>({p:[player.p[0],player.y,player.p[1],player.p[2]],E1:F.E1,E2:F.E2,lock:lockFoe?enemies.indexOf(lockFoe):-1,pitch:player.pitch,hp:player.hp,wep:player.wep,maze:level,
+  foes:enemies.map(e=>[e.kind[0],e.p[0],e.y,e.p[1],e.p[2],e.hp,e.dead?1:0,e._rid??=++recId])});
+let recId=0;
+function lockMouse(){ try{ const p=renderer.domElement.requestPointerLock(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+function togglePause(){ if(state==='play'){ saveMaze(); rec.save(); state='paused'; banner('PAUSED — CLICK TO RESUME','#c080ff',1e9); if(document.pointerLockElement) document.exitPointerLock(); }
+  else if(state==='paused'){ state='play'; banner('','#c080ff',1); lockMouse(); } }
+function turnToward(g){ const d=sub3(g,player.p); if(len3(d)<.5) return false; turnTo={which:'E1',t:norm3(d)}; return true; }
+// ═══ LOCK-ON (X / F): pick the foe nearest your line of sight that nothing blocks, then keep turning the whole
+//     4D view so your forward points at it — that keeps it in your slice and in front of you as it (or you) moves. ═══
+let lockFoe=null, lockLost=0;
+function findNext(){
+  if(lockFoe){ unlock('LOCK RELEASED'); return; }
+  let best=null, bs=1e9; const o=eye4();
+  for(const e of enemies){ if(e.dead) continue; const d=sub3(e.p,player.p), L=len3(d); if(L>70||L<1) continue;
+    const ang=Math.acos(clamp(dot3(F.E1,d)/L,-1,1)); const sc=ang+L/400;             // favour what's in front of you, then what's close
+    if(sc<bs&&clearLine(o,foeCentre(e))){ bs=sc; best=e; } }
+  if(!best){ banner('NO FOE IN SIGHT TO LOCK','#3a5a8a',800); return; }
+  lockFoe=best; lockLost=0; turnTo=null; wheelW=0; wSpin=0; snd('click'); banner('LOCKED ON · '+best.K.name,'#ff3cc8',900); rec.ev('lock',{kind:best.kind});
+}
+function unlock(msg){ if(!lockFoe) return; lockFoe=null; if(msg) banner(msg,'#3a5a8a',700); rec.ev('unlock',{why:msg||''}); }
+function lockStep(dt){
+  const e=lockFoe; if(!e) return;
+  if(e.dead){ unlock('TARGET DOWN · LOCK RELEASED'); return; }
+  const c=foeCentre(e), d=sub3(e.p,player.p), L=len3(d);
+  if(L>90){ unlock('TARGET TOO FAR · LOCK RELEASED'); return; }
+  lockLost=clearLine(eye4(),c)?0:lockLost+dt; if(lockLost>2.5){ unlock('LOST SIGHT · LOCK RELEASED'); return; }
+  if(L>.5){ const t=d.map(x=>x/L), ang=Math.acos(clamp(dot3(F.E1,t),-1,1)); rotFrameToward('E1',t,(ang*9+.4)*dt); }
+  const want=Math.atan2(c[1]-(player.y+EYE),Math.max(L,.5)); player.pitch+=(clamp(want,-1.35,1.35)-player.pitch)*(1-Math.exp(-9*dt));
+}
+const lockEl=document.getElementById('lockBox'), lockTx=lockEl.querySelector('span');
+function drawLock(){ const e=lockFoe; if(!e||state!=='play'){ lockEl.style.display='none'; return; }
+  const v=new THREE.Vector3(...toScr(foeCentre(e))).applyMatrix4(camera.matrixWorldInverse);
+  if(v.z>-.1){ lockEl.style.display='none'; return; }
+  v.applyMatrix4(camera.projectionMatrix);
+  const L=len3(sub3(e.p,player.p)), sz=clamp(900/Math.max(L,3),34,120), h=hidOf(e.p);
+  lockEl.style.display='block'; lockEl.style.left=((v.x+1)/2*innerWidth)+'px'; lockEl.style.top=((1-v.y)/2*innerHeight)+'px';
+  lockEl.style.width=lockEl.style.height=sz+'px'; lockEl.style.margin=(-sz/2)+'px 0 0 '+(-sz/2)+'px';
+  lockTx.textContent=`${e.K.name} · ${Math.round(L)} M${lockLost>0?' · HIDDEN':''}${Math.abs(h)>.3?' · W '+(h>0?'+':'')+h.toFixed(1):''}`; }
+function resetLook(){ unlock(); const s=F.N[2]>=0?1:-1; turnTo={which:'N',t:[0,0,s]}; }
+function lookW(){ unlock(); if(Math.abs(F.E1[2])>.7){ resetLook(); return; } turnTo={which:'E1',t:[0,0,F.E1[2]>=0?1:-1]}; }
+function setWep(i){ if(i===player.wep) return; player.wep=(i+3)%3; player.cool=Math.max(player.cool,.2); gunEdge.color.setHex(WEPS[player.wep].col); snd('click'); }
+function doAction(code){
+  switch(code){
+    case 'KeyT': resetLook(); break;
+    case 'KeyV': lookW(); break;
+    case 'KeyF': findNext(); break;
+    case 'KeyG': { const w=player.wep; player.wep=2; player.cool=0; fireWeapon(); player.wep=w; } break;
+    case 'Tab': mapOn=!mapOn; mapCv.style.display=mapOn?'':'none'; break;
+    case 'KeyK': voiceOn=!voiceOn; banner(voiceOn?'VOICE ON':'VOICE OFF','#f0b030',800); break;
+    case 'Digit1': setWep(0); break; case 'Digit2': setWep(1); break; case 'Digit3': setWep(2); break;
+    case 'Space': if(player.onGround&&!player.dead){ player.vy=8.4; player.onGround=false; snd('jump'); } break;
+    case 'KeyP': togglePause(); break;
+  }
+}
+addEventListener('keydown',e=>{
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','Backspace'].includes(e.code)) e.preventDefault();
+  if(state==='title'){ if(e.code==='Enter'||e.code==='Space') start(); else if(e.code==='KeyN') start(true); else if(e.code==='Backspace'||e.code==='KeyB') toTanks(); return; }
+  if(state==='paused'&&(e.code==='Enter'||e.code==='Escape'||e.code==='KeyP')){ togglePause(); return; }
+  if(e.code==='Escape'&&state==='play'&&!locked){ togglePause(); return; }
+  keys[e.code]=true; if(!e.repeat&&state==='play') doAction(e.code);
+});
+addEventListener('keyup',e=>{ keys[e.code]=false; });
+addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; mouseDown=false; mouseRight=false; });
+titleEl.addEventListener('click',start);
+let mouseDown=false, mouseRight=false;
+renderer.domElement.addEventListener('mousedown',e=>{ if(state==='paused'){ togglePause(); return; } if(state!=='play') return;
+  if(!locked){ lockMouse(); return; } if(e.button===0) mouseDown=true; else if(e.button===2) mouseRight=true; });
+addEventListener('mouseup',e=>{ if(e.button===0) mouseDown=false; if(e.button===2) mouseRight=false; });
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('wheel',e=>{ if(state!=='play'||player.dead) return; e.preventDefault(); const d=e.deltaMode===1?e.deltaY*33:e.deltaY;   // wheel spins your look into W
+  if(performance.now()-snapT<260&&Math.sign(d)===snapDir) return;   // a foe just caught the roll: let a quick flick die out
+  if(lockFoe) return; turnTo=null; wheelW=clamp(wheelW+clamp(d,-300,300)*.00045,-.6,.6); wheelLast=performance.now(); },{passive:false});
+let wheelW=0, wSpin=0, wheelLast=0, snapT=0, snapDir=0, sliceFoes=new Set();   // wheel turns still to come · current Q/E spin speed
+document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===renderer.domElement;
+  if(!locked&&state==='play'&&!PAD.on) togglePause(); });
+addEventListener('mousemove',e=>{ if(!locked||state!=='play'||player.dead) return;
+  if(lockFoe) return;
+  if(Math.abs(e.movementX)>0){ turnTo=null; yaw(e.movementX*.0022); }
+  player.pitch=clamp(player.pitch-e.movementY*.0022,-1.35,1.35); });
+
+const PAD={on:false,mx:0,my:0,look:0,tx:0,ty:0,fire:false,paint:false};
+let padPrev=[], padIdx=-1, padArmed=false;
+const dzn=(v,d=.16)=>{ const a=Math.abs(v); return a<d?0:Math.sign(v)*(a-d)/(1-d); };
+const cv=v=>Math.sign(v)*(.35*Math.abs(v)+.65*v*v);
+addEventListener('gamepadconnected',e=>{ padIdx=e.gamepad.index; banner('CONTROLLER CONNECTED','#50c878',1400); });
+addEventListener('gamepaddisconnected',e=>{ if(e.gamepad.index===padIdx){ padIdx=-1; PAD.on=false; } });
+function pollPad(){
+  const pads=navigator.getGamepads?navigator.getGamepads():[];
+  let gp=padIdx>=0?pads[padIdx]:null;
+  if(!gp) for(const p of pads) if(p&&p.connected){ gp=p; padIdx=p.index; break; }
+  PAD.mx=PAD.my=PAD.look=PAD.tx=PAD.ty=0; PAD.fire=false; PAD.paint=false; PAD.on=!!gp; if(!gp) return;
+  const b=i=>gp.buttons[i]?gp.buttons[i].value:0, pressed=i=>b(i)>.5, edge=i=>pressed(i)&&!padPrev[i];
+  const lx=dzn(gp.axes[0]||0), ly=dzn(gp.axes[1]||0), rx=dzn(gp.axes[2]||0), ry=dzn(gp.axes[3]||0);
+  PAD.my=-ly; PAD.look=cv(lx); PAD.tx=cv(rx); PAD.ty=cv(-ry);
+  PAD.mx=(pressed(5)?1:0)-(pressed(4)?1:0);
+  PAD.fire=b(7)>.4; PAD.paint=b(6)>.4;
+  if(!pressed(0)) padArmed=true;
+  if(state==='title'){ if(edge(0)||edge(9)){ start(); padArmed=false; } else if(edge(3)){ start(true); padArmed=false; } else if(edge(1)) toTanks(); }
+  else if(state==='paused'){ if(edge(9)||edge(0)) togglePause(); }
+  else {
+    if(edge(0)&&padArmed) doAction('Space');
+    if(edge(13)) doAction('KeyG');
+    if(edge(2)) doAction('KeyF');
+    if(edge(1)) doAction('KeyT');
+    if(edge(3)) doAction('KeyV');
+    if(edge(14)) setWep(player.wep-1);
+    if(edge(15)) setWep(player.wep+1);
+    if(edge(8)) doAction('Tab');
+    if(edge(9)) togglePause();
+  }
+  padPrev=gp.buttons.map(x=>x.value>.5);
+}
+function rumble(strong,weak,ms){ if(padIdx<0||!navigator.getGamepads) return; const gp=navigator.getGamepads()[padIdx];
+  const act=gp&&gp.vibrationActuator; if(act&&act.playEffect) act.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:strong,weakMagnitude:weak}).catch(()=>{}); }
+
+// ═══ HUD ═══
+const bannerEl=document.getElementById('banner'), flashEl=document.getElementById('flash'), infoEl=document.getElementById('info'), viewEl=document.getElementById('viewlbl'),
+      hpEl=document.getElementById('hp'), ammoEl=document.getElementById('ammo'), senseCv=document.getElementById('sense'), sx=senseCv.getContext('2d'),
+      mapCv=document.getElementById('map'), mx=mapCv.getContext('2d');
+let bannerT=0, flashV=0, shake=0;
+function banner(txt,col,ms=1800){ bannerEl.textContent=txt; bannerEl.style.color=col; bannerEl.style.opacity=txt?1:0; bannerT=ms/1000; }
+function flash(v){ flashV=Math.max(flashV,v); }
+const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+function hiddenName(){ const n=F.N.map(Math.abs), m=Math.max(...n); if(m<.95) return 'MIXED'; return ['X','Z','W'][n.indexOf(m)]; }
+function updateHUD(){
+  const left=enemies.filter(e=>!e.dead).length;
+  const gd=Math.round(Math.hypot(exitP.p[0]-player.p[0],exitP.p[1]-player.p[1],exitP.p[2]-player.p[2]));
+  infoEl.innerHTML=`MAZE <span class="val">${level}</span>`+
+    ` &nbsp; <span style="color:#55ff88">GOAL <b>${gd} M</b></span>`+(paintWas?` &nbsp; <span style="color:#${PAINT_COLS[paintColI].getHexString()};font-weight:bold">● SPRAYING</span>`:'');
+  const deg=Math.round(Math.asin(clamp(F.E1[2],-1,1))*180/Math.PI), hn=hiddenName();
+  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span style="color:${hn==='W'?'#f0b030':hn==='MIXED'?'#c080ff':'#3ecfcf'};font-weight:bold">${hn}</span>`;
+  const hp=Math.max(0,Math.ceil(player.hp)); hpEl.innerHTML=`HEALTH <b style="color:${hp>50?'#5f8':hp>25?'#f0b030':'#ff3050'}">${hp}</b>`;
+  ammoEl.innerHTML=WEPS.map((w,i)=>`<div class="${i===player.wep?'on':''}">${i+1} ${w.name} ${i===0?'∞':player.ammo[i]}</div>`).join('')+
+    `<div>PAINT <span style="color:#${PAINT_COLS[(paintColI+(paintWas?0:1))%PAINT_COLS.length].getHexString()};font-size:16px">●</span></div>`;
+  crossEl.className=hitT>0?'hit':'';
+  drawSense(); if(mapOn) drawMap();
+}
+// strip under the crosshair: nearby things by how far off your slice they are (left = −hidden, right = +hidden)
+function drawSense(){
+  const W=senseCv.width, Hh=senseCv.height, cx=W/2, R=12, sc=(W/2-14)/R;
+  sx.clearRect(0,0,W,Hh); sx.fillStyle='rgba(2,6,16,.55)'; sx.fillRect(0,8,W,Hh-8);
+  sx.fillStyle='rgba(0,221,255,.18)'; sx.fillRect(cx-.8*sc,8,1.6*sc,Hh-8);
+  sx.strokeStyle='#1e3060'; sx.strokeRect(.5,8.5,W-1,Hh-9);
+  sx.font='9px Courier New'; sx.fillStyle='#3a5a8a'; sx.textAlign='center'; sx.fillText(`HIDDEN ${hiddenName()} −      YOUR SLICE      + `,cx,7);
+  const dot=(g,col,r,ring)=>{ const d=len3(sub3(g,player.p)); if(d>32) return; const h=hidOf(g); if(Math.abs(h)>R+1) return;
+    const x=cx+clamp(h,-R,R)*sc, y=8+(Hh-8)*(.15+.7*d/32); sx.globalAlpha=.35+.65*(1-d/32); sx.fillStyle=col; sx.beginPath(); sx.arc(x,y,r,0,6.283); sx.fill();
+    if(ring){ sx.strokeStyle='#fff'; sx.beginPath(); sx.arc(x,y,r+2.5,0,6.283); sx.stroke(); } sx.globalAlpha=1; };
+  for(const p of pickups) dot(p.p,p.kind==='health'?'#55ff88':p.kind==='ammo'?'#ffe23c':'#ff8c40',2.5);
+  if(exitP) dot(exitP.p,'#55ff88',4,true);
+  for(const n of nades) dot(g3(n.q),'#ffe23c',2);
+  for(const e of enemies) if(!e.dead) dot(e.p,e.K.col,3.5,Math.abs(hidOf(e.p))<e.K.r);
+}
+// 4D map: one small floor plan per W layer
+function drawMap(){
+  const cs=Math.min(14,Math.floor(86/Math.max(NX,NZ))), gw=NX*cs, gh=NZ*cs, gap=14, W=NW*gw+(NW-1)*gap+16, Hh=gh+36;
+  if(mapCv.width!==W||mapCv.height!==Hh){ mapCv.width=W; mapCv.height=Hh; }
+  mx.clearRect(0,0,W,Hh); mx.fillStyle='rgba(2,6,16,.72)'; mx.fillRect(0,0,W,Hh); mx.strokeStyle='#1e3060'; mx.strokeRect(.5,.5,W-1,Hh-1);
+  mx.font='9px Courier New'; mx.textAlign='center';
+  const pc=cellOf(player.p), pq=cco(pc);
+  for(let k=0;k<NW;k++){ const ox=8+k*(gw+gap), oy=18;
+    mx.fillStyle=k===pq[2]?'#f0b030':'#5a4a30'; mx.fillText('W'+(k+1),ox+gw/2,12);
+    for(let i=0;i<NX;i++) for(let j=0;j<NZ;j++){ const c=cid(i,j,k), x=ox+i*cs, y=oy+(NZ-1-j)*cs;
+      mx.fillStyle=visited[c]?`rgba(${LAYER[k].r*255|0},${LAYER[k].g*255|0},${LAYER[k].b*255|0},.4)`:'rgba(40,50,80,.14)'; mx.fillRect(x+1,y+1,cs-2,cs-2);
+      if(!visited[c]) continue;
+      mx.fillStyle='#ccd'; if(isOpen(c,0,1)) mx.fillRect(x+cs-1.5,y+cs/2-2,3,4); if(isOpen(c,1,1)) mx.fillRect(x+cs/2-2,y-1.5,4,3);
+      mx.fillStyle='#f0b030';
+      if(isOpen(c,2,1)){ mx.beginPath(); mx.moveTo(x+cs-4,y+3); mx.lineTo(x+cs-1.5,y+6.5); mx.lineTo(x+cs-6.5,y+6.5); mx.fill(); }
+      if(isOpen(c,2,-1)){ mx.beginPath(); mx.moveTo(x+3,y+cs-3); mx.lineTo(x+1,y+cs-6.5); mx.lineTo(x+6,y+cs-6.5); mx.fill(); }
+      if(c===exitP.cell&&visited[c]){ mx.strokeStyle='#55ff88'; mx.lineWidth=2; mx.strokeRect(x+2,y+2,cs-4,cs-4); mx.lineWidth=1; } }
+    const P=g=>[ox+g[0]/C*cs, oy+(NZ-g[1]/C)*cs];
+    for(const e of enemies){ if(e.dead||cco(cellOf(e.p))[2]!==k||!visited[cellOf(e.p)]) continue; const [x,y]=P(e.p); mx.fillStyle=e.K.col; mx.fillRect(x-1.5,y-1.5,3,3); }
+    if(k===pq[2]){ const [x,y]=P(player.p); mx.fillStyle='#0df'; mx.beginPath(); mx.arc(x,y,3,0,6.283); mx.fill();
+      const fx=F.E1[0], fz=F.E1[1]; mx.strokeStyle='#0df'; mx.beginPath(); mx.moveTo(x,y); mx.lineTo(x+fx*12,y-fz*12); mx.stroke(); }
+  }
+  mx.fillStyle='#3a5a8a'; mx.fillText('EXPLORED ROOMS · ▲▼ = DOORS TO NEXT / PREVIOUS W',W/2,Hh-5);
+}
+
+// ═══ UPDATE ═══
+function step(dt){
+  if(state!=='play') return;
+  levelT+=dt; rec.tick(recSnap); saveT+=dt; if(saveT>10){ saveT=0; saveMaze(); }
+  if(player.inv>0) player.inv-=dt; if(quipCool>0) quipCool-=dt;
+  // ── look ──
+  // spin into W: the wheel's turns are eased in over a few frames, Q/E/stick speed ramps up and down
+  const lk=clamp(PAD.look+((keys.KeyE?1:0)-(keys.KeyQ?1:0)),-1,1);
+  wSpin+=(lk*1.3-wSpin)*(1-Math.exp(-(lk?7:10)*dt)); if(Math.abs(wSpin)<.002&&!lk) wSpin=0;
+  let spinW=wSpin*dt; if(wheelW){ const k=wheelW*(1-Math.exp(-7*dt)); spinW+=k; wheelW-=k; if(Math.abs(wheelW)<1e-4) wheelW=0; }
+  if(lockFoe){ spinW=0; wheelW=0; wSpin=0; }
+  if(spinW){ if(lk||wheelW) turnTo=null; look4(spinW); }
+  // stop rolling when a foe you can see comes into your slice, so the wheel doesn't skip past it
+  const nowIn=new Set();
+  for(const e of enemies){ if(e.dead||len3(sub3(e.p,player.p))>45) continue; if(Math.abs(hidOf(e.p))<e.K.r*.8) nowIn.add(e); }
+  if(wheelW||(performance.now()-wheelLast<250&&spinW)) for(const e of nowIn) if(!sliceFoes.has(e)&&clearLine(eye4(),foeCentre(e))){ snapDir=Math.sign(spinW||wheelW); wheelW=0; wSpin=0; snapT=performance.now(); break; }
+  sliceFoes=nowIn;
+  const ty=PAD.tx+((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0));
+  if(Math.abs(ty)>.02&&!lockFoe){ turnTo=null; yaw(ty*2.6*dt); }
+  if(!lockFoe) player.pitch=clamp(player.pitch+(PAD.ty+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*.7)*1.8*dt,-1.35,1.35);
+  if(lockFoe){ turnTo=null; lockStep(dt); }
+  if(turnTo){ const v=F[turnTo.which], ang=Math.acos(clamp(dot3(v,turnTo.t),-1,1)); if(rotFrameToward(turnTo.which,turnTo.t,Math.max(.8,ang*6)*dt)) turnTo=null; }
+  // ── move: only along your slice (forward E1, right E2) ──
+  if(!player.dead){
+    const f=clamp(PAD.my+((keys.KeyW?1:0)-(keys.KeyS?1:0)),-1,1), s=clamp(PAD.mx+((keys.KeyD?1:0)-(keys.KeyA?1:0)),-1,1);
+    const sp=(keys.ShiftLeft||keys.ShiftRight)?6:9.5, l=Math.max(1,Math.hypot(f,s));
+    for(let i=0;i<3;i++) player.p[i]+=(F.E1[i]*f+F.E2[i]*s)/l*sp*dt;
+    collide(player.p,player.y,1.8,PR);
+    for(let i=0;i<3;i++) player.p[i]=clamp(player.p[i],.5,LS[i]-.5);
+    player.vy-=22*dt; player.y+=player.vy*dt;
+    const gnd=groundUnder(player.p,player.y,PR);
+    if(player.y<=gnd){ if(gnd-player.y<.6){ player.y=gnd; } else player.y=gnd; player.vy=Math.max(0,player.vy); player.onGround=true; } else player.onGround=player.y-gnd<.02;
+    player.cool-=dt; if(PAD.fire||mouseDown||keys.ControlLeft) fireWeapon();
+    sprayPaint(dt);
+    const pc=cellOf(player.p); if(!visited[pc]){ visited[pc]=1; } if(!distP||distP.c!==pc){ distP=bfs(pc); distP.c=pc; }
+  } else { player.deadT-=dt; if(player.deadT<=0){ player.hp=100; player.ammo=[Infinity,Math.max(player.ammo[1],12),Math.max(player.ammo[2],2)]; const keepS=splats.slice(), keepV=visited.slice(); genLevel(level,mazeSeed); splats.push(...keepS); visited.set(keepV); rec.ev('respawn',{maze:level}); banner('MAZE '+level+' — BACK TO THE START (YOUR PAINT IS STILL THERE)','#f0b030',1800); saveMaze(); } }
+  // ── foes ──
+  const pc=cellOf(player.p), chest=[player.p[0],player.y+1.2,player.p[1],player.p[2]];
+  for(const e of enemies){ if(e.dead) continue; const K=e.K;
+    e.t+=dt; if(e.flash>0) e.flash-=dt;
+    const to=sub3(player.p,e.p), dist=len3(to), ec=cellOf(e.p);
+    if(!e.awake){ if(distP&&distP[ec]>=0&&distP[ec]<=1&&dist<34){ e.awake=true; snd('wake',.5); } else continue; }
+    e.losT-=dt; if(e.losT<=0){ e.losT=.25; e.los=!player.dead&&dist<50&&clearLine(foeCentre(e),chest); }
+    let tgt=null;
+    if(e.los||ec===pc) tgt=player.p;
+    else if(distP) for(let a=0;a<3&&!tgt;a++) for(const s of [-1,1]) if(isOpen(ec,a,s)&&distP[nb(ec,a,s)]===distP[ec]-1){ tgt=doorCentre(ec,a,s); tgt[a]+=s*1.5; break; }
+    if(tgt&&!player.dead){ let d=sub3(tgt,e.p); const l=len3(d)||1; d=d.map(x=>x/l);
+      let sp=K.spd; if(tgt===player.p&&e.los&&dist<K.keep) sp=-K.spd*.5;
+      if(tgt===player.p&&e.los&&K.keep&&Math.abs(dist-K.keep)<2.5){ const side=cross3(d,F.N); sp=0; for(let i=0;i<3;i++) e.p[i]+=side[i]*Math.sin(e.t*.9)*K.spd*.6*dt; }
+      for(let i=0;i<3;i++) e.p[i]+=d[i]*sp*dt; }
+    if(e.kind==='drifter'){ const o=3.2*Math.sin(e.t*.85); for(let i=0;i<3;i++) e.p[i]+=F.N[i]*(o-e.off); e.off=o; e.y=2.4+.5*Math.sin(e.t*1.7); }  // slides in and out of your slice
+    collide(e.p,e.y-(e.kind==='drifter'?K.r:0),K.hy||K.r*2,K.r); for(let i=0;i<3;i++) e.p[i]=clamp(e.p[i],K.r+.2,LS[i]-K.r-.2);
+    // weapons: they only shoot while they're in your slice (when you can see them too)
+    const inS=Math.abs(hidOf(e.p))<K.r+.35;
+    if(player.dead) continue;
+    if(e.kind==='brute'){ e.cool-=dt; if(dist<K.r+PR+.7&&Math.abs(e.y-player.y)<2.2&&e.cool<=0){ hurt(K.dmg); e.cool=K.rate; shake=.6; } continue; }
+    if(e.los&&inS&&dist<45){ e.cool-=dt; e.wind=e.cool<.4?1:0;
+      if(e.cool<=0){ e.cool=K.rate*RR(.8,1.25); const o=foeCentre(e), d=[chest[0]-o[0],chest[1]-o[1],chest[2]-o[2],chest[3]-o[3]], l=Math.hypot(...d);
+        bolts.push({q:o,v:d.map(x=>x/l*(e.kind==='drifter'?13:19)),life:4,dmg:K.dmg,col:K.c,home:e.kind==='drifter'}); snd('eshot',.7); } }
+    else { e.wind=0; e.cool=Math.max(e.cool,.6); }
+  }
+  // keep foes from stacking up
+  for(let i=0;i<enemies.length;i++) for(let j=i+1;j<enemies.length;j++){ const a=enemies[i], b=enemies[j]; if(a.dead||b.dead) continue;
+    const d=sub3(a.p,b.p), l=len3(d), m=a.K.r+b.K.r; if(l<m&&l>1e-4){ const k=(m-l)/l*.5; for(let q=0;q<3;q++){ a.p[q]+=d[q]*k; b.p[q]-=d[q]*k; } } }
+  // ── enemy shots ──
+  for(const b of bolts){
+    if(b.home&&!player.dead){ const d=[chest[0]-b.q[0],chest[1]-b.q[1],chest[2]-b.q[2],chest[3]-b.q[3]], l=Math.hypot(...d)||1, sp=Math.hypot(...b.v), k=Math.min(1,.9*dt);
+      for(let i=0;i<4;i++) b.v[i]+=(d[i]/l*sp-b.v[i])*k; }
+    for(let i=0;i<4;i++) b.q[i]+=b.v[i]*dt; b.life-=dt;
+    if(inSolid(b.q)) b.life=0;
+    else if(!player.dead&&Math.hypot(b.q[0]-chest[0],(b.q[1]-chest[1])*.6,b.q[2]-chest[2],b.q[3]-chest[3])<.85){ b.life=0; hurt(b.dmg); }
+  }
+  bolts=bolts.filter(b=>b.life>0);
+  // ── grenades: bounce around in 4D, then go off as a hypersphere ──
+  for(const n of nades){ n.v[1]-=18*dt; n.fuse-=dt;
+    for(let i=0;i<4;i++){ const old=n.q[i]; n.q[i]+=n.v[i]*dt; if(n.q[1]<.2||inSolid(n.q,.2)){ n.q[i]=old; n.v[i]*=-.45; if(i===1) for(const k of [0,2,3]) n.v[k]*=.75; if(Math.abs(n.v[i])>2) snd('bounce'); } }
+    if(n.fuse<=0){ explode(n.q,7,10); n.dead=true; } }
+  nades=nades.filter(n=>!n.dead);
+  // ── pickups and exit ──
+  if(!player.dead){
+    const pc4=[player.p[0],player.y+1,player.p[1],player.p[2]];
+    for(const p of pickups){ p.t+=dt; if(Math.hypot(p.p[0]-pc4[0],p.y-pc4[1],p.p[1]-pc4[2],p.p[2]-pc4[3])<p.R+.7){
+      if(p.kind==='health'){ if(player.hp>=100) continue; player.hp=Math.min(100,player.hp+25); banner('+25 HEALTH','#55ff88',700); }
+      else if(p.kind==='ammo'){ player.ammo[1]+=12; banner('+12 SCATTER','#ffe23c',700); }
+      else { player.ammo[2]+=2; banner('+2 HYPER-GRENADES','#ff8c40',700); }
+      p.got=true; snd('pickup'); score+=25; } }
+    pickups=pickups.filter(p=>!p.got);
+    if(Math.hypot(exitP.p[0]-pc4[0],exitP.y-pc4[1],exitP.p[1]-pc4[2],exitP.p[2]-pc4[3])<exitP.R+.6){
+      score+=500+kills*25; snd('exit'); quipCool=0; quip('exit');
+      rec.ev('solved',{maze:level,seed:mazeSeed,paint:splats.length,time:levelT}); level++; genLevel(level); rec.ev('maze',{maze:level,seed:mazeSeed}); banner(`MAZE SOLVED! · ON TO MAZE ${level}`,'#55ff88',3200); saveMaze(); }
+  }
+  updatePlume(dt);
+  for(const t of tracers) t.t-=dt; tracers=tracers.filter(t=>t.t>0);
+  for(const b of booms) b.t+=dt; booms=booms.filter(b=>b.t<b.T);
+}
+
+// ═══ DRAW ═══
+function drawGrid(){
+  // floor lines where your slice crosses the X, Z and W grid planes — they swing around as you look into 4D
+  const cols=[COL_X,COL_Z,COL_W], P=player.p, E1=F.E1, E2=F.E2;
+  for(let a=0;a<3;a++){ const na=E2[a], nv=E1[a], l2=na*na+nv*nv; if(l2<.0016) continue; const alpha=.32*Math.min(1,Math.sqrt(l2)*1.6);
+    const l=Math.sqrt(l2), du=-nv/l, dv=na/l;
+    for(let c=4;c<LS[a];c+=4){ if(c%C===0) continue; const k=(c-P[a])/l2; if(Math.abs(k*l)>VIEW) continue; const u0=na*k, v0=nv*k;
+      let t0=-VIEW, t1=VIEW;
+      for(let b=0;b<3;b++){ if(b===a) continue; const base=P[b]+u0*E2[b]+v0*E1[b], rate=du*E2[b]+dv*E1[b];
+        if(Math.abs(rate)<1e-7){ if(base<0||base>LS[b]){ t0=1; t1=0; } continue; }
+        let ta=(0-base)/rate, tb=(LS[b]-base)/rate; if(ta>tb){ const q=ta; ta=tb; tb=q; } t0=Math.max(t0,ta); t1=Math.min(t1,tb); }
+      if(t1>t0) solid.seg([u0+du*t0,.02,-(v0+dv*t0)],[u0+du*t1,.02,-(v0+dv*t1)],cols[a],alpha); } }
+}
+function drawWorld(time){
+  faces.n=solid.n=glow.n=0;
+  const P=player.p;
+  for(const b of boxes){ if(Math.abs(b.cx[0]-P[0])>VIEW+b.rad||Math.abs(b.cx[1]-P[1])>VIEW+b.rad||Math.abs(b.cx[2]-P[2])>VIEW+b.rad) continue;
+    if(b.kind==='floor') drawBox(b.lo,b.hi,b.y0,b.y1,b.fc,b.lc,{la:.18,noVert:true,noBottom:true});
+    else if(b.kind==='crate') drawBox(b.lo,b.hi,b.y0,b.y1,b.fc,b.lc,{la:.8,wTint:COL_W});
+    else drawBox(b.lo,b.hi,b.y0,b.y1,b.fc,b.lc,{la:.6,wTint:COL_W,bands:[.6,2.4,4.6]}); }
+  drawGrid();
+  for(const d of doors) drawBox(d.lo,d.hi,0,DOOR_H,null,d.col,{glow:true,la:d.w?.9:.45});
+  // exit: a big glowing hypersphere
+  const ea=.75+.25*Math.sin(time*4); if(hyperSphere([exitP.p[0],exitP.y,exitP.p[1],exitP.p[2]],exitP.R,COL_GO,ea,true)){
+    const c=toScr([exitP.p[0],0,exitP.p[1],exitP.p[2]]); for(let k=0;k<3;k++) circle([c[0],.05+k*.03,c[2]],exitP.R*(1+.3*k+.2*Math.sin(time*3+k)),1,COL_GO,.5); }
+  for(const p of pickups){ const col=p.kind==='health'?COL_GO:p.kind==='ammo'?COL_AMMO:COL_NADE, q=[p.p[0],p.y+.25*Math.sin(p.t*2.5),p.p[1],p.p[2]];
+    if(hyperSphere(q,p.R,col,.9,false)&&p.kind==='health'){ const c=toScr(q); glow.seg([c[0]-.5,c[1],c[2]],[c[0]+.5,c[1],c[2]],WHITE,1); glow.seg([c[0],c[1]-.5,c[2]],[c[0],c[1]+.5,c[2]],WHITE,1); } }
+  // foes: 4D boxes (grunts, brutes) and hyperspheres (drifters), so their slice changes shape as you turn
+  for(const e of enemies){ if(e.dead) continue; const K=e.K, col=e.flash>0?WHITE:K.c, r=K.r;
+    if(e.kind==='drifter'){ const q=foeCentre(e); if(hyperSphere(q,r,col,1,false)){ const c=toScr(q), h=hidOf(e.p), rr=Math.sqrt(Math.max(0,r*r-h*h));
+        for(let k=0;k<5;k++){ const a=e.t*2.5+k*1.2566; glow.seg([c[0]+Math.cos(a)*rr*1.6,c[1]+Math.sin(a)*.3,c[2]+Math.sin(a)*rr*1.6],[c[0]+Math.cos(a+.7)*rr*1.6,c[1]+Math.sin(a+.7)*.3,c[2]+Math.sin(a+.7)*rr*1.6],col,.9); }
+        if(e.wind) circle(c,rr*.4,2,WHITE,1,10); }
+      else if(Math.abs(hidOf(e.p))<r+2.2){ const c=toScr(q); circle(c,r*1.4,1,col,.35*(.5+.5*Math.sin(time*28)),12); }   // shimmer just outside your slice
+      continue; }
+    const fc=faceCols(col,e.flash>0?1:.5), lc=col.clone().lerp(WHITE,.3), y0=e.y;
+    if(e.kind==='grunt'){
+      drawBox([e.p[0]-r,e.p[1]-r,e.p[2]-r],[e.p[0]+r,e.p[1]+r,e.p[2]+r],y0+.15,y0+1.4,fc,lc,{glow:true,la:.9});
+      const hr=.3, hp=drawBox([e.p[0]-hr,e.p[1]-hr,e.p[2]-hr],[e.p[0]+hr,e.p[1]+hr,e.p[2]+hr],y0+1.45,y0+1.95,fc,lc,{glow:true,la:.9});
+      if(hp){ const c=toScr([e.p[0],y0+1.72,e.p[1],e.p[2]]); circle(c,.13,2,e.wind?WHITE:COL_AMMO,1,8); }
+      const leg=drawBox([e.p[0]-r*.6,e.p[1]-r*.6,e.p[2]-r*.6],[e.p[0]+r*.6,e.p[1]+r*.6,e.p[2]+r*.6],y0,y0+.15,fc,lc,{la:.5});
+    } else {
+      drawBox([e.p[0]-r,e.p[1]-r,e.p[2]-r],[e.p[0]+r,e.p[1]+r,e.p[2]+r],y0,y0+K.hy*.78,fc,lc,{glow:true,la:1});
+      const hp=drawBox([e.p[0]-r*.5,e.p[1]-r*.5,e.p[2]-r*.5],[e.p[0]+r*.5,e.p[1]+r*.5,e.p[2]+r*.5],y0+K.hy*.8,y0+K.hy,fc,lc,{glow:true,la:1});
+      if(hp){ const c=toScr([e.p[0],y0+K.hy,e.p[1],e.p[2]]); for(const sd of [-1,1]) glow.seg([c[0]+sd*r*.4,c[1],c[2]],[c[0]+sd*r*.9,c[1]+.6,c[2]],col,1); }
+    }
+  }
+  for(const b of bolts){ if(Math.abs(hidOf(g3(b.q)))>1) continue; const c=toScr(b.q); circle(c,.22,0,b.col,1,8); circle(c,.22,1,WHITE,1,8); circle(c,.22,2,b.col,1,8); }
+  for(const n of nades){ const h=hidOf(g3(n.q)); if(Math.abs(h)>.35) continue; const c=toScr(n.q), r=Math.sqrt(.35*.35-h*h)+.05, a=n.fuse%.3<.15?1:.5;
+    circle(c,r,0,COL_AMMO,a,10); circle(c,r,1,COL_AMMO,a,10); }
+  for(const t of tracers){ glow.seg(toScr(t.a),toScr(t.b),t.col,t.t/.07); }
+  for(const b of booms){ const u=b.t/b.T, R=b.R*(.25+.85*Math.sqrt(u)); hyperSphere(b.q,R,b.col,1-u,false); if(b.R>4) hyperSphere(b.q,R*.6,WHITE,(1-u)*.7,false); }
+  faces.commit(); solid.commit(); glow.commit(); drawPaint();
+  // camera: your eyes, with the gun bobbing a little
+  const sh=shake, bob=Math.hypot(PAD.my+((keys.KeyW?1:0)-(keys.KeyS?1:0)),PAD.mx+((keys.KeyD?1:0)-(keys.KeyA?1:0)))>0&&player.onGround?Math.sin(time*9):0;
+  camera.position.set((Math.random()-.5)*sh*.3,player.y+EYE+(player.dead?-1.2*Math.min(1,(2.8-player.deadT)*2):0)+(Math.random()-.5)*sh*.3+bob*.04,0);
+  camera.rotation.set(player.pitch,0,player.dead?.4:0);
+  gun.visible=!player.dead; player.recoil*=Math.exp(-12*(1/60));
+  gun.position.set(.27+bob*.01,-.24+Math.abs(bob)*.008,-.62+player.recoil*.07); gun.rotation.x=player.recoil*.25;
+  muzzle.visible=muzzleT>0; muzzle.material.color.setHex(player.wep===1?0xffa050:0xbfefff);
+}
+
+// ═══ LOOP ═══
+let last=performance.now();
+genLevel(1); state='title';
+function frame(now){ requestAnimationFrame(frame); const dt=clamp((now-last)/1000,0,.05); last=now; tick(dt,now/1000); }
+function tick(dt,time){
+  pollPad(); step(dt);
+  if(state==='title'){ yaw(.12*dt); look4(.07*Math.sin(time*.3)*dt); }    // attract mode: slowly turning through 4D
+  drawWorld(time); updateHUD(); drawLock();
+  if(bannerT>0){ bannerT-=dt; if(bannerT<=0) bannerEl.style.opacity=0; }
+  if(quipT>0){ quipT-=dt; if(quipT<=0) quipEl.style.opacity=0; }
+  if(muzzleT>0) muzzleT-=dt; if(hitT>0) hitT-=dt;
+  flashV*=Math.exp(-5*dt); flashEl.style.opacity=flashV*.35; shake*=Math.exp(-6*dt);
+  composer.render();
+}
+requestAnimationFrame(frame);
+window.__fps={player,F,tick,start,findNext,keys,PAD,yaw,look4,genLevel,fireWeapon,throwNade,doAction,
+  get enemies(){return enemies;},get boxes(){return boxes;},get state(){return state;},set state(v){state=v;},get exitP(){return exitP;},get level(){return level;},get bolts(){return bolts;},
+  get nades(){return nades;},get splats(){return splats;},get plume(){return plume;},rec,saveMaze,get lockFoe(){return lockFoe;},get savedMaze(){return savedMaze;},get mazeSeed(){return mazeSeed;},mouse:(b,v)=>{ if(b===2) mouseRight=v; else mouseDown=v; },get pickups(){return pickups;},get turnTo(){return turnTo;},cellOf,get distX(){return distX;},isOpen,nb};
+</script>
+</body>
+</html>
