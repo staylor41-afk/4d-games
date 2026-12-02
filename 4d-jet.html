@@ -1383,13 +1383,19 @@ function flyStep(J,dt){
     const look=F3?0:clamp((PAD.lt?0:PAD.look)+((keys.KeyE?1:0)-(keys.KeyQ?1:0)),-1,1), tilt=F3?0:clamp((PAD.lt?PAD.look:0)+((keys.KeyC?1:0)-(keys.KeyZ?1:0)),-1,1);
     // SHARP TURN: hold LB / RB (or , / .) — the jet banks hard over and turns twice as tight
     const sharp=AP?AP.sharp:(PAD.rb||keys.Period?1:0)-(PAD.lb||keys.Comma?1:0);
-    const k=Math.min(1,dt*5); J.bk+=(sharp-J.bk)*Math.min(1,dt*7);
-    J.yr+=((sharp?sharp*2.9+sx*.4:sx*1.45)-J.yr)*k; J.pr+=(sy*1.35-J.pr)*k;
+    J.shT=sharp?Math.min(1.6,(J.shT||0)+dt):0;   // held longer, the swing builds: gentle at first (fine lining-up), up to the old sharp turn
+    const shR=sharp*(.35+2.55*Math.min(1,Math.pow((J.shT||0)/1.6,1.6)));
+    const k=Math.min(1,dt*5); J.bk+=(sharp-J.bk)*Math.min(1,dt*3); J.sw=(J.sw||0)+(shR-(J.sw||0))*Math.min(1,dt*3.5);
+    J.yr+=(sx*1.45-J.yr)*k; J.pr+=(sy*1.35-J.pr)*k;
     if(J.lt>0){ const st=Math.min(dt,J.lt); J.lt-=dt; [J.F,J.U]=rotP(J.F,J.U,2*Math.PI*st/1.5); }
     else if(J.ut>0){ const ss=x=>x*x*(3-2*x), u0=1-J.ut/UT_T, u1=Math.min(1,1-(J.ut-dt)/UT_T); J.ut-=dt;   // U-turn: half a turn round in the flat, eased in and out
       [J.F,J.R]=rotP(J.F,J.R,J.utS*Math.PI*(ss(u1)-ss(u0)));
       if(J.ut<=0){ J.speed+=30; snd('boost',.6); } }
-    else { [J.F,J.R]=rotP(J.F,J.R,J.yr*dt); [J.F,J.U]=rotP(J.F,J.U,J.pr*dt); }
+    else { [J.F,J.R]=rotP(J.F,J.R,J.yr*dt); [J.F,J.U]=rotP(J.F,J.U,J.pr*dt);
+      if(Math.abs(J.sw||0)>1e-4){ let A=J.F.slice(), B=J.R.slice();
+        if(BH_ON()){ const r=n4(J.p), f=s4(J.F,k4(r,d4(J.F,r))), rr=s4(J.R,k4(r,d4(J.R,r)));   // round the hole: turn about the line out to you, so the orbit keeps its height and stays round
+          if(l4(f)>.3&&l4(rr)>.3){ A=n4(f); B=n4(s4(rr,k4(A,d4(rr,A)))); } }
+        const th=J.sw*dt; J.F=rotIn(J.F,A,B,th); J.U=rotIn(J.U,A,B,th); J.R=rotIn(J.R,A,B,th); J.N=rotIn(J.N,A,B,th); } }
     if(look) [J.F,J.N]=rotP(J.F,J.N,look*1.15*dt);
     if(tilt) [J.R,J.N]=rotP(J.R,J.N,tilt*1.15*dt);
     // locked: tilt the slice around your nose (U and R toward N) until the ace sits in it
@@ -1816,14 +1822,16 @@ function orbStep(J,dt){ let [q,Fq,Uq,Rq,Nq]=orbFrame(J.p); if(d4(J.F,Fq)<0){ Fq=
   J.yr*=.9; J.pr*=.9;
   if(el<4&&d4(J.F,Fq)>.9995&&Math.abs(J.speed-vc)<1&&Math.abs(d4(J.F,n4(J.p)))*J.speed<.5){ J.orb=false; J.thr=3; banner('ORBIT RESTORED — LET GO AND YOU CIRCLE THE HOLE','#55ff88',2200); snd('orb'); }
   return r<RING3*.6?130:clamp(vc+(r<RING3?20:-10)*Math.min(1,el/80),40,130); }
+function orbTilt(J){ const r=n4(J.p), f=s4(J.F,k4(r,d4(J.F,r))); if(l4(f)<.05) return null; const Fq=orbFrame(J.p)[1];
+  return Math.acos(clamp(Math.abs(d4(n4(f),Fq)),0,1))*180/Math.PI; }
 function orbStatus(){ const SW=sawNow(), D=RING3, ecc=(ORB.rmax-ORB.rmin)/Math.max(1,ORB.rmax+ORB.rmin);
   const sawHit=ORB.pts.some(q=>{ const w=sawAt(SW,q); return w.rho<SW.rOut+4&&w.rho>SW.rIn-4&&w.h<SW.th+4; });
   return ORB.crash?['FALLING INTO THE HOLE!','#ff4060']:sawHit?['PATH CUTS THROUGH THE BUZZ SAW!','#ff9040']:ORB.esc?['LEAVING THE FIELD','#ff9040']:ORB.rmin<150?['DIVES DEEP INTO THE WELL','#ff7050']
     :ecc<.025&&Math.abs((ORB.rmin+ORB.rmax)/2-D)<45?['SMOOTH ORBIT ON THE RING','#55ff88']:ecc<.025?['SMOOTH ORBIT · OFF THE RING','#9fd8ff']:['ECCENTRIC ORBIT','#ffd040']; }
-// the orbit computer lives inside the 4D radar cube when that radar is up (fRadarM 0): the flat chart only shows with the flat radar or none
+// the orbit computer's path is also drawn inside the 4D radar cube when that radar is up (fRadarM 0)
 const orbInRadar=()=>BH_ON()&&fRadarM===0&&fOrbM<2;
 const orbCv=document.getElementById('orbit'), ox=orbCv.getContext('2d');
-function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='title'&&!orbInRadar(); orbCv.style.display=show?'block':'none'; if(!show) return;
+function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='title'; orbCv.style.display=show?'block':'none'; if(!show) return;
   const g=ox, W=orbCv.width, H=orbCv.height, cx=W/2, cy=118, J=FJ, D=RING3;
   const e1=n4(J.p); let e2=s4(J.F,k4(e1,d4(J.F,e1))); if(l4(e2)<1e-3) e2=perp4(J.U,e1); e2=n4(e2);
   const sc=100/Math.max(D+110,Math.min(ORB.rmax||0,fieldR())*1.04), P=q=>[cx+d4(q,e2)*sc,cy+d4(q,e1)*sc];   // the hole in the middle, you below it heading right
@@ -1844,6 +1852,7 @@ function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='titl
   const r=l4(J.p), vr=d4(J.F,e1)*J.speed, [st,col]=orbStatus();
   g.fillStyle='#8fb0d8'; g.fillText(`FROM HOLE ${Math.round(r)} · RING ${Math.round(D)} · ${vr>=0?'CLIMB':'FALL'} ${Math.abs(vr).toFixed(0)}`,cx,H-40);
   g.fillText(`CLOSEST ${Math.round(ORB.rmin)} · FURTHEST ${Math.round(ORB.rmax)}`,cx,H-27);
+  { const tl=orbTilt(J); if(tl!=null){ g.fillStyle=tl<6?'#55ff88':tl<25?'#ffd040':'#ff9040'; g.fillText(tl<6?'LINED UP WITH THE RING':`TILTED ${Math.round(tl)}° OFF THE RING`,cx,H-66); } }
   g.fillStyle=col; g.font='bold 11px Courier New'; g.fillText(st,cx,H-53);
   g.font='10px Courier New'; g.fillStyle=J.orb?'#55ff88':'#3a6a9a'; g.fillText(J.orb?'ORBIT ASSIST ON — RETURNING TO THE RING':'O / CLICK L-STICK: ORBIT ASSIST',cx,H-10); }
 // the same path, dotted out ahead of you in space (where it runs near your slice)
@@ -2155,13 +2164,27 @@ function radarDragOn(cv,onClick){ let d=null;
   const up=e=>{ if(!d) return; cv.classList.remove('drag'); if(d.moved) RV_SAVE(); else if(onClick) onClick(d.e); d=null; };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
   cv.addEventListener('dblclick',e=>{ RV.m=RV_DEF(); RV_SAVE(); e.preventDefault(); }); }
+// the turn that keeps your jet still in the radar: in the box's own (u, v, w) space your heading goes to +u (right), the line out from the hole
+//   to you goes to −v (toward you, the hole behind), and the rest is up. It eases round (so a quick jink doesn't whip the cube about).
+let RVJ=null, RVJt=0;
+function rvJet(fr,d3,S,SW){ const Q=q=>[q[0]/S,q[2]/S,.465*q[d3?1:3]/SW], n=v=>{ const l=Math.hypot(...v)||1; return v.map(x=>x/l); }, d=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const er=Q(fr.p), lr=Math.hypot(...er), qf=n(Q(fr.F)); let want=null;
+  if(lr>1e-3){ const r=er.map(x=>x/lr), f=qf.map((x,i)=>x-d(qf,r)*r[i]); if(Math.hypot(...f)>.08){ const a=n(f), b=r.map(x=>-x); want=[a,b,X(a,b)]; } }
+  const now=performance.now()/1000, dt=Math.min(.2,Math.max(0,now-RVJt)); RVJt=now;
+  if(!want) return RVJ||[[1,0,0],[0,1,0],[0,0,1]]; if(!RVJ||d(RVJ[0],want[0])+d(RVJ[1],want[1])<.6){ RVJ=want; return RVJ; }   // a jump (a new run, a U-turn): go straight there
+  const k=Math.min(1,dt*5); let a=n(RVJ[0].map((x,i)=>x+(want[0][i]-x)*k)), b=RVJ[1].map((x,i)=>x+(want[1][i]-x)*k);
+  b=n(b.map((x,i)=>x-d(b,a)*a[i])); RVJ=[a,b,X(a,b)]; return RVJ; }
 const worldPos=(fr,it)=>[0,1,2,3].map(i=>fr.p[i]+it.x*fr.R[i]+it.y*fr.F[i]+it.h*fr.N[i]+it.u*fr.U[i]);
 function drawRadarWorld(g,W,Hh,list,footer,kind,orb){ const fr=list.fr, [S,SW]=RW_S[kind]||RW_S.aces, OB=orb?28:0;
   // turn and tilt the box (RV), then fit the whole box into the panel whichever way it's turned
-  const M=RV.m, P0=(u,v,w)=>{ const z=w*.465, x=M[0][0]*u+M[0][1]*v+M[0][2]*z, y=M[1][0]*u+M[1][1]*v+M[1][2]*z, dp=-(M[2][0]*u+M[2][1]*v+M[2][2]*z), k=1/(1+.2*dp);
-    return [x*k, -y*k, k, dp]; };
-  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const u of [-1,1]) for(const v of [-1,1]) for(const w of [-1,1]){ const q=P0(u,v,w); x0=Math.min(x0,q[0]); x1=Math.max(x1,q[0]); y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); }
-  const A=Math.min(125,(W-40)/(x1-x0),(Hh-62-OB)/(y1-y0)), cx=W/2-(x0+x1)/2*A, cy=22+(Hh-62-OB)/2-(y0+y1)/2*A;
+  const M=RV.m, J3=rvJet(fr,kind==='rocks3',S,SW), P1=(Mj,u,v,w)=>{ const z0=w*.465, X=[u,v,z0].map((_,i)=>Mj[i][0]*u+Mj[i][1]*v+Mj[i][2]*z0), [a,b,z]=X;
+    const x=M[0][0]*a+M[0][1]*b+M[0][2]*z, y=M[1][0]*a+M[1][1]*b+M[1][2]*z, dp=-(M[2][0]*a+M[2][1]*b+M[2][2]*z), k=1/(1+.2*dp); return [x*k, -y*k, k, dp]; };
+  const P0=(u,v,w)=>P1(J3,u,v,w);
+  // the size and place are fitted to the box as it sits with you at the start of the ring, and then kept, so the cube turns round your square
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; const I3=[[1,0,0],[0,1,0],[0,0,1]]; for(const u of [-1,1]) for(const v of [-1,1]) for(const w of [-1,1]){ const q=P1(I3,u,v,w); x0=Math.min(x0,q[0]); x1=Math.max(x1,q[0]); y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); }
+  const A=Math.min(125,(W-40)/(x1-x0),(Hh-62-OB)/(y1-y0))*.86, cx=W/2-(x0+x1)/2*A, cy=22+(Hh-62-OB)/2-(y0+y1)/2*A;
+  g.save(); g.beginPath(); g.rect(1,18,W-2,Hh-20-(orb?36:12)); g.clip();
   const P=(u,v,w)=>{ const q=P0(u,v,w); return [cx+q[0]*A, cy+q[1]*A, q[2], q[3]]; };
   const d3=kind==='rocks3', at=q=>{ let u=q[0]/S, v=q[2]/S, w=q[d3?1:3]/SW; const m=Math.max(Math.abs(u),Math.abs(v)), out=m>1||Math.abs(w)>1; if(m>1){ u/=m; v/=m; } return {u,v,w:clamp(w,-1,1),out}; };
   g.clearRect(0,0,W,Hh); g.fillStyle='rgba(2,6,16,.78)'; g.fillRect(0,0,W,Hh); g.strokeStyle='#1e3060'; g.strokeRect(.5,.5,W-1,Hh-1);
@@ -2202,6 +2225,7 @@ function drawRadarWorld(g,W,Hh,list,footer,kind,orb){ const fr=list.fr, [S,SW]=R
     g.strokeStyle='rgba(0,221,255,.6)'; g.beginPath(); g.moveTo(b[0],b[1]); g.lineTo(p[0],p[1]); g.stroke();
     g.fillStyle='#0df'; g.beginPath(); g.moveTo(t[0],t[1]); g.lineTo(l[0],l[1]); g.lineTo(r[0],r[1]); g.closePath(); g.fill();
     g.beginPath(); g.arc(p[0],p[1],2.2,0,6.283); g.fill(); }
+  g.restore();
   { const cs=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>P(u,v,0)), rc=cs.reduce((a,b)=>b[0]>a[0]?b:a), [u,v]=[[-1,-1],[1,-1],[1,1],[-1,1]][cs.indexOf(rc)];
     g.textAlign='left'; g.fillStyle='#f0b030'; { const q=P(u,v,1); const lx=(t,x)=>Math.min(x+4,W-4-g.measureText(t).width); { const t=d3?'UP':'W+'; g.fillText(t,lx(t,q[0]),q[1]+3); } } g.fillStyle='#5080ff'; { const q=P(u,v,-1), t=d3?'DOWN':'W−'; g.fillText(t,Math.min(q[0]+4,W-4-g.measureText(t).width),q[1]+3); } }
   if(orb){ const [st,col]=orbStatus(), J=FJ, vr=d4(J.F,n4(J.p))*J.speed; g.textAlign='center';
@@ -2252,7 +2276,7 @@ function drawRadarFlat(g,W,Hh,list){
   g.fillStyle='#3a5a8a'; g.fillText('STEM = HOW FAR OFF YOUR SLICE IN W',cx,Hh-8);
 }
 function fieldRadarStack(){ if(dialCv.width!==330){ dialCv.width=330; dialCv.height=310; }
-  drawRadarWorld(dx,330,310,radarCollect(),'DRAG TO TURN ANY WAY · DOUBLE-CLICK RESETS · M: FLAT',F3?'rocks3':fKind,orbInRadar()&&state!=='title'); }
+  drawRadarWorld(dx,330,310,radarCollect(),'TURNS ROUND YOU · DRAG TILTS · M: FLAT',F3?'rocks3':fKind,orbInRadar()&&state!=='title'); }
 function fieldRadar(){ drawRadarFlat(dx,dialCv.width,dialCv.height,radarCollect()); }
 
 // ═══ RADAR RECORDING: every free-flight run records what the radar sees, 10 times a second, plus the banners (kills, warnings) and your
