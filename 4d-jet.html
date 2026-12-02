@@ -135,7 +135,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><th colspan="2">XBOX CONTROLLER · FREE FLIGHT</th></tr>
     <tr><td>RIGHT STICK</td><td>pitch up / down · turn left / right</td></tr>
     <tr><td>LEFT STICK ↔</td><td>turn your nose into the 4th dimension (W)</td></tr>
-    <tr><td>D-PAD ↑ · ↓ · A</td><td>THROTTLE: shift up / down a step — 7 steps from brake through cruise to boost (A or a flick of the left stick ↕ shifts too)</td></tr>
+    <tr><td>D-PAD ↑ · ↓ · A</td><td>THROTTLE: hold to open it up / close it down — smoothly from full brake through cruise to full boost, with a little notch at cruise (A or the left stick ↕ work too)</td></tr>
     <tr><td>LB / RB (HOLD)</td><td>sharp turn left / right — bank hard over</td></tr>
     <tr><td>LT (HOLD · LET GO)</td><td>MISSILE: hold to lock on to what's in front of you, let go to fire it</td></tr>
     <tr><td>B + LEFT STICK ↔</td><td>tilt your slice into W around your nose</td></tr>
@@ -150,7 +150,8 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>Q / E</td><td>turn your nose into W</td></tr>
     <tr><td>Z / C · B</td><td>tilt your slice into W · missile (hold to lock on, let go to fire)</td></tr>
     <tr><td>, / .</td><td>sharp turn left / right (hold)</td></tr>
-    <tr><td>SHIFT · CTRL</td><td>throttle up / down a step (7 steps)</td></tr>
+    <tr><td>MOUSE</td><td>FREE LOOK + GUN PLATFORM: click the game to capture the mouse (Esc lets go). Move it to look round your jet, 360° every way, without changing course — the guns follow your eyes. RIGHT button: main gun · LEFT button: missile (hold to lock, let go to fire) · WHEEL: turn your slice into W · press the WHEEL: look straight ahead. Touch the controller and it all snaps back to straight ahead.</td></tr>
+    <tr><td>SHIFT · CTRL</td><td>throttle: hold to open up / close down (smooth, with a notch at cruise)</td></tr>
     <tr><td>O · I</td><td>orbit assist · orbit chart (chart + path → chart → off)</td></tr>
     <tr><td>L · V</td><td>loop · U-turn</td></tr>
     <tr><td>F · SPACE</td><td>lock on · fire</td></tr>
@@ -484,6 +485,16 @@ addEventListener('keydown',e=>{
   keys[e.code]=true; if(!e.repeat) doAction(e.code);
 });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
+{ const inF=()=>mode==='field'&&state==='play', cvL=renderer.domElement, locked=()=>document.pointerLockElement===cvL;
+  const reset=()=>lookReset(), ax=new THREE.Vector3(), tq=new THREE.Quaternion();
+  cvL.addEventListener('contextmenu',e=>e.preventDefault());
+  cvL.addEventListener('mousedown',e=>{ if(!inF()) return; e.preventDefault(); if(!locked()){ try{ cvL.requestPointerLock(); }catch(_){} return; }
+    if(e.button===0) MOUSE.mis=true; else if(e.button===2) MOUSE.fire=true; else if(e.button===1) reset(); });
+  addEventListener('mouseup',e=>{ if(e.button===0) MOUSE.mis=false; else if(e.button===2) MOUSE.fire=false; });
+  addEventListener('mousemove',e=>{ if(!locked()||!inF()) return;   // turn about your view's own up and right: no limits, all the way round any way
+    ax.set(0,1,0); LOOK.q.multiply(tq.setFromAxisAngle(ax,-e.movementX*.004)); ax.set(1,0,0); LOOK.q.multiply(tq.setFromAxisAngle(ax,-e.movementY*.004)); LOOK.q.normalize(); });
+  addEventListener('wheel',e=>{ if(!locked()||!inF()) return; LOOK.w=clamp(LOOK.w+Math.sign(e.deltaY)*.08,-1.5708,1.5708); if(Math.abs(LOOK.w)<.04) LOOK.w=0; lookSync(); e.preventDefault(); },{passive:false});
+  document.addEventListener('pointerlockchange',()=>{ if(!locked()){ reset(); MOUSE.fire=MOUSE.mis=false; } }); }
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; });
 
 const PAD={on:false,sx:0,sy:0,look:0,thr:0,fire:false,boost:false};
@@ -513,10 +524,12 @@ function pollPad(){
   const b=i=>std?(gp.buttons[i]?gp.buttons[i].value:0):i===6?(z2>.4?1:0):i===7?(z2<-.4?1:0):i>=12&&i<=15?(hat&&hat[i]?1:(gp.buttons[i]&&gp.buttons[i].pressed?1:0)):MAPO[i]!=null?(gp.buttons[MAPO[i]]?gp.buttons[MAPO[i]].value:0):0;
   const pressed=i=>b(i)>.5, edge=i=>pressed(i)&&!padPrev[i];
   const lx=dzn(gp.axes[0]||0), ly=dzn(gp.axes[1]||0), rx=dzn(gp.axes[std?2:3]||0), ry=dzn(gp.axes[std?3:4]||0);
+  if(mode==='field'&&lookOn()&&(Math.hypot(lx,ly)>.35||Math.hypot(rx,ry)>.35||[...Array(16)].some((_,i)=>edge(i)))) lookReset();   // touch the controller and the view and guns snap back to straight ahead
   PAD.lb=pressed(4); PAD.rb=pressed(5); PAD.lt=pressed(1)&&mode==='field'; PAD.brake=pressed(13)&&mode==='field';   // B held: tilt modifier · D-pad ↓: brake
   PAD.mis=pressed(6)&&mode==='field';   // LT held: missile lock-on (let go to fire)
-  if(mode==='field'&&state==='play'){ if(edge(12)||padArmed&&edge(0)) gearShift(1); if(edge(13)) gearShift(-1);   // throttle: D-pad ↑ / A up a step, D-pad ↓ down
-    const fy=-ly; if(!PAD.flk&&Math.abs(fy)>.85&&Math.abs(lx)<.45){ PAD.flk=true; gearShift(fy>0?1:-1); } else if(Math.abs(fy)<.4) PAD.flk=false;   // …or flick the left stick
+  { const fy=-ly, sy=Math.abs(lx)<.5; PAD.thrU=mode==='field'&&(pressed(12)||padArmed&&pressed(0)||sy&&fy>.6); PAD.thrD=mode==='field'&&(pressed(13)||sy&&fy<-.6); }   // throttle: hold D-pad ↑ / A / left stick up to open it, D-pad ↓ / stick down to close it
+  if(mode==='field'&&state==='play'){ if(edge(12)||padArmed&&edge(0)) gearShift(1); if(edge(13)) gearShift(-1);   // (with the missile trigger held: switch targets)
+    const fy=-ly; if(!PAD.flk&&Math.abs(fy)>.85&&Math.abs(lx)<.45){ PAD.flk=true; gearShift(fy>0?1:-1); } else if(Math.abs(fy)<.4) PAD.flk=false;
     if(edge(10)) orbToggle(); if(edge(11)) orbView(); }
   if(mode==='field'&&state==='play'&&edge(14)) uTurn();   // D-pad ←: U-turn (straight reversal)
   if(mode==='field'&&state==='play'&&edge(15)) loopTheLoop();   // D-pad →: loop the loop
@@ -859,9 +872,20 @@ const FJ={p:[0,0,0,0],F:[1,0,0,0],U:[0,1,0,0],R:[0,0,1,0],N:[0,0,0,1],speed:70,h
 function orthoJ(){ FJ.F=n4(FJ.F); FJ.U=perp4(FJ.U,FJ.F); let r=s4(FJ.R,k4(FJ.F,d4(FJ.R,FJ.F))); r=s4(r,k4(FJ.U,d4(r,FJ.U))); FJ.R=n4(r);
   let n=FJ.N; for(const u of [FJ.F,FJ.U,FJ.R]) n=s4(n,k4(u,d4(n,u))); FJ.N=n4(n); }
 // world → screen (three.js: x right, y up, −z ahead), and how far off the slice a point is
-const dirS=v=>[d4(v,FJ.R),d4(v,FJ.U),-d4(v,FJ.F)];
+// FREE LOOK + GUN PLATFORM (the mouse, in the field): look round your jet without touching its flight, and your guns follow your eyes.
+//   Move the mouse to swing your view round the jet, 360° every way; roll the wheel to turn your SLICE into W (your right swings toward the
+//   hidden direction, so you see the 3D slice next door). RIGHT button fires the main gun where you look; LEFT button is the missile (hold
+//   to lock on to what's in the middle of your view, let go to fire); press the wheel to look straight ahead again. Click the game once to
+//   capture the mouse (Esc gives it back). Park the jet in orbit and it's a turret going round the hole.
+const LOOK={q:new THREE.Quaternion(),w:0}, VW={R:[0,0,1,0],N:[0,0,0,1]}, MOUSE={fire:false,mis:false};
+const lookOn=()=>LOOK.w!==0||Math.abs(LOOK.q.w)<.99999, lookReset=()=>{ LOOK.q.identity(); LOOK.w=0; };
+// where you're aiming, in 4D: straight ahead, or wherever the mouse has you looking
+function aimF(J){ if(J!==FJ||!lookOn()) return J.F; const d=new THREE.Vector3(0,.04,-1).normalize().applyQuaternion(LOOK.q), R=LOOK.w?VW.R:J.R;
+  return n4(a4(a4(k4(R,d.x),k4(J.U,d.y)),k4(J.F,-d.z))); }
+function lookSync(){ if(!LOOK.w) return; const c=Math.cos(LOOK.w), s=Math.sin(LOOK.w); VW.R=a4(k4(FJ.R,c),k4(FJ.N,s)); VW.N=a4(k4(FJ.R,-s),k4(FJ.N,c)); }
+const dirS=v=>LOOK.w?[d4(v,VW.R),d4(v,FJ.U),-d4(v,FJ.F)]:[d4(v,FJ.R),d4(v,FJ.U),-d4(v,FJ.F)];
 const toS=p=>dirS(s4(p,FJ.p));
-const hidF=p=>d4(s4(p,FJ.p),FJ.N);
+const hidF=p=>d4(s4(p,FJ.p),LOOK.w?VW.N:FJ.N);
 
 // ── slicing a 4D box by your view (same method as the tanks and the viewer) ──
 const TV4=[]; for(let i=0;i<16;i++) TV4.push([0,1,2,3].map(k=>(i>>k&1)?1:-1));
@@ -1029,7 +1053,7 @@ const aceMesh=ACES.map(a=>{ const g=new THREE.Group(), c=new THREE.Color(a.col);
   g.add(new THREE.LineSegments(new THREE.EdgesGeometry(ACEG.clone().rotateY(-Math.PI/2),1),new THREE.LineBasicMaterial({color:c}))); g.visible=false; fGroup.add(g); return g; });
 const NOVA_C=new THREE.Color('#ff60e0'), ACE_T=3.2, SMOKE=new THREE.Color('#8a8a92'), COL_WB=new THREE.Color('#5080ff'), RK_W=45;   // rocket paths stay visible out to 45 off your slice                                 // how thick a fighter is along the hidden direction: it shows while it's within this of your slice
 
-let fKind='aces', fNew=[]; const RCOUNTS=[10,20,30,40,60]; /* rock stacks; twice as many big asteroids (ASTN) */ let fRockI=clamp(+(localStorage.getItem('4dj_rocks3')??3),0,RCOUNTS.length-1);
+let fKind='aces', fNew=[]; const RSETS=[[30,8],[60,15],[95,25],[130,35],[180,50]], RCOUNTS=RSETS.map(r=>r[1]); /* [big asteroids, rock stacks] */ let fRockI=clamp(+(localStorage.getItem('4dj_rocks4')??2),0,RCOUNTS.length-1);
 let fAst=[], fDeb=[], fAces=[], fBolts=[], fEb=[], fBooms=[], fT=0, fLimit=180, fLock=null, fAim=null, aid=null, fScore=0, fWarn=0, fOutT=0, fRadarM=0, colonyDir=[1,0,0,0];
 // ═══ ROCK STACKS (Asteroids): balanced cairns of flat stones — TOWERS (3–10 stones, big at the bottom), ARCHES (5–12 leaning face to face
 //   round half a circle) and RINGS (8–12 round a whole circle). Every stone carries its own fuel facility; while all of them burn, the stack
@@ -1038,7 +1062,7 @@ let fAst=[], fDeb=[], fAces=[], fBolts=[], fEb=[], fBooms=[], fT=0, fLimit=180, 
 let fStacks=[], fSecs=[];
 const STONE_COL=[0x5a5550,0x4a4038,0x66605a,0x3c3a38,0x6a5a48,0x585048,0x707068];
 const facSc=a=>clamp(a.r/15,.42,1);   // a facility is built to fit its stone
-const ASTN=n=>2*n, bigLive=a=>a.slot&&!a.dead&&a.facs&&a.facs.some(f=>!f.dead);
+const ASTN=n=>(RSETS.find(r=>r[1]===n)||[2*n])[0], bigLive=a=>a.slot&&!a.dead&&a.facs&&a.facs.some(f=>!f.dead);
 const stonesLeft=()=>fAst.reduce((n,a)=>n+(a.stone&&!a.dead?1:0),0), bigLeft=()=>fAst.reduce((n,a)=>n+(bigLive(a)?1:0),0), fClear=()=>!fAst.some(a=>a.stone&&!a.dead||bigLive(a));
 function mkStack(c,kind,n){ let O=frame3();
   // it stands in the slice you'd see flying the ring there (the orbit frame's F, U, R — W along its N), so the whole stack shows
@@ -1234,7 +1258,7 @@ function makeAces(ahead){ const J=FJ;
       :a4(J.p,a4(k4(n4(a4(k4(J.F,Math.cos(i*1.571+RR(-.3,.3))),k4(J.R,Math.sin(i*1.571+RR(-.3,.3))))),RR(250,320)),a4(k4(J.U,RR(-50,50)),k4(J.N,RR(-20,20)))));
     return {...A,i,c:new THREE.Color(A.col),p,f:n4(s4(J.p,p)),hp:A.hp,maxHp:A.hp,cool:RR(1.5,3),burst:0,st:'attack',stT:RR(3,6),ev:null,flash:0,dead:false}; }); }
 function fieldInit(kind){ fKind=kind||'aces';
-  Object.assign(FJ,{inHole:false,gv:[0,0,0,0],p:[0,0,0,0],F:[1,0,0,0],U:[0,1,0,0],R:[0,0,1,0],N:[0,0,0,1],speed:70,hull:8,maxHull:8,inv:2,cool:0,dead:false,yr:0,pr:0,ut:0,lt:0,bk:0,boost:0,deadT:0,gear:3,orb:false});
+  Object.assign(FJ,{inHole:false,gv:[0,0,0,0],p:[0,0,0,0],F:[1,0,0,0],U:[0,1,0,0],R:[0,0,1,0],N:[0,0,0,1],speed:70,hull:8,maxHull:8,inv:2,cool:0,dead:false,yr:0,pr:0,ut:0,lt:0,bk:0,boost:0,deadT:0,thr:3,orb:false});
   colonyDir=n4([RR(-.3,.3),RR(-.2,.2),RR(-1,1),RR(-1,1)]);
   // the aid ship crosses the whole field toward the colony world, passing the middle: that crossing is your time limit
   fLimit=fTime(); const off=k4(perp4(rnd4(),colonyDir),RR(40,90));
@@ -1260,13 +1284,13 @@ function fieldInit(kind){ fKind=kind||'aces';
       if(beesOn&&Math.random()<.10) for(let k=0,m=5+Math.floor(Math.random()*4);k<m;k++){ const o=n4([RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]);
         let o2=[RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]; o2=perp4(o2,o);
         fBees.push({p:a4(p,k4(o,rock.r*1.5)),o,o2,rock,orR:RR(1.6,2.4),orS:RR(.45,.95)*(Math.random()<.5?-1:1),st:'rest',v:[0,0,0,0],cool:0,t:0,ph:RR(0,6),dead:false}); } }
-    // THE BIG ASTEROIDS: twice as many as stacks — each a lone planetoid with 3 fuel facilities holding it in its slot on the torus
+    // THE BIG ASTEROIDS: most of the ring (95 to 25 stacks at the usual size) — each a lone planetoid with 3 fuel facilities holding it in its slot on the torus
     tries=0; let nb=0; const NB=ASTN(n); while(nb<NB&&tries++<20000){ const slot=mkSlot(), [p,v]=slotAt(slot,0);
       if(fStacks.some(b=>l4(s4(b.p,p))<b.R+50)||fAst.some(a=>a.slot&&l4(s4(a.p,p))<60)||l4(s4(p,F3?[RING3,0,0,0]:[TOR.R1,TOR.R2,0,0]))<110) continue;
       const rock=mkRock(p,RR(18,28),v.slice(),0); rock.slot=slot; rock.name='ASTEROID'; fAst.push(rock); nb++;
       rock.facs=[]; for(let q=0;q<3;q++){ let u, tr=0; do u=xyz3(); while(tr++<40&&rock.facs.some(f=>d4(f.u,u)>.35));   // spread round the rock
         rock.facs.push({u,hp:4,fl:0,dead:false,name:'FUEL FACILITY',p4:null,v}); }
-      if(Math.random()<.35) for(let k=0,m=1;k<m;k++){ const u=xyz3(), t=perp4(xyz3(),u); let sv=xyz3(); sv=perp4(perp4(sv,u),t);   // (fewer tanks than the old all-asteroid field: there are stacks' tanks too)
+      if(Math.random()<.75) for(let k=0,m=Math.random()<.45?2:1;k<m;k++){ const u=xyz3(), t=perp4(xyz3(),u); let sv=xyz3(); sv=perp4(perp4(sv,u),t);   // lots of rocket tanks
         const tk={rock,u,t,s:sv,sp:RR(4,7),tt:RR(0,3),tr:0,hp:2,fl:0,cool:RR(2,5),seen:0,kick:0,dead:false,name:'ROCKET TANK',p4:null,v,dmg:0,
           gi:TGS.length?fTanksAll.length%TGS.length:-1}; tk.g=TGS.length?TGS[tk.gi]:null; fTanks.push(tk); fTanksAll.push(tk); }
       if(beesOn&&Math.random()<.10) for(let k=0,m=5+Math.floor(Math.random()*4);k<m;k++){ const o=n4([RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]);
@@ -1278,7 +1302,7 @@ function fieldInit(kind){ fKind=kind||'aces';
 // put your jet on the ring, heading along it, the hole below (the start of Asteroids)
 function jetToRing(){ if(F3){ FJ.p=[RING3,0,0,0]; FJ.F=[0,0,1,0]; FJ.U=[1,0,0,0]; FJ.R=[0,-1,0,0]; FJ.N=[0,0,0,-1]; }
   else { const D=Math.hypot(TOR.R1,TOR.R2), a=TOR.R1/D, b=TOR.R2/D; FJ.p=[TOR.R1,TOR.R2,0,0]; FJ.F=[0,0,a,b]; FJ.U=[a,b,0,0]; FJ.R=[b,-a,0,0]; FJ.N=[0,0,b,-a]; }
-  FJ.gv=[0,0,0,0]; FJ.kick=null; FJ.gear=3; FJ.orb=false; FJ.speed=gearSp(3); }
+  FJ.gv=[0,0,0,0]; FJ.kick=null; FJ.thr=3; FJ.orb=false; FJ.speed=gearSp(3); }
 function newDebris(anywhere){
   // spawn ahead and around you, close to your slice in W (the swarm drifts, and turning into W shows you other parts of it)
   const dir=n4(a4(k4(FJ.F,anywhere?RR(-1,1):RR(.2,1)),a4(k4(FJ.R,RR(-1,1)),k4(FJ.U,RR(-1,1))))), dist=anywhere?RR(25,230):RR(150,230);
@@ -1298,7 +1322,7 @@ function fieldEnd(win,why){ if(NET.on&&NET.role==='host') netSend({t:'end',win,w
   const tally='<br><span style="font-size:13px;letter-spacing:.12em;color:#8fb0d8">'+(fKind==='rocks'?[row(S.facKills,'FUEL FACILITIES','#40ff90'),row(S.tankKills,'ROCKET TANKS','#ff7a20'),
       row(S.bigRockKills,'ASTEROIDS','#d0a870'),row(S.stoneKills||0,'STACK STONES','#c8b090'),row(S.rockKills-S.bigRockKills-(S.stoneKills||0),'ROCKS'+((t=>t?` (${t})`:'')([[1,'LARGE'],[2,'MEDIUM'],[3,'SMALL'],[4,'PEBBLES']].filter(([i])=>(S.tk||[])[i]).map(([i,n])=>S.tk[i]+' '+n).join(' · '))),'#b89a78'),row(S.beeKills,'BEES','#ffc81e'),row(S.aceKills,'ACES DOWNED','#ff4848')].join(' · ')
     :row(S.aceKills,'ACES DOWNED','#ff4848'))+'</span>';
-  if(fKind==='rocks'){ const k='4dj_rbest7_'+RCOUNTS[fRockI]+(F3?'_3d':''), b=+(localStorage.getItem(k)||0);
+  if(fKind==='rocks'){ const k='4dj_rbest8_'+RCOUNTS[fRockI]+(F3?'_3d':''), b=+(localStorage.getItem(k)||0);
     if(win){ const nb=!GOD()&&!NET.on&&(!b||fT<b); if(nb) localStorage.setItem(k,fT.toFixed(1));
       msg=`<span style="color:#5f8">FIELD CLEAR IN ${t}</span><br>${ASTN(RCOUNTS[fRockI])} ASTEROIDS · ${RCOUNTS[fRockI]} ROCK STACKS · SCORE ${fScore}<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST TIME!':'BEST '+fmtT(b)}</span>`; }
     else msg=`<span style="color:#ff5060">${why}</span><br>${bigLeft()} ASTEROIDS · ${stonesLeft()} STONES LEFT · SCORE ${fScore}`; }
@@ -1379,11 +1403,11 @@ function flyStep(J,dt){
     const out=l4(J.p)-fieldR()-(BH_ON()?220:0); if(out>0){ fOutT+=dt; const back=n4(k4(J.p,-1)), c=d4(J.F,back);
       if(fOutT>1.5||out>60){ const pp=s4(back,k4(J.F,c)); if(l4(pp)>.01){ const st=Math.min(Math.acos(clamp(c,-1,1)),1.4*dt); [J.F]=[a4(k4(J.F,Math.cos(st)),k4(n4(pp),Math.sin(st)))]; } } } else fOutT=0;
     orthoJ();
-    // THROTTLE: 7 steps (the autopilot still flies with a smooth throttle; the orbit computer sets its own speed)
-    const gear=J.gear??3; let spT=AP?(AP.thr>0?70+60*AP.thr:70+40*AP.thr):gearSp(gear);
+    // THROTTLE: continuous, 0–6 (the autopilot still flies with a smooth throttle; the orbit computer sets its own speed)
+    thrStep(J,dt,AP); let spT=AP?(AP.thr>0?70+60*AP.thr:70+40*AP.thr):gearSp(J.thr??3);
     if(J.orb&&!AP) spT=orbStep(J,dt);
     J.speed+=(spT-J.speed)*Math.min(1,2.2*dt);
-    J.boost=AP?AP.thr:J.orb?clamp((spT-70)/60,-1,1):(gear-3)/3;
+    J.boost=AP?AP.thr:J.orb?clamp((spT-70)/60,-1,1):((J.thr??3)-3)/3;
     J.p=a4(J.p,k4(J.F,J.speed*dt*(J.ut>0?1-.6*Math.sin(Math.PI*(1-J.ut/UT_T)):1)));
     endsJet(J,dt);
     if(BH_ON()){ const g=bhAcc(J.p), gf=d4(g,J.F), gp=s4(g,k4(J.F,gf)), gl=l4(gp);
@@ -1394,21 +1418,21 @@ function flyStep(J,dt){
         if(GOD()){ jetToRing(); J.inv=2; flash(1); shake=1; snd('boom'); banner('PULLED INTO THE BLACK HOLE — AND SPAT BACK OUT ONTO THE RING','#c080ff',2600); }
         else { J.inv=0; J.inHole=true; fieldHurt(99,'hole'); banner('PULLED INTO THE BLACK HOLE','#c080ff',2600); } } }
     if(J.inv>0) J.inv-=dt;
-    J.cool-=dt; if((PAD.fire||keys.Space||AP&&AP.fire)&&J.cool<=0) fieldFire();
-    if(AP){ if(AP.mis&&apT) misFire(J,'fac',apT.rock,apT.o); } else if(PAD.mis||keys.KeyB) misHold(dt); else if(ML.on) misRelease();
+    J.cool-=dt; if((PAD.fire||keys.Space||MOUSE.fire||AP&&AP.fire)&&J.cool<=0) fieldFire();
+    if(AP){ if(AP.mis&&apT) misFire(J,'fac',apT.rock,apT.o); } else if(PAD.mis||keys.KeyB||MOUSE.mis) misHold(dt); else if(ML.on) misRelease();
   } else { J.p=a4(J.p,k4(J.F,J.speed*.3*dt)); J.deadT-=dt; if(J.deadT<=0){ if(NET.on){ netRespawn(); return false; } fieldEnd(false,J.inHole?'YOUR JET FELL INTO THE BLACK HOLE':J.lastHit==='saw'?'THE BUZZ SAW SHREDDED YOUR JET':J.lastHit==='pulsar'?'THE PULSAR BURNED UP YOUR JET':'YOUR JET WENT DOWN IN THE DEBRIS FIELD'); return true; } }
   if(J.dead&&BH_ON()){ J.gv=a4(J.gv||[0,0,0,0],k4(bhAcc(J.p),dt)); J.p=a4(J.p,k4(J.gv,dt)); }   // wreckage just falls
   return false; }
-function aimStep(J){
+function aimStep(J){ const JF=aimF(J);
   // aim assist: an ace in your slice near your line of fire
   fAim=null; let ba=.1; if(!J.dead) for(const e of fAces){ if(e.dead||Math.abs(hidF(e.p))>ACE_T) continue; const d=s4(e.p,J.p), l=l4(d); if(l>420) continue;
-    const a=Math.acos(clamp(d4(d,J.F)/l,-1,1)); if(a<ba){ ba=a; fAim=e; } }
+    const a=Math.acos(clamp(d4(d,JF)/l,-1,1)); if(a<ba){ ba=a; fAim=e; } }
   if(!J.dead) for(const e of fBees){ if(e.dead||e.st==='rest'||Math.abs(hidF(e.p))>BEE_T) continue; const d=s4(e.p,J.p), l=l4(d); if(l>300||l<2) continue;
-    const an=Math.acos(clamp(d4(d,J.F)/l,-1,1))-.04; if(an<ba){ ba=an; fAim=e; } }
+    const an=Math.acos(clamp(d4(d,JF)/l,-1,1))-.04; if(an<ba){ ba=an; fAim=e; } }
   if(fKind==='rocks'&&!J.dead){ const tgt=[]; for(const a of fAst) if(a.facs) for(const f of a.facs) if(!f.dead&&f.p4) tgt.push([f.p4,f,.05]); for(const k of fTanks) if(k.p4) tgt.push([k.p4,k,.07]); for(const r of fRockets) if(Math.abs(hidF(r.p))<2) tgt.push([r.p,r,.02]);
-    for(const [P,o,bonus] of tgt){ const d=s4(P,J.p), l=l4(d); if(l>380||l<2) continue; const an=Math.acos(clamp(d4(d,J.F)/l,-1,1))-bonus; if(an<ba){ ba=an; fAim=o; } } }
+    for(const [P,o,bonus] of tgt){ const d=s4(P,J.p), l=l4(d); if(l>380||l<2) continue; const an=Math.acos(clamp(d4(d,JF)/l,-1,1))-bonus; if(an<ba){ ba=an; fAim=o; } } }
   if(fKind==='rocks'&&!J.dead) for(const a of fAst){ if(!a.tier||Math.abs(hidF(a.p))>a.r*.8) continue; const d=s4(a.p,J.p), l=l4(d); if(l>380||l<1) continue;
-    const an=Math.acos(clamp(d4(d,J.F)/l,-1,1))-Math.atan(a.r/l)*.5; if(an<ba){ ba=an; fAim=a; } }
+    const an=Math.acos(clamp(d4(d,JF)/l,-1,1))-Math.atan(a.r/l)*.5; if(an<ba){ ba=an; fAim=a; } }
 }
 function fieldStep(dt){
   if(state!=='play'&&!(NET.on&&state==='paused')) return;   // (online, the game goes on while you're in the pause menu)
@@ -1499,7 +1523,7 @@ function misPick(J,wide){ const c=[];
   for(const k of fTanks) if(!k.dead&&k.p4) c.push(['tank',k,null,k.p4]);
   for(const e of fAces) if(!e.dead&&Math.abs(hidF(e.p))<ACE_T) c.push(['ace',e,null,e.p]);
   for(const b of fBees) if(!b.dead&&b.st!=='rest'&&Math.abs(hidF(b.p))<BEE_T) c.push(['bee',b,null,b.p]);
-  const out=[]; for(const q of c){ const d=s4(q[3],J.p), l=l4(d); if(l<6||l>MS.range) continue; const an=Math.acos(clamp(d4(d,J.F)/l,-1,1)); if(an>MS.cone*(wide?2.5:1)) continue;
+  const out=[], AF=aimF(J); for(const q of c){ const d=s4(q[3],J.p), l=l4(d); if(l<6||l>MS.range) continue; const an=Math.acos(clamp(d4(d,AF)/l,-1,1)); if(an>MS.cone*(wide?2.5:1)) continue;
     q.sc=an+l/2500-MS.pref[q[0]]; out.push(q); }   // enemies first: an ace anywhere in the cone beats any facility
   out.sort((a,b)=>a.sc-b.sc); return wide?out:out[0]||null; }
 const misOk=o=>o&&!o.dead&&(!ML.f||!ML.f.dead);
@@ -1514,12 +1538,12 @@ function misCycle(d){ const J=FJ, L=misPick(J,true); if(!L.length){ snd('clank',
 function misRelease(){ if(!ML.on) return; const ok=misOk(ML.o)&&ML.t>=MS.lockT; ML.on=false;
   if(!FJ.dead&&state==='play'){ if(ok) misFire(FJ,ML.k,ML.o,ML.f); else misFire(FJ,'',null,null); }   // no lock: it flies straight out along your line of sight
   ML.o=null; ML.f=null; ML.t=0; }
-const mkMis=(J,o,f,k,own)=>({p:a4(a4(J.p,k4(J.F,3)),k4(J.U,-1.2)),v:k4(J.F,Math.max(40,J.speed+40)),o,f,k,own,life:7,age:0,trail:[],tt:0,dead:false});
+const mkMis=(J,o,f,k,own,A)=>({p:a4(a4(J.p,k4(A||J.F,3)),k4(J.U,-1.2)),v:k4(A||J.F,Math.max(40,J.speed*Math.max(0,d4(A||J.F,J.F))+40)),o,f,k,own,life:7,age:0,trail:[],tt:0,dead:false});
 function misFire(J,k,o,f){ if(J.dead||mode!=='field') return;
   if(fBombs<=0&&!GOD()){ banner('NO MISSILES LEFT — CLEAR A WHOLE STACK FOR ANOTHER','#ff60e0',1000); snd('thud'); return; }
   if(!GOD()) fBombs--; snd('missile'); snd('rocket',.7); rumble(.3,.3,200);
-  if(GUEST()){ netSend({t:'ms',j:jetPack(J),k,id:!o?null:k==='ace'?o.i:o._n,fi:f?o.facs.indexOf(f):-1}); return; }   // (the host flies it for you)
-  fMis.push(mkMis(J,o,f,k,'h')); }
+  const A=aimF(J); if(GUEST()){ netSend({t:'ms',j:jetPack(J),k,id:!o?null:k==='ace'?o.i:o._n,fi:f?o.facs.indexOf(f):-1,a:P4(A)}); return; }   // (the host flies it for you)
+  fMis.push(mkMis(J,o,f,k,'h',A)); }
 function misStep(dt){
   for(const m of fMis){ if(m.dead) continue; m.age+=dt; m.life-=dt; if(m.life<=0){ misBoom(m,false); continue; }
     const live=m.o&&!m.o.dead&&(!m.f||!m.f.dead), sp=Math.min(280,l4(m.v)+140*dt); let dir=n4(m.v);
@@ -1746,17 +1770,27 @@ function drawEnds(time){ const S=sawNow(), n=Math.round(250+1450*S.p), lit=1+.6*
             const X=a4(P,a4(k4(B.E1,r*Math.cos(a0)),k4(B.E2,r*Math.sin(a0)))), Y=a4(a4(B.Q,k4(B.d,al-sg*B.L/M)),a4(k4(B.E1,r*Math.cos(a1)),k4(B.E2,r*Math.sin(a1))));
             glow.seg(toS(Y),toS(X),PUL_C[1+k%2],Math.min(1,B.s*fade*tail*.9)); } }
         pc=P; hc=h; } } } }
-// ═══ THROTTLE: seven steps, from brake through cruise to boost. Round the black hole, CRUISE is exactly the speed of a circular orbit on the ring. ═══
+// ═══ THROTTLE: continuous, from full brake through cruise to full boost. Round the black hole, CRUISE is exactly the speed of a circular orbit on the ring. ═══
 const GEARS=[30,43,57,70,90,110,130], GEAR_N=['BRAKE','SLOW','EASY','CRUISE','FAST','FASTER','BOOST'];
-const VCirc=r=>Math.sqrt(bhG(r)*r), gearSp=i=>i===3&&BH_ON()?VCirc(RING3):GEARS[i];
-function gearShift(d){ const J=FJ; if(J.dead||mode!=='field'||state!=='play') return; if(ML.on) return misCycle(d); const g=clamp((J.gear??3)+d,0,6);
-  if(g===(J.gear??3)){ snd('clank',.4); return; } J.gear=g; if(J.orb) orbOff(''); snd(d>0?'boost':'brake',.3+.1*Math.abs(g-3)); }
+const VCirc=r=>Math.sqrt(bhG(r)*r);
+// the throttle is continuous (0 = full brake … 3 = cruise … 6 = full boost): hold BOOST to open it up, BRAKE to close it down.
+//   It pauses for a moment at CRUISE as you pass, so you can find orbit speed by feel. (While you hold the missile trigger, the same
+//   buttons switch targets instead.)
+const gearSp=x=>{ x=clamp(x,0,6); const i=Math.min(5,Math.floor(x)), f=x-i, sp=k=>k===3&&BH_ON()?VCirc(RING3):GEARS[k]; return sp(i)+(sp(i+1)-sp(i))*f; };
+const THR_RATE=2.2; let thrDir=0, thrHold=0;
+function gearShift(d){ const J=FJ; if(J.dead||mode!=='field'||state!=='play') return; if(ML.on) return misCycle(d); }
+function thrStep(J,dt,AP){ if(AP||ML.on){ thrDir=0; return; }
+  const up=PAD.thrU||keys.ShiftLeft||keys.ShiftRight, dn=PAD.thrD||keys.ControlLeft||keys.ControlRight, d=up&&!dn?1:dn&&!up?-1:0, t=J.thr??3;
+  if(d!==thrDir){ thrDir=d; thrHold=0; if(d){ if(J.orb) orbOff(''); if(t===(d>0?6:0)) snd('clank',.4); else snd(d>0?'boost':'brake',.35); } }
+  if(!d) return; if(thrHold>0){ thrHold-=dt; return; }
+  let n=clamp(t+d*THR_RATE*dt,0,6); if((t-3)*(n-3)<0||n===3&&t!==3){ n=3; thrHold=.35; snd('clank',.35); }   // the cruise notch
+  if(n!==t&&(n===0||n===6)) snd('clank',.4); J.thr=n; }
 // ═══ THE ORBIT COMPUTER (Asteroids): it works out where you'll go if you let go of the stick — your path round the hole for the next 50 s —
 //   and shows it on the orbit chart (bottom left: the hole in the middle, the ring of stacks, you at the bottom heading right) and as a dotted
 //   line out ahead of you in space. ORBIT ASSIST (O / click the left stick) flies you back to a smooth circular orbit on the ring: nose along it,
 //   the hole straight below, at cruise — then hands back. Let go there and you go round and round the hole, like a curved 4D hallway. ═══
 let fOrbM=clamp(+(localStorage.getItem('4dj_orbm')??0),0,2); const ORB={t:0,pts:[],rmin:0,rmax:0,crash:false,esc:false}, ORB_C=new THREE.Color('#5fd8ff');
-function orbPredict(J){ let p=J.p.slice(), v=k4(J.F,Math.max(J.speed,1)); const spT=J.orb?VCirc(RING3):gearSp(J.gear??3), pts=[p]; let t=0, rmin=1e9, rmax=0, crash=false, esc=false;
+function orbPredict(J){ let p=J.p.slice(), v=k4(J.F,Math.max(J.speed,1)); const spT=J.orb?VCirc(RING3):gearSp(J.thr??3), pts=[p]; let t=0, rmin=1e9, rmax=0, crash=false, esc=false;
   for(let i=0;i<2000&&t<50;i++){ const r=l4(p), sp=l4(v), dt=Math.min(.12,Math.max(.004,.025*r/Math.max(sp,1)));
     v=a4(v,k4(a4(bhAcc(p),k4(v,(spT-sp)*2.2/Math.max(sp,1e-3))),dt)); p=a4(p,k4(v,dt)); t+=dt;
     const rr=l4(p); rmin=Math.min(rmin,rr); rmax=Math.max(rmax,rr);
@@ -1779,7 +1813,7 @@ function orbStep(J,dt){ let [q,Fq,Uq,Rq,Nq]=orbFrame(J.p); if(d4(J.F,Fq)<0){ Fq=
   T[1]=perp4(T[1],T[0]); T[2]=perp4(perp4(T[2],T[0]),T[1]); { let n=T[3]; for(let i=0;i<3;i++) n=s4(n,k4(T[i],d4(n,T[i]))); T[3]=n4(n); }
   const k=Math.min(1,dt*1.6); ['F','U','R','N'].forEach((x,i)=>{ let t=T[i]; if(d4(J[x],t)<-.9) t=a4(t,k4(T[(i+1)%4],.6)); J[x]=n4(a4(J[x],k4(s4(t,J[x]),k))); }); orthoJ();
   J.yr*=.9; J.pr*=.9;
-  if(el<4&&d4(J.F,Fq)>.9995&&Math.abs(J.speed-vc)<1&&Math.abs(d4(J.F,n4(J.p)))*J.speed<.5){ J.orb=false; J.gear=3; banner('ORBIT RESTORED — LET GO AND YOU CIRCLE THE HOLE','#55ff88',2200); snd('orb'); }
+  if(el<4&&d4(J.F,Fq)>.9995&&Math.abs(J.speed-vc)<1&&Math.abs(d4(J.F,n4(J.p)))*J.speed<.5){ J.orb=false; J.thr=3; banner('ORBIT RESTORED — LET GO AND YOU CIRCLE THE HOLE','#55ff88',2200); snd('orb'); }
   return r<RING3*.6?130:clamp(vc+(r<RING3?20:-10)*Math.min(1,el/80),40,130); }
 const orbCv=document.getElementById('orbit'), ox=orbCv.getContext('2d');
 function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='title'; orbCv.style.display=show?'block':'none'; if(!show) return;
@@ -1899,12 +1933,12 @@ function boltHits(b,dt){ const dir=n4(b.v);
   for(const a of fAst){ const q=s4(a.p,b.p), m=a.r+12; if(Math.abs(q[0])>m||Math.abs(q[1])>m||Math.abs(q[2])>m||Math.abs(q[3])>m) continue; if(!a.dead&&segHit(b.p,b.v,dt,a.p,a.r)){ hitDo('rock',a,dir); return true; } }
   return false; }
 function fieldFire(){ const J=FJ; snd('laser'); J.cool=.11; if(FSTAT) FSTAT.shots++;
-  for(const sd of [-1.4,1.4]){ const p=a4(J.p,k4(J.R,sd)), sp=J.speed+330; let v=k4(J.F,sp);
+  const AF=aimF(J); for(const sd of [-1.4,1.4]){ const p=a4(J.p,k4(J.R,sd)), sp=J.speed*Math.max(0,d4(AF,J.F))+330; let v=k4(AF,sp);
     if(fAim){ const P=fAim.p4||fAim.p, d=s4(P,p), t=l4(d)/sp, lead=fAim.f?a4(P,k4(fAim.f,fAim.speed*t)):a4(P,k4(fAim.v,t)); v=k4(n4(s4(lead,p)),sp); }
     fBolts.push({p,v,life:1.6}); if(GUEST()) netSend({t:'f',p:P4(p),v:P4(v)}); } }
 
 let lastFdt=1/60, lastFtime=0;
-function fieldDraw(time){
+function fieldDraw(time){ lookSync();
   lastFdt=clamp(time-lastFtime,0,.05); lastFtime=time;
   faces.n=solid.n=glow.n=0; const J=FJ;
   // asteroids: a 4D rock meets your slice in a 3D rock that grows and shrinks as you pass through it
@@ -1985,7 +2019,7 @@ function fieldDraw(time){
       if(ri>=misPool.length) continue; const s=toS(m.p), g=misPool[ri++]; g.visible=true; g.position.set(...s); const fs=dirS(m.v); g.lookAt(s[0]+fs[0],s[1]+fs[1],s[2]+fs[2]); g.scale.setScalar(1.15);
       g.userData.fl.scale.set(1,1,.8+.7*Math.random()); } }
   // the missile seeker: its cone while you hold the trigger, a box closing in on the target, solid and spinning once locked
-  if(ML.on&&!J.dead){ circle([0,0,-40],40*Math.tan(MS.cone),2,NOVA_C,.22,40);
+  if(ML.on&&!J.dead){ { const c=dirS(aimF(J)).map(x=>x*40); circle(c,40*Math.tan(MS.cone)*(lookOn()?.6:1),2,NOVA_C,.22,lookOn()?24:40); }
     if(misOk(ML.o)){ const s=toS(misPos(ML.o,ML.f)); if(s[2]<0){ const u=Math.min(1,ML.t/MS.lockT), lk=u>=1, r=Math.max(3,-s[2]*.06)*(lk?1:2.6-1.6*u), sp=lk?time*3:time*.8;
         for(let i=0;i<4;i++){ const a0=sp+i*1.5708, a1=a0+1.5708, p0=[s[0]+Math.cos(a0)*r,s[1]+Math.sin(a0)*r,s[2]], p1=[s[0]+Math.cos(a1)*r,s[1]+Math.sin(a1)*r,s[2]];
           glow.seg(p0,p1,lk?NOVA_C:WHITE,lk?1:.45+.4*u); if(lk) glow.seg(p0,[s[0]+Math.cos(a0)*r*1.5,s[1]+Math.sin(a0)*r*1.5,s[2]],NOVA_C,1); } } } }
@@ -2028,7 +2062,9 @@ function fieldDraw(time){
   // camera: wider and further back on boost, tighter and closer under the brake, swung back and up during a loop
   camF.fov+=((62+16*bA-7*kA+8*lp+4*Math.abs(J.bk)+7*up_)-camF.fov)*kk; camF.back+=((15+5*bA-3.5*kA+7*lp+5*up_)-camF.back)*kk; camF.up+=((3.4+.6*bA-.4*kA+4*lp)-camF.up)*kk;
   if(Math.abs(camera.fov-camF.fov)>.01){ camera.fov=camF.fov; camera.updateProjectionMatrix(); }
-  const sh=(shake>0?shake:0)+.12*bA; camera.position.set((Math.random()-.5)*sh-J.yr*.8-J.bk*1.5-uS*5*up_,camF.up+(Math.random()-.5)*sh-J.pr*.6,camF.back); camera.lookAt(0,1.2-1.5*lp,-30);
+  const sh=(shake>0?shake:0)+.12*bA; { const cp=new THREE.Vector3((Math.random()-.5)*sh-J.yr*.8-J.bk*1.5-uS*5*up_,camF.up+(Math.random()-.5)*sh-J.pr*.6,camF.back), tg=new THREE.Vector3(0,1.2-1.5*lp,-30);
+    camera.up.set(0,1,0); if(lookOn()){ cp.applyQuaternion(LOOK.q); tg.applyQuaternion(LOOK.q); camera.up.applyQuaternion(LOOK.q); }
+    camera.position.copy(cp); camera.lookAt(tg); }
 }
 // the 4D radar: ahead is up, right is right; each mark's STEM shows how far off your slice it is in W (amber W+, blue W−)
 // ═══ THE 4D STACK RADAR (as in Four Corners): a little cube around you. Its floor is your RIGHT × FORWARD, and the 4th direction —
@@ -2100,21 +2136,26 @@ function drawRadarStack(g,W,Hh,list,footer){
 //   it's the square that moves, tilts and turns through the stack as you fly. Things in your slice are bright with a white ring; the
 //   further off your slice in W, the dimmer. Old recordings (made before this radar) replay on the old radar.
 const RW_S={rocks:[640,400], rocks3:[640,260], aces:[460,460]};
-const RV={yaw:0,tilt:.614}; try{ const v=JSON.parse(localStorage.getItem('4dj_rview')||'null'); if(v&&isFinite(v.yaw)&&isFinite(v.tilt)) Object.assign(RV,v); }catch(e){}
-const RV_SAVE=()=>{ try{ localStorage.setItem('4dj_rview',JSON.stringify(RV)); }catch(e){} };
+// the box's turn is a full 3D rotation (rows: screen right, screen up, toward you), so dragging can roll it over to show any of its six sides
+const RV_T0=.614, RV_DEF=()=>[[1,0,0],[0,Math.sin(RV_T0),Math.cos(RV_T0)],[0,-Math.cos(RV_T0),Math.sin(RV_T0)]];
+const RV={m:RV_DEF()}; try{ const v=JSON.parse(localStorage.getItem('4dj_rview2')||'null'); if(v&&Array.isArray(v.m)&&v.m.length===3) RV.m=v.m; }catch(e){}
+const RV_SAVE=()=>{ try{ localStorage.setItem('4dj_rview2',JSON.stringify(RV)); }catch(e){} };
+function rvTurn(i,j,a){ const M=RV.m, c=Math.cos(a), s=Math.sin(a), A=M[i], B=M[j]; M[i]=A.map((x,k)=>c*x-s*B[k]); M[j]=A.map((x,k)=>s*x+c*B[k]);
+  const n=v=>{ const l=Math.hypot(...v); return v.map(x=>x/l); }, d=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];   // keep it a clean rotation
+  M[0]=n(M[0]); M[1]=n(M[1].map((x,k)=>x-d(M[1],M[0])*M[0][k])); M[2]=[M[0][1]*M[1][2]-M[0][2]*M[1][1],M[0][2]*M[1][0]-M[0][0]*M[1][2],M[0][0]*M[1][1]-M[0][1]*M[1][0]]; }
 // DRAG the radar box with the mouse (or a finger) to turn it round and tilt it; double-click puts it back. Returns true if it was a drag.
 function radarDragOn(cv,onClick){ let d=null;
   cv.addEventListener('pointerdown',e=>{ d={x:e.clientX,y:e.clientY,moved:false,e}; try{ cv.setPointerCapture(e.pointerId); }catch(_){} cv.classList.add('drag'); e.preventDefault(); e.stopPropagation(); });
   cv.addEventListener('pointermove',e=>{ if(!d) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(!d.moved&&Math.hypot(dx,dy)<4) return; d.moved=true;
-    const b=cv.getBoundingClientRect(), sc=330/b.width; RV.yaw-=dx*sc*.012; RV.tilt=clamp(RV.tilt+dy*sc*.008,.04,1.53); d.x=e.clientX; d.y=e.clientY; });
+    const b=cv.getBoundingClientRect(), sc=330/b.width; rvTurn(0,2,-dx*sc*.012); rvTurn(1,2,dy*sc*.012); d.x=e.clientX; d.y=e.clientY; });
   const up=e=>{ if(!d) return; cv.classList.remove('drag'); if(d.moved) RV_SAVE(); else if(onClick) onClick(d.e); d=null; };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
-  cv.addEventListener('dblclick',e=>{ RV.yaw=0; RV.tilt=.614; RV_SAVE(); e.preventDefault(); }); }
+  cv.addEventListener('dblclick',e=>{ RV.m=RV_DEF(); RV_SAVE(); e.preventDefault(); }); }
 const worldPos=(fr,it)=>[0,1,2,3].map(i=>fr.p[i]+it.x*fr.R[i]+it.y*fr.F[i]+it.h*fr.N[i]+it.u*fr.U[i]);
 function drawRadarWorld(g,W,Hh,list,footer,kind){ const fr=list.fr, [S,SW]=RW_S[kind]||RW_S.aces;
   // turn and tilt the box (RV), then fit the whole box into the panel whichever way it's turned
-  const co=Math.cos(RV.yaw), si=Math.sin(RV.yaw), sB=Math.sin(RV.tilt), sH=.465*Math.cos(RV.tilt);
-  const P0=(u,v,w)=>{ const uu=u*co-v*si, vv=u*si+v*co, k=1/(1+.2*vv); return [uu*k, -vv*sB*k-w*sH*k, k, vv]; };
+  const M=RV.m, P0=(u,v,w)=>{ const z=w*.465, x=M[0][0]*u+M[0][1]*v+M[0][2]*z, y=M[1][0]*u+M[1][1]*v+M[1][2]*z, dp=-(M[2][0]*u+M[2][1]*v+M[2][2]*z), k=1/(1+.2*dp);
+    return [x*k, -y*k, k, dp]; };
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const u of [-1,1]) for(const v of [-1,1]) for(const w of [-1,1]){ const q=P0(u,v,w); x0=Math.min(x0,q[0]); x1=Math.max(x1,q[0]); y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); }
   const A=Math.min(125,(W-40)/(x1-x0),(Hh-62)/(y1-y0)), cx=W/2-(x0+x1)/2*A, cy=22+(Hh-62)/2-(y0+y1)/2*A;
   const P=(u,v,w)=>{ const q=P0(u,v,w); return [cx+q[0]*A, cy+q[1]*A, q[2], q[3]]; };
@@ -2186,7 +2227,7 @@ function drawRadarFlat(g,W,Hh,list){
   g.fillStyle='#3a5a8a'; g.fillText('STEM = HOW FAR OFF YOUR SLICE IN W',cx,Hh-8);
 }
 function fieldRadarStack(){ if(dialCv.width!==330){ dialCv.width=330; dialCv.height=310; }
-  drawRadarWorld(dx,330,310,radarCollect(),'DRAG TO TURN · DOUBLE-CLICK RESETS · M: FLAT',F3?'rocks3':fKind); }
+  drawRadarWorld(dx,330,310,radarCollect(),'DRAG TO TURN ANY WAY · DOUBLE-CLICK RESETS · M: FLAT',F3?'rocks3':fKind); }
 function fieldRadar(){ drawRadarFlat(dx,dialCv.width,dialCv.height,radarCollect()); }
 
 // ═══ RADAR RECORDING: every free-flight run records what the radar sees, 10 times a second, plus the banners (kills, warnings) and your
@@ -2254,7 +2295,7 @@ function tapeTick(dt){ const T=lastTape, F=T.frames, t0=F[0].t, len=tapeLen();
   if(TP.t>=len-.05&&T.end&&T.end.why) ev=[0,T.end.why,'#ff5060'];
   tpEv.textContent=ev?ev[1]:''; tpEv.style.color=ev?ev[2]:'#fff'; }
 function fieldHUD(){ const J=FJ, left=Math.max(0,fLimit-fT), live=fAces.filter(a=>!a.dead);
-  if(fKind==='rocks'){ const b=+(localStorage.getItem('4dj_rbest7_'+RCOUNTS[fRockI]+(F3?'_3d':''))||0);
+  if(fKind==='rocks'){ const b=+(localStorage.getItem('4dj_rbest8_'+RCOUNTS[fRockI]+(F3?'_3d':''))||0);
     infoEl.innerHTML=`HULL <span class="val">${GOD()?'∞ ':''}${'■'.repeat(Math.max(0,J.hull))}${'□'.repeat(Math.max(0,J.maxHull-Math.max(0,J.hull)))}</span> &nbsp; MISSILES <span class="val" style="color:#ff60e0">${GOD()?'∞':'▲'.repeat(fBombs)||'—'}</span> &nbsp; SCORE <span class="val">${fScore}</span><br>`+
       `FUEL SITES <span class="val" style="color:#40ff90">${fAst.reduce((n,a)=>n+(a.facs?a.facs.filter(f=>!f.dead).length:0),0)}</span> &nbsp; ASTEROIDS <span class="val" style="color:#d0a870">${bigLeft()}</span> &nbsp; STACKS <span class="val" style="color:#ffd040">${fStacks.filter(x=>x.whole).length}</span> &nbsp; STONES <span class="val" style="color:#ffd040">${stonesLeft()}</span> &nbsp; TANKS <span class="val" style="color:#ff7a20">${fTanks.length}</span>${(n=>n?` &nbsp; <span style="color:#ffc81e;font-weight:bold">ANGRY BEES ${n}</span>`:'')(fBees.filter(b=>b.st!=='rest').length)} &nbsp; TIME <span class="val">${fmtT(fT)}</span>${b?' &nbsp; BEST '+fmtT(b):''}<br>`+
       (fAces.length?`ACES ${fAces.map(a=>`<span style="color:${a.dead?'#3a4a6a':a.col};font-weight:bold">${a.dead?'<s>'+a.name+'</s>':a.name+' '+'▮'.repeat(a.hp)}</span>`).join(' &nbsp;')}`:'')+(fAces.length<4?`${fAces.length?' &nbsp; ':''}<span style="color:#ff7060">${fAces.length?'NEXT ACE':'FIRST ACE'} IN ${fmtT(Math.max(0,ACE_AT[fAces.length]-fT))}</span>`:'')+
@@ -2265,9 +2306,9 @@ function fieldHUD(){ const J=FJ, left=Math.max(0,fLimit-fT), live=fAces.filter(a
     `ACES ${fAces.map(a=>`<span style="color:${a.dead?'#3a4a6a':a.col};font-weight:bold">${a.dead?'<s>'+a.name+'</s>':a.name+' '+'▮'.repeat(a.hp)}</span>`).join(' &nbsp;')}`+
     (l4(J.p)>FR?'<br><span style="color:#ff5060;font-weight:bold">LEAVING THE FIELD — TURN BACK</span>':'');
   if(NET.on) infoEl.innerHTML+=netHUD();
-  { const g=J.gear??3, bar=[0,1,2,3,4,5,6].map(i=>`<span style="color:${i>g?'#1e3060':i<3?'#60c8ff':i===3?'#3ecfcf':'#ff9a3c'}">▮</span>`).join('');
+  { const g=J.thr??3, bar=[...Array(13)].map((_,k)=>{ const i=k/2; return `<span style="color:${i>g+.01?'#1e3060':i<3?'#60c8ff':i===3?'#3ecfcf':'#ff9a3c'}">${k===6?'┃':'▮'}</span>`; }).join('');
     const ms=ML.on?(misOk(ML.o)?(ML.t>=MS.lockT?'<span style="color:#ff60e0;font-weight:bold">◆ LOCKED — LET GO TO FIRE · BOOST / BRAKE SWITCH</span>':'<span style="color:#ffb0f0">LOCKING ON…</span>'):'<span style="color:#a06090">NO LOCK — LET GO TO FIRE STRAIGHT AHEAD</span>'):'';
-    viewEl.innerHTML=`SPEED <b>${Math.round(J.speed)}</b> ${J.orb?'<span style="color:#55ff88;font-weight:bold">ORBIT ASSIST</span>':bar+' '+GEAR_N[g]} ${ms||fAim?' · ':''}${ms||(fAim?'<span style="color:#5f8;font-weight:bold">◆ ON TARGET</span>':'')}`; }
+    viewEl.innerHTML=`${lookOn()?'<span style="color:#9fd8ff">FREE LOOK · GUNS FOLLOW'+(LOOK.w?' · SLICE TURNED '+(LOOK.w>0?'+':'')+Math.round(LOOK.w*57.3)+'° INTO W':'')+' · PRESS WHEEL = AHEAD</span> · ':''}SPEED <b>${Math.round(J.speed)}</b> ${J.orb?'<span style="color:#55ff88;font-weight:bold">ORBIT ASSIST</span>':bar+' '+(Math.abs(g-3)<.02?'CRUISE':g<.02?'FULL BRAKE':g>5.98?'FULL BOOST':g<3?'BRAKING '+Math.round((3-g)/3*100)+'%':'BOOST '+Math.round((g-3)/3*100)+'%')} ${ms||fAim?' · ':''}${ms||(fAim?'<span style="color:#5f8;font-weight:bold">◆ ON TARGET</span>':'')}`; }
   drawOrbit();
   bhArrowUpdate();
   if(fRadarM===0) fieldRadarStack(); else if(fRadarM===1){ if(dialCv.width!==230){ dialCv.width=230; dialCv.height=250; } fieldRadar(); }
@@ -2288,9 +2329,9 @@ const MODES=[
   {id:'field',name:'DEBRIS FIELD', desc:'all-range dogfight: down 4 aces before the aid ship reaches the colony', go:()=>fieldStart('aces'), help:'fly',
     opt:{get:()=>'TIME LIMIT '+fmtT(fTime()), step:d=>fieldTimeStep(d)}},
   {id:'rocks',name:'ASTEROIDS', desc:'a 4D torus of rocks orbiting a spinning black hole: blow their fuel facilities and they fall out of formation — rocket tanks on the surfaces, the 4 aces one by one from 5:00', go:()=>fieldStart('rocks'), help:'fly',
-    opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks3',fRockI); }catch(e){} }}},
+    opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks4',fRockI); }catch(e){} }}},
   {id:'rocks3',name:'ASTEROIDS 3D', desc:'the same level in ordinary 3D space: a ring of rocks orbiting the black hole, with nothing hidden in a 4th dimension', go:()=>fieldStart('rocks',true), help:'fly',
-    opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks3',fRockI); }catch(e){} }}},
+    opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks4',fRockI); }catch(e){} }}},
   {id:'bees',name:'&nbsp;&nbsp;↳ BEES IN ASTEROIDS', desc:'hives on 1 in 10 big rocks — fly close or shoot their rock and the bees swarm out to sting you', help:'fly',
     go:()=>beeToggle(), opt:{get:()=>beesOn?'BEES ON':'BEES OFF', step:()=>beeToggle()}},
   {id:'god',name:'INFINITE MODE', desc:'your hull never runs down and the nova bombs never run out (in every mode) — records aren\'t kept while it\'s on', help:'fly',
@@ -2345,7 +2386,7 @@ function withJ(P,fn){ const sv={p:FJ.p,F:FJ.F,U:FJ.U,R:FJ.R,N:FJ.N,speed:FJ.spee
   try{ fn(); } finally{ NET.toGuest=false; Object.assign(FJ,sv); } }
 // online, a jet that goes down comes back on the ring a few seconds later
 function netRespawn(){ const J=FJ; jetToRing(); if(NET.role==='guest') J.p=a4(J.p,k4(J.R,30));
-  Object.assign(J,{hull:J.maxHull,dead:false,inv:3,inHole:false,deadT:0,yr:0,pr:0,ut:0,lt:0,bk:0,boost:0,gear:3,orb:false}); orthoJ(); banner('BACK ON THE RING','#3ecfcf',1600); snd('ping'); }
+  Object.assign(J,{hull:J.maxHull,dead:false,inv:3,inHole:false,deadT:0,yr:0,pr:0,ut:0,lt:0,bk:0,boost:0,thr:3,orb:false}); orthoJ(); banner('BACK ON THE RING','#3ecfcf',1600); snd('ping'); }
 function netGo(){ if(!NET.on||NET.role!=='host') return; NET.sent=new Set(); NET.ev=[]; GJ=null;
   netSend({t:'go',d3:F3,n:RCOUNTS[fRockI]}); }
 // ── the other jet, drawn in your slice (gold), with a gold bracket round it so you can always pick it out ──
@@ -2370,7 +2411,9 @@ function netSnap(){ const S={t:'s',T:r2(fT),sc:fScore,e:r2(bhE),j:jetPack(FJ),rn
     if(fresh){ NET.sent.add(id); S.rn.push({id,r:r2(a.r),tier:a.tier,m:a.m,spA:a.spA,spB:a.spB,name:a.name,col:a.col||0,st:a.stone?1:0,O:a.O.map(D4),fc:a.facs?a.facs.map(f=>a.O.map(o=>r3(d4(f.u,o)))):0}); }
     if(!fresh&&(a.stack&&a.stack.whole||a.slot&&!a.falling)&&a.fl<=0&&!a.facs.some(f=>f.fl>0)&&(id+fr)%3){ S.r.push([id]); continue; }   // (a standing stack's stones move smoothly: a full update every third time)
     S.r.push([id,...P4(a.p),...P4(a.v),r3(a.spin||0),a.fl>0?1:0,a.facs?a.facs.map(f=>f.dead?0:f.hp):0,(id+fr)%15===0?a.O.map(D4):0]); }
-  for(const k of fTanks) if(!k.dead) S.k.push([oid(k),oid(k.rock),D4(k.u),D4(k.t),D4(k.s),k.fl>0?1:0,r2(Math.max(0,k.kick)),r2(k.cool),k.hp]);
+  for(const k of fTanks) if(!k.dead){ const id=oid(k), fresh=!NET.sent.has(id); if(fresh) NET.sent.add(id);
+    if(!fresh&&k.fl<=0&&k.kick<=0&&(id+fr)%3){ S.k.push([id,oid(k.rock)]); continue; }
+    S.k.push([id,oid(k.rock),D4(k.u),D4(k.t),D4(k.s),k.fl>0?1:0,r2(Math.max(0,k.kick)),r2(k.cool),k.hp]); }
   for(const r of fRockets) if(!r.dead) S.rk.push([oid(r),P4(r.p),P4(r.v),r2(r.life)]);
   for(const b of fBees) if(!b.dead) S.b.push([oid(b),P4(b.p),P4(b.v),BEE_ST.indexOf(b.st),b.rock?oid(b.rock):0,r2(b.ph||0)]);
   for(const e of fAces) S.a.push([e.i,P4(e.p),D4(e.f),e.hp,e.flash>0?1:0,e.dead?1:0]);
@@ -2399,7 +2442,7 @@ function netApply(S){ if(mode!=='field') return; const M=NET.m;
     fAst.push(a); }
   for(const id in M.rk) if(!seen[id]) M.rk[id].dead=true; M.rk=seen;
   [fTanks,M.tk]=keyed(S.k.filter(q=>M.rk[q[1]]),M.tk,q=>({_n:q[0],dead:false,name:'ROCKET TANK',fl:0,kick:0,seen:0}));
-  for(const [k,q] of fTanks.map((k,i)=>[k,S.k.filter(q=>M.rk[q[1]])[i]])){ k.rock=M.rk[q[1]]; k.u=q[2]; k.t=q[3]; k.s=q[4]; if(q[5]) k.fl=.12; k.kick=q[6]; k.cool=q[7]; k.hp=q[8]; }
+  for(const [k,q] of fTanks.map((k,i)=>[k,S.k.filter(q=>M.rk[q[1]])[i]])){ if(q.length<3){ k.rock=M.rk[q[1]]; continue; } k.rock=M.rk[q[1]]; k.u=q[2]; k.t=q[3]; k.s=q[4]; if(q[5]) k.fl=.12; k.kick=q[6]; k.cool=q[7]; k.hp=q[8]; }
   [fRockets,M.ro]=keyed(S.rk,M.ro,q=>({_n:q[0],trail:[],tt:0,dead:false,age:0}));
   fRockets.forEach((r,i)=>{ const q=S.rk[i]; r.p=q[1]; r.v=q[2]; r.life=q[3]; });
   [fBees,M.be]=keyed(S.b,M.be,q=>({_n:q[0],dead:false,o:[1,0,0,0],o2:[0,1,0,0]}));
@@ -2421,7 +2464,7 @@ function guestStep(dt){ if(F3) flat3(); fT+=dt; const J=FJ;
   for(const a of fAst){ a.p=a4(a.p,k4(a.v,dt)); if(a.fl>0) a.fl-=dt;
     if(a.O&&a.spin){ const A=a.O[a.spA].slice(), B=a.O[a.spB].slice(), th=a.spin*dt; a.spT=[A,B,th]; for(let i=0;i<4;i++) a.O[i]=rotIn(a.O[i],A,B,th); if(a.facs) for(const f of a.facs) f.u=rotIn(f.u,A,B,th); } }
   for(const a of fAst) if(a.facs) for(const f of a.facs){ if(f.dead) continue; f.fl-=dt; const S=surf(a,f.u,1.8*facSc(a)); f.p4=S?S.p4:null; f.v=a.v; }
-  for(const k of fTanks){ if(!k.rock) continue; k.fl-=dt; if(k.kick>0) k.kick-=dt; const S=surf(k.rock,k.u,1.2); k.p4=S?S.p4:null; k.v=k.rock.v; k.S=S; }
+  for(const k of fTanks){ if(!k.rock||!k.u) continue; k.fl-=dt; if(k.kick>0) k.kick-=dt; const S=surf(k.rock,k.u,1.2); k.p4=S?S.p4:null; k.v=k.rock.v; k.S=S; }
   for(const r of fRockets){ if(r.dead) continue; if(BH_ON()) r.v=a4(r.v,k4(bhAcc(r.p),dt)); r.p=a4(r.p,k4(r.v,dt));
     r.tt-=dt; if(r.tt<=0){ r.tt=.035; r.trail.push([r.p.slice(),0]); if(r.trail.length>46) r.trail.shift(); } for(const q of r.trail) q[1]+=dt;
     if(!J.dead&&J.inv<50&&segHit(r.p,r.v,dt,J.p,2.4)){ fieldHurt(2,'rocket'); r.dead=true; netSend({t:'rk',id:r._n}); fBooms.push({p:r.p.slice(),t:0,T:.75,R:6.5,col:new THREE.Color('#ffa040')}); } }
@@ -2458,7 +2501,7 @@ function netRx(m){ NET.last=performance.now(); if(!m||typeof m!=='object') retur
       const nb=fBombs; withJ(GJ,()=>HITS[k](o,m.d,f)); if(fBombs>nb){ fBombs=nb; netSend({t:'b+'}); } } break;
     case 'ms': if(H&&inF&&GJ){ const k=m.k; let o=null;
       if(k==='ace') o=fAces.find(a=>a.i===m.id); else if(k==='tank') o=fTanks.find(x=>x._n===m.id); else if(k==='bee') o=fBees.find(x=>x._n===m.id); else o=fAst.find(a=>a._n===m.id);
-      if(!k||!o||o.dead){ fMis.push(mkMis(jetUnpack(m.j),null,null,'','g')); break; } const f=k==='fac'?(o.facs||[])[m.fi]:null; if(k==='fac'&&(!f||f.dead)) break; fMis.push(mkMis(jetUnpack(m.j),o,f,k,'g')); } break;
+      if(!k||!o||o.dead){ fMis.push(mkMis(jetUnpack(m.j),null,null,'','g',m.a)); break; } const f=k==='fac'?(o.facs||[])[m.fi]:null; if(k==='fac'&&(!f||f.dead)) break; fMis.push(mkMis(jetUnpack(m.j),o,f,k,'g',m.a)); } break;
     case 'rk': if(H&&inF){ const r=fRockets.find(x=>x._n===m.id); if(r&&!r.dead) rocketBoom(r); } break;
     case 'heal': if(H&&inF){ const h=fHeal.find(x=>x._n===m.id); if(h&&!h.dead){ h.dead=true; fScore+=100; } } break;
     case 'ram': if(H&&inF){ const a=fAst.find(x=>x._n===m.id); if(a&&!a.dead){ a.fl=.15; wakeHive(a); if(a.tier>0){ a.hp-=2; if(a.hp<=0) withJ(GJ||FJ,()=>breakRock(a)); } } } break;
@@ -2550,7 +2593,7 @@ function tick(dt,time){
   composer.render();
 }
 requestAnimationFrame(frame);
-window.__jet={get NET(){return NET;},set fT(v){fT=v;},get GJ(){return GJ;},netSnap,netApply,get FJ(){return FJ;},get fAces(){return fAces;},get fBolts(){return fBolts;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},get bhE(){return bhE;},set bhE(v){bhE=v;},setDiff(d){fDiff=d;},get lastTape(){return lastTape;},tapeOpen,tapeAct,get TP(){return TP;},get state(){return state;},novaShove,get fAst(){return fAst;},get fHeal(){return fHeal;},healDrop,set TRAIN(v){TRAIN=v;},get fTanksAll(){return fTanksAll;},get apT(){return apT;},autoPilot,set AUTO(v){AUTO=v;},get AUTO(){return AUTO;},get FSTAT(){return FSTAT;},set TG(v){TG={...TG0,...v};},set AG(v){AG={...AG0,...v};},get TG(){return TG;},get AG(){return AG;},TG0,AG0,applyDiff,get DIFFS(){return DIFFS;},fieldStep,get fT(){return fT;},misFire,misHold,misRelease,get ML(){return ML;},get fMis(){return fMis;},get fStacks(){return fStacks;},get fSecs(){return fSecs;},get fLinks(){return fLinks;},get fBeamPairs(){return fBeamPairs;},get ORB(){return ORB;},orbPredict,orbFrame,orbToggle,gearShift,gearSp,VCirc,stonesLeft,bigLeft,fClear,netSections,sawNow,pulNow,sawAt,pulAt,get fFed(){return fFed;},set fFed(v){fFed=v;},stackGoal,homeAt,set fBombs(v){fBombs=v;},get fBombs(){return fBombs;},get fScore(){return fScore;},get fBees(){return fBees;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},surf,facBlow,get MODES(){return MODES;},jmGo,set mF(v){mF=v;renderJMenu();},get fKind(){return fKind;},togglePause,toMainMenu,fieldStart,fieldEnd,FJ,get fAces(){return fAces;},get fAst(){return fAst;},get mode(){return mode;},fieldLock,uTurn,rec,findNext,get lockJ(){return lockJ;},get theta(){return theta;},jet,tick,get enemies(){return enemies;},get boxes(){return boxes;},get holes(){return holes;},get state(){return state;},start,findNext,spawnWave,get ebolts(){return ebolts;},
+window.__jet={get NET(){return NET;},set fT(v){fT=v;},get GJ(){return GJ;},netSnap,netApply,get FJ(){return FJ;},get fAces(){return fAces;},get fBolts(){return fBolts;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},get bhE(){return bhE;},set bhE(v){bhE=v;},setDiff(d){fDiff=d;},get lastTape(){return lastTape;},tapeOpen,tapeAct,get TP(){return TP;},get state(){return state;},novaShove,get fAst(){return fAst;},get fHeal(){return fHeal;},healDrop,set TRAIN(v){TRAIN=v;},get fTanksAll(){return fTanksAll;},get apT(){return apT;},autoPilot,set AUTO(v){AUTO=v;},get AUTO(){return AUTO;},get FSTAT(){return FSTAT;},set TG(v){TG={...TG0,...v};},set AG(v){AG={...AG0,...v};},get TG(){return TG;},get AG(){return AG;},TG0,AG0,applyDiff,get DIFFS(){return DIFFS;},fieldStep,get fT(){return fT;},misFire,misHold,misRelease,get ML(){return ML;},get fMis(){return fMis;},get fStacks(){return fStacks;},get fSecs(){return fSecs;},get fLinks(){return fLinks;},get fBeamPairs(){return fBeamPairs;},get ORB(){return ORB;},orbPredict,orbFrame,orbToggle,gearShift,gearSp,VCirc,stonesLeft,bigLeft,LOOK,aimF,lookOn,lookReset,MOUSE,fieldFire,get fBolts2(){return fBolts;},get PAD(){return PAD;},get keys(){return keys;},thrStep,fClear,netSections,sawNow,pulNow,sawAt,pulAt,get fFed(){return fFed;},set fFed(v){fFed=v;},stackGoal,homeAt,set fBombs(v){fBombs=v;},get fBombs(){return fBombs;},get fScore(){return fScore;},get fBees(){return fBees;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},surf,facBlow,get MODES(){return MODES;},jmGo,set mF(v){mF=v;renderJMenu();},get fKind(){return fKind;},togglePause,toMainMenu,fieldStart,fieldEnd,FJ,get fAces(){return fAces;},get fAst(){return fAst;},get mode(){return mode;},fieldLock,uTurn,rec,findNext,get lockJ(){return lockJ;},get theta(){return theta;},jet,tick,get enemies(){return enemies;},get boxes(){return boxes;},get holes(){return holes;},get state(){return state;},start,findNext,spawnWave,get ebolts(){return ebolts;},
   get theta(){return theta;}, set theta(v){theta=v;setView();}, keys, PAD};
 </script>
 </body>
