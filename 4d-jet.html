@@ -11,19 +11,19 @@ canvas#gl { display:block; }
 .val { color:#0df; font-weight:bold; }
 #info   { top:14px; left:16px; font-size:12px; }
 #viewlbl{ top:14px; left:50%; transform:translateX(-50%); text-align:center; font-size:12px; color:#2a4070; }
-#viewlbl b { color:#c080ff; font-size:13px; letter-spacing:.12em; }
-#bhArrow { position:fixed; left:50%; top:50%; width:0; height:0; pointer-events:none; display:none; z-index:6; }
-#bhArrow .tri { position:absolute; left:-9px; top:-12px; width:0; height:0; border-left:9px solid transparent; border-right:9px solid transparent; border-bottom:20px solid #c080ff; filter:drop-shadow(0 0 6px #c080ff); }
-#bhArrow span { position:absolute; left:-40px; top:12px; width:80px; text-align:center; font:bold 10px 'Courier New',monospace; color:#c080ff; letter-spacing:.08em; text-shadow:0 0 5px #000; }
-#lockBox { position:fixed; width:56px; height:56px; margin:-28px 0 0 -28px; pointer-events:none; display:none; border:2px solid #ff3cc8;
+#viewlbl b, #viewlbl2 b { color:#c080ff; font-size:13px; letter-spacing:.12em; }
+#bhArrow, #bhArrow2 { position:fixed; left:50%; top:50%; width:0; height:0; pointer-events:none; display:none; z-index:6; }
+#bhArrow .tri, #bhArrow2 .tri { position:absolute; left:-9px; top:-12px; width:0; height:0; border-left:9px solid transparent; border-right:9px solid transparent; border-bottom:20px solid #c080ff; filter:drop-shadow(0 0 6px #c080ff); }
+#bhArrow span, #bhArrow2 span { position:absolute; left:-40px; top:12px; width:80px; text-align:center; font:bold 10px 'Courier New',monospace; color:#c080ff; letter-spacing:.08em; text-shadow:0 0 5px #000; }
+#lockBox, #lockBox2 { position:fixed; width:56px; height:56px; margin:-28px 0 0 -28px; pointer-events:none; display:none; border:2px solid #ff3cc8;
   border-radius:6px; box-shadow:0 0 10px #ff3cc8, inset 0 0 8px #ff3cc855; z-index:5; }
-#lockBox span { position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:4px; font:bold 10px monospace; color:#ff3cc8; letter-spacing:.15em; white-space:nowrap; text-shadow:0 0 6px #000; }
-#orbit { position:fixed; left:14px; bottom:14px; pointer-events:none; display:none; }
-#dial { position:fixed; right:14px; bottom:14px; pointer-events:auto; cursor:grab; touch-action:none; }
+#lockBox span, #lockBox2 span { position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:4px; font:bold 10px monospace; color:#ff3cc8; letter-spacing:.15em; white-space:nowrap; text-shadow:0 0 6px #000; }
+#orbit, #orbit2 { position:fixed; left:14px; bottom:14px; pointer-events:none; display:none; }
+#dial, #dial2 { position:fixed; right:14px; bottom:14px; pointer-events:auto; cursor:grab; touch-action:none; }
 #dial.drag, #tapeCv.drag { cursor:grabbing; }
-#banner { position:fixed; top:30%; left:50%; transform:translate(-50%,-50%); font-size:22px; letter-spacing:.3em; pointer-events:none;
+#banner, #banner2 { position:fixed; top:30%; left:50%; transform:translate(-50%,-50%); font-size:22px; letter-spacing:.3em; pointer-events:none;
           text-shadow:0 0 18px currentColor; opacity:0; transition:opacity .3s; white-space:nowrap; }
-#flash  { position:fixed; inset:0; pointer-events:none; background:#ff5020; opacity:0; }
+#flash, #flash2  { position:fixed; inset:0; pointer-events:none; background:#ff5020; opacity:0; }
 #title { position:fixed; inset:0; background:rgba(1,3,8,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:30; cursor:pointer; overflow:auto; }
 #title h1 { font-size:54px; letter-spacing:.4em; color:#0df; text-shadow:0 0 24px #0df8; font-weight:normal; }
 #title h2 { font-size:12px; letter-spacing:.35em; color:#7a6090; margin:10px 0 22px; font-weight:normal; }
@@ -62,6 +62,23 @@ canvas#gl { display:block; }
 #net .code { font-size:46px; color:#ffd040; letter-spacing:.35em; text-shadow:0 0 18px #ffd04088; margin:6px 0; }
 #net .msg { min-height:1.6em; color:#ffb030; margin:8px 0; }
 #net .or { color:#3a5a8a; margin:6px 0; letter-spacing:.3em; }
+/* split screen (two players): player 1 left, player 2 right */
+#divider { position:fixed; top:0; bottom:0; left:50%; width:2px; margin-left:-1px; background:#3ecfcf55; box-shadow:0 0 8px #0df6; display:none; z-index:7; pointer-events:none; }
+body.two #divider { display:block; }
+body:not(.two) .p2 { display:none !important; }
+#info2 { top:14px; left:calc(50% + 16px); }
+#viewlbl2 { top:14px; left:75%; transform:translateX(-50%); text-align:center; color:#2a4070; }
+body.two #viewlbl { left:25%; }
+body.two #info, body.two #info2 { font-size:10px; line-height:1.7; max-width:calc(50% - 30px); }
+body.two #viewlbl, body.two #viewlbl2 { font-size:10px; top:auto; bottom:6px; width:46%; }
+body.two #banner { left:25%; } #banner2 { left:75%; }
+body.two #banner, body.two #banner2 { font-size:14px; letter-spacing:.14em; white-space:normal; width:44%; text-align:center; }
+body.two #flash { right:50%; } #flash2 { left:50%; }
+body.two #bhArrow { left:25%; } #bhArrow2 { left:75%; }
+body.two #dial { right:calc(50% + 10px); } #dial2 { right:10px; left:auto; }
+body.two #dial, body.two #dial2 { transform:scale(.66); transform-origin:right bottom; bottom:30px; }
+#orbit2 { left:calc(50% + 10px); }
+body.two #orbit, body.two #orbit2 { transform:scale(.66); transform-origin:left bottom; bottom:30px; }
 </style>
 <script src="rec4d.js"></script>
 <script type="importmap">
@@ -86,6 +103,15 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 <div id="flash"></div>
 <div id="lockBox"><span></span></div>
 <div id="bhArrow"><div class="tri"></div><span></span></div>
+<div id="info2" class="hud p2"></div>
+<div id="viewlbl2" class="hud p2"></div>
+<canvas id="dial2" class="p2" width="230" height="250"></canvas>
+<canvas id="orbit2" class="p2" width="236" height="262"></canvas>
+<div id="banner2" class="p2"></div>
+<div id="flash2" class="p2"></div>
+<div id="lockBox2" class="p2"><span></span></div>
+<div id="bhArrow2" class="p2"><div class="tri"></div><span></span></div>
+<div id="divider"></div>
 <div id="pmenu"></div>
 <div id="net"><div class="nbox"></div></div>
 <div id="tape"><div id="tapeInfo"></div><canvas id="tapeCv" width="990" height="1068"></canvas><div id="tapeEv"></div>
@@ -190,7 +216,8 @@ const COL_Z=new THREE.Color('#3ecfcf'), COL_W=new THREE.Color('#f0b030'), COL_FO
 
 // ═══ RENDERER ═══
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.setSize(innerWidth,innerHeight);
+const PR_MAX=Math.min(devicePixelRatio||1,typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches?1.5:2);   // (touch screens: 1.5 is plenty sharp and far fewer pixels to light)
+renderer.setPixelRatio(PR_MAX); renderer.setSize(innerWidth,innerHeight);
 renderer.domElement.id='gl'; document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x02040c); scene.fog=new THREE.Fog(0x02040c,90,VIEW_FAR-40);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,900);
@@ -199,7 +226,7 @@ const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.8,.45,.2));
 composer.addPass(new OutputPass());
-addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(lpWas?Math.floor(innerWidth/2):innerWidth,innerHeight); VPW=innerWidth; });
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshBasicMaterial({color:0x040a18}));
 floor.rotation.x=-Math.PI/2; floor.position.y=-.05; scene.add(floor);
 
@@ -429,9 +456,10 @@ function rumble(strong,weak,ms){ if(NET.toGuest) return; if(padIdx<0||!navigator
 
 // ═══ INPUT ═══
 const keys={}; let state='title', deadT=0, mapOn=true;
+let LP=false, LPKB=false, lpMode=0, C1=null, C2=null, CUR=null, bannerTo=null, VPX=0, VPW=innerWidth, MATE_J=null, MATE_TH=0, lpWas=false;   // (split screen: see TWO PLAYERS, SPLIT SCREEN)
 const titleEl=document.getElementById('title'), resEl=document.getElementById('res');
 const toTanks=()=>{ location.href='4d-tanks.html'; };
-function start(){ initAudio(); if(state!=='paused'){ resetGame(); rec.begin({}); } state='play'; titleEl.style.display='none'; banner('SECTOR 1','#3ecfcf',1600); }
+function start(){ initAudio(); if(state!=='paused'){ resetGame(); rec.begin({}); if(LP) lpPlace(); } state='play'; titleEl.style.display='none'; banner('SECTOR 1','#3ecfcf',1600); }
 // ═══ RUN RECORDING (rec4d.js → F:\\4d-tanks\\runs\\jet_<date>.json). The view is the jet's slice: right = (cos θ, sin θ) in Z×W. ═══
 const rec=Rec4D('jet');
 const recSnap=()=>({lock:lockJ?lockJ.kind:null,jet:[jet.x,jet.y,jet.z,jet.w],theta,speed:jet.speed,hull:jet.hull,
@@ -482,7 +510,7 @@ addEventListener('keydown',e=>{
   if(state==='paused'){ const c=e.code;
     if(c==='ArrowUp'||c==='KeyW'){ pF--; renderPMenu(); } else if(c==='ArrowDown'||c==='KeyS'){ pF++; renderPMenu(); }
     else if(c==='Enter'||c==='Space') PMENU[pF].go(); else if(c==='Escape'||c==='KeyP') togglePause(); return; }
-  keys[e.code]=true; if(!e.repeat) doAction(e.code);
+  keys[e.code]=true; if(!e.repeat){ bannerTo=LP?0:null; doAction(e.code); bannerTo=null; }
 });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
 { const inF=()=>mode==='field'&&state==='play', cvL=renderer.domElement, locked=()=>document.pointerLockElement===cvL;
@@ -501,8 +529,10 @@ const PAD={on:false,sx:0,sy:0,look:0,thr:0,fire:false,boost:false};
 let padPrev=[], padIdx=-1, padArmed=false;
 const dzn=(v,d=.16)=>{ const a=Math.abs(v); return a<d?0:Math.sign(v)*(a-d)/(1-d); };
 const cv=v=>Math.sign(v)*(.45*Math.abs(v)+.55*v*v);
-addEventListener('gamepadconnected',e=>{ padIdx=e.gamepad.index; banner('CONTROLLER CONNECTED','#50c878',1400); });
-addEventListener('gamepaddisconnected',e=>{ if(e.gamepad.index===padIdx){ padIdx=-1; PAD.on=false; } });
+addEventListener('gamepadconnected',e=>{ const i=e.gamepad.index;
+  if(LP&&C2){ if(C2.padIdx<0&&i!==padIdx&&!/^Touch controls/.test(e.gamepad.id)) C2.padIdx=i; else if(padIdx<0&&!LPKB) padIdx=i; } else padIdx=i;
+  banner('CONTROLLER CONNECTED','#50c878',1400); });
+addEventListener('gamepaddisconnected',e=>{ if(e.gamepad.index===padIdx){ padIdx=-1; PAD.on=false; } if(LP&&C2&&C2.padIdx===e.gamepad.index){ C2.padIdx=-1; banner('PLAYER 2\'S CONTROLLER DISCONNECTED','#a33',1600); } });
 // menus: D-pad, or the left stick with a held-down repeat
 let navRep=0, navHeld=false;
 function navPad(edge,ly,lx){ let v=(edge(12)?-1:0)+(edge(13)?1:0), h=(edge(14)?-1:0)+(edge(15)?1:0);
@@ -512,7 +542,8 @@ function navPad(edge,ly,lx){ let v=(edge(12)?-1:0)+(edge(13)?1:0), h=(edge(14)?-
 function pollPad(){
   const pads=navigator.getGamepads?navigator.getGamepads():[];
   let gp=padIdx>=0?pads[padIdx]:null;
-  if(!gp) for(const p of pads) if(p&&p.connected){ gp=p; padIdx=p.index; break; }
+  const kbOnly=LP&&LPKB&&CUR!==C2, oth=lpOtherPad(); if(kbOnly){ gp=null; padIdx=-1; } else if(gp&&gp.index===oth){ gp=null; padIdx=-1; }   // (split screen: never the other player's)
+  if(!gp&&!kbOnly) for(const p of pads) if(p&&p.connected&&p.index!==oth&&!(LP&&CUR!==C2&&/^Touch controls/.test(p.id)&&pads.some(q=>q&&q.connected&&q!==p&&q.index!==oth))){ gp=p; padIdx=p.index; break; }
   PAD.sx=PAD.sy=PAD.look=PAD.thr=0; PAD.fire=PAD.boost=PAD.lb=PAD.rb=PAD.brake=false; PAD.on=!!gp; if(!gp) return;
   // Chrome's 'standard' layout, or the older one many pads report on Windows (right stick = axes 3,4; triggers on axis 2)
   const std=gp.mapping==='standard'||gp.axes.length<5, z2=gp.axes[2]||0, MAPO={0:0,1:1,2:2,3:3,4:4,5:5,8:6,9:7,10:8,11:9};
@@ -543,28 +574,34 @@ function pollPad(){
     if(nav.h) tapeAct(nav.h<0?'back':'fwd'); if(nav.v) tapeAct(nav.v<0?'fast':'slow');
     if(Math.abs(rx)>.3) tapeSeekTo(TP.t+rx*Math.abs(rx)*1.2);   // right stick: scrub
     padPrev=Array.from({length:17},(_,i)=>b(i)>.5); return; }
-  if(state==='title'&&NET.ui){ if(edge(1)) netClose(); padPrev=Array.from({length:17},(_,i)=>b(i)>.5); return; }
-  if(state==='title'&&edge(3)){ tapeOpen(); padPrev=Array.from({length:17},(_,i)=>b(i)>.5); return; }
-  if(state==='title'){ if(nav.v){ mF+=nav.v; renderJMenu(); } else if(nav.h){ const m=MODES[mF]; if(m.opt){ m.opt.step(nav.h); renderJMenu(); } }
-    if(edge(0)||edge(9)) jmGo(); else if(edge(1)) toTanks(); }
-  else if(state==='paused'){ if(nav.v){ pF+=nav.v; renderPMenu(); } if(edge(0)) PMENU[pF].go(); else if(edge(9)||edge(1)) togglePause(); }
+  if(state==='title'&&NET.ui){ if(edge(1)) lpq(()=>netClose()); padPrev=Array.from({length:17},(_,i)=>b(i)>.5); return; }
+  if(state==='title'&&edge(3)){ lpq(()=>tapeOpen()); padPrev=Array.from({length:17},(_,i)=>b(i)>.5); return; }
+  if(state==='title'){ if(nav.v){ mF+=nav.v; renderJMenu(); } else if(nav.h){ const m=MODES[mF], h=nav.h; if(m.opt) lpq(()=>{ m.opt.step(h); renderJMenu(); }); }
+    if(edge(0)||edge(9)) lpq(()=>jmGo()); else if(edge(1)) lpq(()=>toTanks()); }
+  else if(state==='paused'){ if(nav.v){ pF+=nav.v; renderPMenu(); } if(edge(0)) lpq(()=>PMENU[pF].go()); else if(edge(9)||edge(1)) lpq(()=>togglePause()); }
   else {
     if(edge(1)) doAction('KeyT');
     if(edge(3)) doAction(mode==='field'?'KeyL':'KeyV');   // Y: loop in free flight, look into W in the hallway
     if(edge(2)) doAction('KeyF');
     if(edge(8)) doAction('KeyM');
-    if(edge(9)) togglePause();
+    if(edge(9)) lpq(()=>togglePause());
   }
   padPrev=Array.from({length:17},(_,i)=>b(i)>.5);
 }
 
 // ═══ HUD ═══
-const bannerEl=document.getElementById('banner'), flashEl=document.getElementById('flash'), infoEl=document.getElementById('info'), viewEl=document.getElementById('viewlbl');
-let bannerT=0, flashV=0, shake=0;
+const bannerEl=document.getElementById('banner'); let flashEl=document.getElementById('flash'), infoEl=document.getElementById('info'), viewEl=document.getElementById('viewlbl');
+let flashV=0, shake=0, HUDT=0;
+// (the HUD text: only touch the page when it actually changed)
+const setH=(el,h)=>{ if(el._h!==h){ el._h=h; el.innerHTML=h; } };
+const BESTC={}, bestGet=k=>k in BESTC?BESTC[k]:(BESTC[k]=+(localStorage.getItem(k)||0));
+const BAN=[{el:bannerEl,t:0},{el:document.getElementById('banner2'),t:0}];
+function banTick(dt){ for(const b of BAN) if(b.t>0){ b.t-=dt; if(b.t<=0) b.el.style.opacity=0; } }
 function banner(txt,col,ms=1800){ if(NET.toGuest){ NET.ev.push(['b',txt,col,ms]); return; } if(NET.on&&NET.role==='host'&&mode==='field'&&NET_SHARE.test(txt)) NET.ev.push(['b',txt,col,ms]);
-  if(mode==='field') tapeEvent(txt,col); bannerEl.textContent=txt; bannerEl.style.color=col; bannerEl.style.opacity=txt?1:0; bannerT=ms/1000; }
+  if(mode==='field') tapeEvent(txt,col);
+  for(const i of (lpSplit()?(bannerTo==null?[0,1]:[bannerTo]):[0])){ const b=BAN[i]; b.el.textContent=txt; b.el.style.color=col; b.el.style.opacity=txt?1:0; b.t=ms/1000; } }
 function flash(v){ flashV=Math.max(flashV,v); }
-const dialCv=document.getElementById('dial'), dx=dialCv.getContext('2d');
+let dialCv=document.getElementById('dial'), dx=dialCv.getContext('2d');
 setTimeout(()=>radarDragOn(dialCv),0);
 function drawDial(){
   if(dialCv.width!==230){ dialCv.width=230; dialCv.height=250; }
@@ -605,12 +642,13 @@ function drawDial(){
   dx.strokeStyle='#0df'; dx.beginPath(); dx.moveTo(jx,jy); dx.lineTo(jx+vz*16,jy-vw*16); dx.stroke();
   dx.fillStyle='#3a5a8a'; dx.fillText('LINE = YOUR SLICE · ARROW = SCREEN RIGHT',cx,Hh-20);
 }
-function updateHUD(lock){
-  infoEl.innerHTML=`HULL <span class="val">${'■'.repeat(Math.max(0,jet.hull))}${'□'.repeat(Math.max(0,jet.maxHull-jet.hull))}</span>`+
-    ` &nbsp; SCORE <span class="val">${score}</span> &nbsp; SECTOR <span class="val">${sector()}</span>`;
+function updateHUD(lock){ let IH='', VH='';
+  if(HUDT%2) return; IH=`HULL <span class="val">${'■'.repeat(Math.max(0,jet.hull))}${'□'.repeat(Math.max(0,jet.maxHull-jet.hull))}</span>`+
+    ` &nbsp; SCORE <span class="val">${score}</span> &nbsp; SECTOR <span class="val">${sector()}</span>`+(lpSplit()?lpHUD(jet):'');
+  if(lpSplit()) IH=lpTag()+IH; setH(infoEl,IH);
   const deg=Math.round(wrapA(theta)*180/Math.PI), rc=COL_Z.clone().lerp(COL_W,Math.abs(vw)).getHexString();
-  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; RIGHT = <span style="color:#${rc};font-weight:bold">${Math.abs(vw)<.05?'Z':Math.abs(vz)<.05?'W':'Z+W'}</span>`+
-    (lock?' &nbsp;<span style="color:#5f8;font-weight:bold">◆ LOCK</span>':'');
+  VH=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; RIGHT = <span style="color:#${rc};font-weight:bold">${Math.abs(vw)<.05?'Z':Math.abs(vz)<.05?'W':'Z+W'}</span>`+
+    (lock?' &nbsp;<span style="color:#5f8;font-weight:bold">◆ LOCK</span>':''); setH(viewEl,VH);
   if(mapOn) drawDial();
 }
 
@@ -629,7 +667,8 @@ const engine=new THREE.Mesh(new THREE.SphereGeometry(.6,12,8),new THREE.MeshBasi
 
 // ═══ UPDATE ═══
 let lockE=null;
-function hurt(){
+function hurt(){ const bt=bannerTo; if(LP) bannerTo=CURI(); try{ hurt0(); } finally{ bannerTo=bt; } }
+function hurt0(){
   if(jet.inv>0||jet.dead) return; if(!GOD()) jet.hull--; rec.ev(jet.hull<=0?'jet_down':'hit',{hull:jet.hull,p:[jet.x,jet.y,jet.z,jet.w]}); jet.inv=1.3; flash(.7); shake=.6; snd('hit'); rumble(.8,.6,250);
   if(jet.hull<=0){ jet.dead=true; deadT=2.4; booms.push({x:jet.x,y:jet.y,z:jet.z,w:jet.w,t:0,T:1.4,R:14,col:COL_Z}); snd('boom'); rumble(1,1,600); banner('JET DOWN','#ff3050',2400); }
 }
@@ -645,11 +684,9 @@ function fire(){
     if(lockE){ const d=[lockE.x+lockE.vx*.3-p[0],lockE.y-p[1],lockE.z-p[2],lockE.w-p[3]], l=Math.hypot(...d); v=d.map(q=>q/l*(jet.speed+260)); }
     bolts.push({p,v,life:1.5}); }
 }
-function step(dt){
-  if(state!=='play') return;
-  rec.tick(recSnap);
-  const sec=sector();
-  if(sec>sectorShown){ sectorShown=sec; banner(`SECTOR ${sec}`,'#3ecfcf',1600); snd('ping'); }
+// (the hallway step comes in pieces: what's YOURS — look, flying, crashes, pickups — and what's the WORLD's. One player runs them all
+//   in order; split screen runs your pieces once per player and the world's once.)
+function hallLook(dt){
   // ── look into 4D ──
   let look=PAD.look+((keys.KeyE?1:0)-(keys.KeyQ?1:0));
   if(lockJ){ const e=lockJ; look=0; thTarget=null;
@@ -658,7 +695,8 @@ function step(dt){
       theta+=d*(1-Math.exp(-9*dt))+Math.sign(d)*Math.min(Math.abs(d),.3*dt); } } }
   if(Math.abs(look)>.02){ thTarget=null; theta+=look*1.25*dt; }
   else if(thTarget!=null){ const d=thTarget-theta; if(Math.abs(d)<.01){ theta=thTarget; thTarget=null; } else theta+=Math.sign(d)*Math.min(Math.abs(d),Math.max(.6,Math.abs(d)*6)*dt); }
-  theta=wrapA(theta); if(thTarget!=null) thTarget=theta+wrapA(thTarget-theta); setView();
+  theta=wrapA(theta); if(thTarget!=null) thTarget=theta+wrapA(thTarget-theta); setView(); }
+function hallFly(dt,sec){
   if(!jet.dead){
     // ── fly within your slice ──
     const sx=clamp(PAD.sx+((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)),-1,1);
@@ -674,17 +712,15 @@ function step(dt){
     jet.bank+=(-jet.vs*.025-jet.bank)*k; jet.pitch+=(jet.vy*.018-jet.pitch)*k;
     if(jet.inv>0) jet.inv-=dt;
     jet.cool-=dt; if((PAD.fire||keys.Space)&&jet.cool<=0) fire();
-  } else { deadT-=dt; if(deadT<=0) gameOver(); }
-  const adv=jet.dead?jet.speed*.3:jet.speed; jet.x+=adv*dt;
-  // ── world upkeep ──
+  } else { deadT-=dt; if(deadT<=0){ if(lpSplit()&&MATE_J&&!MATE_J.dead) hallRespawn(); else gameOver(); } } }
+function hallUpkeep(dt,sec){
   while(genX<jet.x+VIEW_FAR) genSegment();
   boxes=boxes.filter(b=>b.x1>jet.x-40); holes=holes.filter(b=>b.x1>jet.x-40); orbs=orbs.filter(o=>!o.got&&o.x>jet.x-20);
   for(const b of boxes) if(b.phiV) b.phi+=b.phiV*dt;
   const nh=holes.find(h=>h.x0>jet.x+2);
   if(nh&&nh!==gateWarned&&nh.x0-jet.x<420){ gateWarned=nh; banner('GATE AHEAD — FIND THE HOLE','#e060d0',2000); snd('ping'); }
-  waveT-=dt; if(waveT<=0){ spawnWave(); waveT=Math.max(2.2,5.2-sec*.45)+RR(0,1.5); }
-  // ── enemies ──
-  for(const e of enemies){
+  waveT-=dt; if(waveT<=0){ lpAny(()=>spawnWave()); waveT=Math.max(2.2,5.2-sec*.45)+RR(0,1.5); } }
+function hallEnemyMove(e,dt){
     e.t+=dt; e.phi+=e.phiV*dt; e.ang+=e.spin*dt; if(e.flash>0) e.flash-=dt;
     if(e.hover){        // hover ahead of you for a while, sliding toward your slice, then pull away
       e.life-=dt; e.ahead=e.life>0?Math.max(e.minAhead||70,e.ahead-38*dt):e.ahead+60*dt; e.x=jet.x+e.ahead; e.vx=jet.speed;
@@ -693,13 +729,10 @@ function step(dt){
     if(e.kind==='snake'){ const ph=e.t-.32*e.i; e.z=e.cz+e.R*Math.cos(e.g*ph); e.w=e.cw+e.R*Math.sin(e.g*ph); e.y=e.cy+8*Math.sin(1.1*ph); }   // coils round in Z×W
     else { e.y=clamp(e.y0+e.ay*Math.sin(e.fy*e.t),5,62); e.z=e.z0+e.uz*e.au*Math.sin(e.fu*e.t); e.w=e.w0+e.uw*e.au*Math.sin(e.fu*e.t);
       if(e.kind==='phaser'){ if(!e.beam) e.off=e.amp*Math.sin(e.fp*e.t); e.z+=nz*e.off; e.w+=nw*e.off; }   // bobs through your slice along the hidden direction
-      e.z=clamp(e.z,-CW+3,CW-3); e.w=clamp(e.w,-CW+3,CW-3); }
-    const d=e.x-jet.x, inS=Math.abs(hOf(e.z,e.w))<e.h;
-    if(!jet.dead) enemyWeapon(e,d,inS,dt,sec);
-    if(!jet.dead&&Math.hypot(e.x-jet.x,e.y-jet.y,e.z-jet.z,e.w-jet.w)<Math.max(e.h,e.hx,e.hy)+1.6){ hurt(); kill(e); }
-  }
-  enemies=enemies.filter(e=>!e.dead&&e.x>jet.x-30&&(!e.hover||e.ahead<520));
-  // ── shots ──
+      e.z=clamp(e.z,-CW+3,CW-3); e.w=clamp(e.w,-CW+3,CW-3); } }
+function hallEnemyAct(e,dt,sec){ const d=e.x-jet.x, inS=Math.abs(hOf(e.z,e.w))<e.h; if(!jet.dead) enemyWeapon(e,d,inS,dt,sec); }
+function hallEnemyHit(e){ if(!e.dead&&!jet.dead&&Math.hypot(e.x-jet.x,e.y-jet.y,e.z-jet.z,e.w-jet.w)<Math.max(e.h,e.hx,e.hy)+1.6){ hurt(); kill(e); } }
+function hallBolts(dt){
   for(const b of bolts){ for(let i=0;i<4;i++) b.p[i]+=b.v[i]*dt; b.life-=dt;
     for(const e of enemies){ if(e.dead) continue;
       if(Math.abs(b.p[0]-e.x)<e.hx+3.9&&Math.abs(b.p[1]-e.y)<e.hy+.9&&inBox({x0:-1e9,x1:1e9,y0:-1e9,y1:1e9,cz:e.z,cw:e.w,hz:e.h,hw:e.h,phi:e.phi},0,0,b.p[2],b.p[3],.9)){
@@ -709,37 +742,55 @@ function step(dt){
         b.life=0; m.life=0; score+=25; booms.push({x:m.p[0],y:m.p[1],z:m.p[2],w:m.p[3],t:0,T:.4,R:3.5,col:m.col}); snd('thud'); break; } }
     if(b.life>0) for(const o of boxes){ if(b.p[0]<o.x0||b.p[0]>o.x1) continue; if(inBox(o,b.p[0],b.p[1],b.p[2],b.p[3],0)){ b.life=0; break; } }
   }
-  bolts=bolts.filter(b=>b.life>0);
-  for(const b of ebolts){
+  bolts=bolts.filter(b=>b.life>0); }
+function hallEboltMove(b,dt){
     if(b.type==='missile'&&b.p[0]>jet.x+1){ const tg=[jet.x+jet.speed*.3-b.p[0],jet.y-b.p[1],jet.z-b.p[2],jet.w-b.p[3]], l=Math.hypot(...tg)||1, k=Math.min(1,1.7*dt);
       for(let i=0;i<4;i++) b.v[i]+=(tg[i]/l*82-b.v[i])*k; }
     else if(b.type==='mine'&&b.p[1]<=10) b.v[1]=0;
-    for(let i=0;i<4;i++) b.p[i]+=b.v[i]*dt; b.life-=dt;
+    for(let i=0;i<4;i++) b.p[i]+=b.v[i]*dt; b.life-=dt; }
+function hallEboltHit(b){ if(b.life<=0) return;
     const r=b.type==='mine'?2.4:b.type==='missile'?1.9:1.7;
     if(!jet.dead&&Math.hypot(b.p[0]-jet.x,b.p[1]-jet.y,b.p[2]-jet.z,b.p[3]-jet.w)<r){ b.life=0; hurt();
       if(b.type!=='bolt') booms.push({x:b.p[0],y:b.p[1],z:b.p[2],w:b.p[3],t:0,T:.5,R:4,col:b.col}); } }
-  ebolts=ebolts.filter(b=>b.life>0&&b.p[0]>jet.x-20);
+function hallMine(dt){
   // ── crashes and pickups ──
   if(!jet.dead){
     for(const o of boxes){ if(o.x1<jet.x-2||o.x0>jet.x+2) continue; if(inBox(o,jet.x,jet.y,jet.z,jet.w,1.1)){ hurt(); break; } }
-    for(const o of orbs){ o.t+=dt; if(Math.hypot(o.x-jet.x,o.y-jet.y,o.z-jet.z,o.w-jet.w)<o.r+1.6){ o.got=true; jet.hull=Math.min(jet.maxHull,jet.hull+1); score+=50; snd('orb'); banner('REPAIRED','#55ff88',900); } }
+    for(const o of orbs){ if(o.got) continue; o.t+=dt; if(Math.hypot(o.x-jet.x,o.y-jet.y,o.z-jet.z,o.w-jet.w)<o.r+1.6){ o.got=true; jet.hull=Math.min(jet.maxHull,jet.hull+1); score+=50; snd('orb'); banner('REPAIRED','#55ff88',900); } }
     for(const h of holes) if(!h.passed&&jet.x>h.x1){ h.passed=true; score+=250; banner('THROUGH THE GATE  +250','#55ff88',1200); snd('orb'); }
-    score+=0;
-  }
-  for(const b of booms) b.t+=dt; booms=booms.filter(b=>b.t<b.T);
+  } }
+function hallLockE(){
   // ── lock-on: a drone in your slice near your line of fire ──
   lockE=null; let bestA=1e9;
   if(!jet.dead) for(const e of enemies){ const d=e.x-jet.x; if(d<12||d>380) continue; if(Math.abs(hOf(e.z,e.w))>e.h) continue;
-    const off=Math.hypot(e.y-jet.y,sOf(e.z,e.w)-sOf(jet.z,jet.w)); const a=off/d; if(off<4+d*.07&&a<bestA){ bestA=a; lockE=e; } }
+    const off=Math.hypot(e.y-jet.y,sOf(e.z,e.w)-sOf(jet.z,jet.w)); const a=off/d; if(off<4+d*.07&&a<bestA){ bestA=a; lockE=e; } } }
+function hallSector(){ const sec=sector(); if(sec>sectorShown){ sectorShown=sec; banner(`SECTOR ${sec}`,'#3ecfcf',1600); snd('ping'); } return sec; }
+function step(dt){
+  if(state!=='play') return;
+  rec.tick(recSnap);
+  const sec=hallSector();
+  hallLook(dt); hallFly(dt,sec);
+  const adv=jet.dead?jet.speed*.3:jet.speed; jet.x+=adv*dt;
+  hallUpkeep(dt,sec);
+  // ── enemies ──
+  for(const e of enemies){ hallEnemyMove(e,dt); hallEnemyAct(e,dt,sec); hallEnemyHit(e); }
+  enemies=enemies.filter(e=>!e.dead&&e.x>jet.x-30&&(!e.hover||e.ahead<520));
+  // ── shots ──
+  hallBolts(dt);
+  for(const b of ebolts){ hallEboltMove(b,dt); hallEboltHit(b); }
+  ebolts=ebolts.filter(b=>b.life>0&&b.p[0]>jet.x-20);
+  hallMine(dt);
+  for(const b of booms) b.t+=dt; booms=booms.filter(b=>b.t<b.T);
+  hallLockE();
 }
-const lockEl=document.getElementById('lockBox'), lockTx=lockEl.querySelector('span');
-const bhArEl=document.getElementById('bhArrow'), bhArTri=bhArEl.querySelector('.tri'), bhArTx=bhArEl.querySelector('span');
+let lockEl=document.getElementById('lockBox'), lockTx=lockEl.querySelector('span');
+let bhArEl=document.getElementById('bhArrow'), bhArTri=bhArEl.querySelector('.tri'), bhArTx=bhArEl.querySelector('span');
 // the arrow to the black hole: rides a ring round the middle of the screen, pointing the way to turn (it also says how far, and which way off your slice in W)
 function bhArrowUpdate(){ if(!BH_ON()||state!=='play'||mode!=='field'){ bhArEl.style.display='none'; return; }
   const O=[0,0,0,0], s=toS(O), v=new THREE.Vector3(...s).applyMatrix4(camera.matrixWorldInverse); let x=v.x, y=v.y;
   const P=new THREE.Vector3(...s).project(camera), onScr=v.z<0&&Math.abs(P.x)<.8&&Math.abs(P.y)<.8;
   if(v.z>0){ x=-x||.001; y=-y; }   // behind you: point the shortest way round
-  const a=Math.atan2(x,y), R=Math.min(innerWidth,innerHeight)*.2, d=l4(FJ.p), h=hidF(O);
+  const a=Math.atan2(x,y), R=Math.min(VPW,innerHeight)*.2, d=l4(FJ.p), h=hidF(O);
   bhArEl.style.display=onScr&&Math.abs(h)<BH.RH?'none':'block'; bhArEl.style.transform=`translate(${Math.sin(a)*R}px,${-Math.cos(a)*R}px)`;
   bhArTri.style.transform=`rotate(${a}rad)`; bhArTx.textContent=`HOLE ${Math.round(d)}${Math.abs(h)>3?(h>0?' · W+':' · W−'):''}`;
   const c=d<140?'#ff4060':Math.abs(h)>3?(h>0?'#f0b030':'#5080ff'):'#c080ff'; bhArTri.style.borderBottomColor=c; bhArTx.style.color=c; bhArTri.style.filter=`drop-shadow(0 0 6px ${c})`; }
@@ -748,12 +799,12 @@ function drawLock(){ const e=lockJ; if(!e||state!=='play'||jet.dead){ lockEl.sty
   if(v.z>-.1){ lockEl.style.display='none'; return; }
   const dist=v.length(); v.applyMatrix4(camera.projectionMatrix);
   const sz=Math.max(34,Math.min(140,3000/Math.max(dist,10))), h=hOf(e.z,e.w);
-  lockEl.style.display='block'; lockEl.style.left=((v.x+1)/2*innerWidth)+'px'; lockEl.style.top=((1-v.y)/2*innerHeight)+'px';
+  lockEl.style.display='block'; lockEl.style.left=(VPX+(v.x+1)/2*VPW)+'px'; lockEl.style.top=((1-v.y)/2*innerHeight)+'px';
   lockEl.style.width=lockEl.style.height=sz+'px'; lockEl.style.margin=(-sz/2)+'px 0 0 '+(-sz/2)+'px';
   lockTx.textContent=`${e.kind.toUpperCase()} · ${Math.round(e.x-jet.x)} M${Math.abs(h)>.5?' · W '+(h>0?'+':'')+h.toFixed(1):''}`; }
-function gameOver(){
+function gameOver(){ if(LP&&CUR===C2){ LPQ.push(()=>gameOver()); return; }
   rec.end({score,sector:sector(),dist:Math.round(jet.x)});
-  const dist=Math.round(jet.x), b=best(), nb=!GOD()&&!NET.on&&score>b; if(nb) localStorage.setItem('4dj_best',score);
+  const dist=Math.round(jet.x), b=best(), nb=!GOD()&&!NET.on&&!LP&&score>b; if(nb) localStorage.setItem('4dj_best',score);
   resEl.innerHTML=`RUN OVER — SCORE ${score} · SECTOR ${sector()} · ${dist} M<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST!':'BEST '+b}</span>`;
   state='title'; titleEl.style.display='flex';
 }
@@ -824,6 +875,7 @@ function drawWorld(time){
   // aiming brackets ahead of the nose
   if(!jet.dead) for(const [d,r] of [[40,2.2],[90,3.2]]){ const c=[d,jet.y,sj], col=lockE?COL_ORB:COL_Z, a=.75;
     for(const [a1,b1] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ glow.seg([d,c[1]+a1*r,c[2]+b1*r],[d,c[1]+a1*r*.4,c[2]+b1*r],col,a); glow.seg([d,c[1]+a1*r,c[2]+b1*r],[d,c[1]+a1*r,c[2]+b1*r*.4],col,a); } }
+  if(LP) drawHallMate(time);
   faces.commit(); solid.commit(); glow.commit();
   // ship
   ship.visible=!jet.dead&&!(jet.inv>0&&Math.floor(time*14)%2===0);
@@ -833,7 +885,7 @@ function drawWorld(time){
   // camera: chase from behind, lagging a little so the jet moves around the screen
   const k=1-Math.exp(-4*(1/60)); camS.y+=(jet.y-camS.y)*k*1.5; camS.s+=(sj-camS.s)*k*1.5;
   const sh=shake>0?shake:0, jx=(Math.random()-.5)*sh, jy=(Math.random()-.5)*sh;
-  camera.position.set(-17,camS.y*.8+jet.y*.2+4.5+jy,camS.s*.8+sj*.2+jx);
+  const cb=lpSplit()?1.6:1; camera.position.set(-17*cb,camS.y*.8+jet.y*.2+4.5*cb+jy,camS.s*.8+sj*.2+jx);   // (split screen: a narrower view, so stand further back)
   camera.lookAt(40,camS.y*.6+jet.y*.4+1,camS.s*.5+sj*.5);
 }
 
@@ -868,7 +920,7 @@ function flat3(){ const P=['p','v','kv','gv','p4'], D=['f','o','o2'];
   J.R=n4([U[1]*F[2]-U[2]*F[1],U[2]*F[0]-U[0]*F[2],U[0]*F[1]-U[1]*F[0],0]); J.F=F; J.U=U; J.N=[0,0,0,-1]; }
 function frame4(){ const v=[rnd4()]; while(v.length<4){ let x=rnd4(); for(const u of v) x=s4(x,k4(u,d4(x,u))); if(l4(x)>.2) v.push(n4(x)); } return v; }
 // the jet
-const FJ={p:[0,0,0,0],F:[1,0,0,0],U:[0,1,0,0],R:[0,0,1,0],N:[0,0,0,1],speed:70,hull:8,maxHull:8,inv:0,cool:0,dead:false,yr:0,pr:0,ut:0,lt:0,boost:0};
+const FJ=window.__FJ0={p:[0,0,0,0],F:[1,0,0,0],U:[0,1,0,0],R:[0,0,1,0],N:[0,0,0,1],speed:70,hull:8,maxHull:8,inv:0,cool:0,dead:false,yr:0,pr:0,ut:0,lt:0,boost:0};
 function orthoJ(){ FJ.F=n4(FJ.F); FJ.U=perp4(FJ.U,FJ.F); let r=s4(FJ.R,k4(FJ.F,d4(FJ.R,FJ.F))); r=s4(r,k4(FJ.U,d4(r,FJ.U))); FJ.R=n4(r);
   let n=FJ.N; for(const u of [FJ.F,FJ.U,FJ.R]) n=s4(n,k4(u,d4(n,u))); FJ.N=n4(n); }
 // world → screen (three.js: x right, y up, −z ahead), and how far off the slice a point is
@@ -1214,6 +1266,7 @@ function surfaceStep(dt){ const J=FJ;
     if(r.life<=0){ rocketBoom(r); continue; }
     r.tt-=dt; if(r.tt<=0){ r.tt=.035; r.trail.push([r.p.slice(),0]); if(r.trail.length>46) r.trail.shift(); } for(const q of r.trail) q[1]+=dt;
     if(!J.dead&&J.inv<50&&segHit(r.p,r.v,dt,J.p,2.4)){ if(J.inv<=0&&r.tk) r.tk.dmg+=2; fieldHurt(2,'rocket'); rocketBoom(r); continue; }
+    if(lpSplit()&&GJ&&!GJ.dead&&GJ.inv<50&&segHit(r.p,r.v,dt,GJ.p,2.4)){ hurtJ(GJ,2,'rocket'); rocketBoom(r); continue; }
     // it keeps going until it hits something: rocks and wreckage blow it up (and a direct hit chips the smaller rocks)
     let hit=false;
     for(const a of fAst){ if(a.dead||(a===r.rock&&r.age<1.2)) continue; const q=s4(a.p,r.p), m=a.r+6; if(Math.abs(q[0])>m||Math.abs(q[1])>m||Math.abs(q[2])>m||Math.abs(q[3])>m) continue;
@@ -1303,19 +1356,21 @@ function fieldInit(kind){ fKind=kind||'aces';
 function jetToRing(){ if(F3){ FJ.p=[RING3,0,0,0]; FJ.F=[0,0,1,0]; FJ.U=[1,0,0,0]; FJ.R=[0,-1,0,0]; FJ.N=[0,0,0,-1]; }
   else { const D=Math.hypot(TOR.R1,TOR.R2), a=TOR.R1/D, b=TOR.R2/D; FJ.p=[TOR.R1,TOR.R2,0,0]; FJ.F=[0,0,a,b]; FJ.U=[a,b,0,0]; FJ.R=[b,-a,0,0]; FJ.N=[0,0,b,-a]; }
   FJ.gv=[0,0,0,0]; FJ.kick=null; FJ.thr=3; FJ.orb=false; FJ.speed=gearSp(3); }
-function newDebris(anywhere){
+function newDebris(anywhere,FJ=window.__FJ0){
   // spawn ahead and around you, close to your slice in W (the swarm drifts, and turning into W shows you other parts of it)
   const dir=n4(a4(k4(FJ.F,anywhere?RR(-1,1):RR(.2,1)),a4(k4(FJ.R,RR(-1,1)),k4(FJ.U,RR(-1,1))))), dist=anywhere?RR(25,230):RR(150,230);
   const p=a4(a4(FJ.p,k4(dir,dist)),k4(FJ.N,RR(-14,14))), big=Math.random()<.15;
   const hs=big?[RR(1.5,3.5),RR(.4,1.2),RR(1.5,3),RR(.6,2)]:[RR(.5,1.4),RR(.3,.8),RR(.5,1.2),RR(.4,1)];
   return {p,cols:frame4(),hs,v:k4(rnd4(),RR(.5,5)),pl:[Math.floor(Math.random()*4),0],w:RR(-1.6,1.6),col:Math.random()<.5?new THREE.Color('#9aa4b8'):new THREE.Color('#c88a50')}; }
-function fieldStart(kind,d3){ F3=kind==='rocks'&&!!d3; if(kind==='rocks') infReset();
+function fieldStart(kind,d3){ for(const k in BESTC) delete BESTC[k]; if(LP&&CUR&&CUR!==C1) lpLoad(C1); F3=kind==='rocks'&&!!d3; if(kind==='rocks') infReset();
   initAudio(); mode='field'; state='play'; titleEl.style.display='none'; pmEl.style.display='none'; fieldInit(kind); if(F3) flat3();
   floor.visible=false; ship.visible=false; fGroup.visible=true; scene.fog.near=fKind==='rocks'?160:120; scene.fog.far=fKind==='rocks'?1450:980; camera.far=4000;   // (the bigger ring: see further, so the hole shows from it) camera.updateProjectionMatrix();
   if(fKind==='rocks') banner(`ASTEROIDS${F3?' 3D':''} · ${bigLeft()} ASTEROIDS · ${fStacks.length} ROCK STACKS · ${stonesLeft()} STONES · SHOOT THEIR FUEL FACILITIES`,'#d0a870',3400);
   if(fKind==='rocks') netGo(); else banner(`4 ACES INBOUND · ${fmtT(fLimit)} TO DOWN THEM`,'#ffd040',3200); snd('ping');
+  if(LP) lpPlace();
 }
-function fieldEnd(win,why){ if(NET.on&&NET.role==='host') netSend({t:'end',win,why:why||'YOUR FRIEND ENDED THE GAME'});
+function fieldEnd(win,why){ if(LP&&CUR===C2){ LPQ.push(()=>fieldEnd(win,why)); return; }
+  if(NET.on&&NET.role==='host') netSend({t:'end',win,why:why||'YOUR FRIEND ENDED THE GAME'});
   const t=fmtT(fT); let msg;
   // what you destroyed this run
   const S=FSTAT||newStat(), row=(n,lbl,c)=>`<span style="color:${c}">${n}</span> ${lbl}`;
@@ -1323,17 +1378,18 @@ function fieldEnd(win,why){ if(NET.on&&NET.role==='host') netSend({t:'end',win,w
       row(S.bigRockKills,'ASTEROIDS','#d0a870'),row(S.stoneKills||0,'STACK STONES','#c8b090'),row(S.rockKills-S.bigRockKills-(S.stoneKills||0),'ROCKS'+((t=>t?` (${t})`:'')([[1,'LARGE'],[2,'MEDIUM'],[3,'SMALL'],[4,'PEBBLES']].filter(([i])=>(S.tk||[])[i]).map(([i,n])=>S.tk[i]+' '+n).join(' · '))),'#b89a78'),row(S.beeKills,'BEES','#ffc81e'),row(S.aceKills,'ACES DOWNED','#ff4848')].join(' · ')
     :row(S.aceKills,'ACES DOWNED','#ff4848'))+'</span>';
   if(fKind==='rocks'){ const k='4dj_rbest8_'+RCOUNTS[fRockI]+(F3?'_3d':''), b=+(localStorage.getItem(k)||0);
-    if(win){ const nb=!GOD()&&!NET.on&&(!b||fT<b); if(nb) localStorage.setItem(k,fT.toFixed(1));
+    if(win){ const nb=!GOD()&&!NET.on&&!LP&&(!b||fT<b); if(nb) localStorage.setItem(k,fT.toFixed(1));
       msg=`<span style="color:#5f8">FIELD CLEAR IN ${t}</span><br>${ASTN(RCOUNTS[fRockI])} ASTEROIDS · ${RCOUNTS[fRockI]} ROCK STACKS · SCORE ${fScore}<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST TIME!':'BEST '+fmtT(b)}</span>`; }
     else msg=`<span style="color:#ff5060">${why}</span><br>${bigLeft()} ASTEROIDS · ${stonesLeft()} STONES LEFT · SCORE ${fScore}`; }
   else if(win){ const bonus=Math.round((fLimit-fT)*20); fScore+=bonus;
-    const k='4dj_fbest_'+fLimit, b=+(localStorage.getItem(k)||0), nb=!GOD()&&!NET.on&&fScore>b; if(nb) localStorage.setItem(k,fScore);
+    const k='4dj_fbest_'+fLimit, b=+(localStorage.getItem(k)||0), nb=!GOD()&&!NET.on&&!LP&&fScore>b; if(nb) localStorage.setItem(k,fScore);
     msg=`<span style="color:#5f8">SQUADRON DOWN IN ${t} — THE AID SHIP REACHES THE COLONY</span><br>SCORE ${fScore} (time bonus ${bonus})<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST FOR '+fmtT(fLimit)+'!':'BEST FOR '+fmtT(fLimit)+' · '+b}</span>`; }
   else msg=`<span style="color:#ff5060">${why}</span><br>ACES DOWN ${fAces.filter(a=>a.dead).length} OF 4 · SCORE ${fScore}`;
   fNew=[]; fBees=[]; fTanks=[]; fRockets=[]; mode='corridor'; fGroup.visible=false; floor.visible=true; camera.fov=62; camera.updateProjectionMatrix(); scene.fog.near=90; scene.fog.far=VIEW_FAR-40; camera.far=900; camera.updateProjectionMatrix();
   lockEl.style.display='none'; bhArEl.style.display='none'; orbCv.style.display='none'; ML.on=false; resetGame(); state='title'; titleEl.style.display='flex'; resEl.innerHTML=msg; tapeEnd(why,win); resEl.innerHTML+=tally+(GOD()?'<br><span style="font-size:11px;color:#c080ff;letter-spacing:.15em">INFINITE MODE — RECORDS NOT KEPT</span>':'')+(NET.on?'<br><span style="font-size:11px;color:#ffb030;letter-spacing:.15em">TWO-PLAYER RUN — TEAM SCORE · RECORDS NOT KEPT</span>':'')+(lastTape?'<br><span style="font-size:11px;color:#3a8ad0;letter-spacing:.15em">WATCH IT AGAIN: WATCH LAST RADAR ON THE MENU (Y / R)</span>':''); renderFieldLine();
 }
-function fieldHurt(n,src='other'){ if(FJ.inv>0||FJ.dead) return; FJ.lastHit=src; if(FSTAT) FSTAT.taken[src]=(FSTAT.taken[src]||0)+n; if(!GOD()) FJ.hull-=n; FJ.inv=.5; flash(.6+.1*n); shake=.5+.2*n; snd('hit'); rumble(.6+.1*n,.6,220);
+function fieldHurt(n,src='other'){ const bt=bannerTo; if(LP) bannerTo=CURI(); try{ fieldHurt0(n,src); } finally{ bannerTo=bt; } }
+function fieldHurt0(n,src){ if(FJ.inv>0||FJ.dead) return; FJ.lastHit=src; if(FSTAT) FSTAT.taken[src]=(FSTAT.taken[src]||0)+n; if(!GOD()) FJ.hull-=n; FJ.inv=.5; flash(.6+.1*n); shake=.5+.2*n; snd('hit'); rumble(.6+.1*n,.6,220);
   if(FJ.hull<=0){ FJ.dead=true; FJ.deadT=2.6; fBooms.push({p:FJ.p.slice(),t:0,T:1.4,R:14,col:COL_Z}); snd('boom'); rumble(1,1,600); banner('JET DOWN','#ff3050',2600); } }
 // ═══ HEALTH BONUSES: blowing up an enemy sometimes drops a glowing green repair cell (+2 hull). Fly through it to catch it;
 //   close in, it pulls itself to you. Round the black hole it orbits like everything else — catch it before it falls in. It fades after 20 s. ═══
@@ -1373,7 +1429,8 @@ function uTurn(){ if(FJ.lt>0||FJ.ut>0||FJ.dead) return; const sx=PAD.sx+((keys.K
 function segHit(p,v,dt,c,r){ const q=s4(c,p), t=clamp(d4(q,v)/(d4(v,v)||1),0,dt); return l4(s4(q,k4(v,t)))<r; }   // did a shot moving v for dt pass within r of c?
 
 // flying your jet (keys, pad, the pull of the hole, dying) — true if the run just ended
-function flyStep(J,dt){
+function flyStep(J,dt){ const bt=bannerTo; if(LP) bannerTo=CURI(); try{ return flyStep0(J,dt); } finally{ bannerTo=bt; } }
+function flyStep0(J,dt){
   // ── fly ──
   if(!J.dead){
     const AP=AUTO?autoPilot(dt):null;
@@ -1407,7 +1464,7 @@ function flyStep(J,dt){
     // the edge of the field turns you back toward the middle
     // (in Asteroids the steady pull brings you back first, so the turn-back starts further out)
     const out=l4(J.p)-fieldR()-(BH_ON()?220:0); if(out>0){ fOutT+=dt; const back=n4(k4(J.p,-1)), c=d4(J.F,back);
-      if(fOutT>1.5||out>60){ const pp=s4(back,k4(J.F,c)); if(l4(pp)>.01){ const st=Math.min(Math.acos(clamp(c,-1,1)),1.4*dt); [J.F]=[a4(k4(J.F,Math.cos(st)),k4(n4(pp),Math.sin(st)))]; } } } else fOutT=0;
+      if(fOutT>1.5||out>60){ const p0=s4(back,k4(J.F,c)), pp=l4(p0)>.01?p0:J.U; if(l4(pp)>.01){ /* (flying dead straight out: turn back over the top) */ const st=Math.min(Math.acos(clamp(c,-1,1)),1.4*dt); [J.F]=[a4(k4(J.F,Math.cos(st)),k4(n4(pp),Math.sin(st)))]; } } } else fOutT=0;
     orthoJ();
     // THROTTLE: continuous, 0–6 (the autopilot still flies with a smooth throttle; the orbit computer sets its own speed)
     thrStep(J,dt,AP); let spT=AP?(AP.thr>0?70+60*AP.thr:70+40*AP.thr):gearSp(J.thr??3);
@@ -1426,7 +1483,8 @@ function flyStep(J,dt){
     if(J.inv>0) J.inv-=dt;
     J.cool-=dt; if((PAD.fire||keys.Space||MOUSE.fire||AP&&AP.fire)&&J.cool<=0) fieldFire();
     if(AP){ if(AP.mis&&apT) misFire(J,'fac',apT.rock,apT.o); } else if(PAD.mis||keys.KeyB||MOUSE.mis) misHold(dt); else if(ML.on) misRelease();
-  } else { J.p=a4(J.p,k4(J.F,J.speed*.3*dt)); J.deadT-=dt; if(J.deadT<=0){ if(NET.on){ netRespawn(); return false; } fieldEnd(false,J.inHole?'YOUR JET FELL INTO THE BLACK HOLE':J.lastHit==='saw'?'THE BUZZ SAW SHREDDED YOUR JET':J.lastHit==='pulsar'?'THE PULSAR BURNED UP YOUR JET':'YOUR JET WENT DOWN IN THE DEBRIS FIELD'); return true; } }
+  } else { J.p=a4(J.p,k4(J.F,J.speed*.3*dt)); J.deadT-=dt; if(J.deadT<=0){ if(NET.on){ netRespawn(); return false; }
+    if(lpSplit()){ if(GJ&&!GJ.dead){ lpRespawn(); return false; } fieldEnd(false,'BOTH JETS WENT DOWN'); return true; } fieldEnd(false,J.inHole?'YOUR JET FELL INTO THE BLACK HOLE':J.lastHit==='saw'?'THE BUZZ SAW SHREDDED YOUR JET':J.lastHit==='pulsar'?'THE PULSAR BURNED UP YOUR JET':'YOUR JET WENT DOWN IN THE DEBRIS FIELD'); return true; } }
   if(J.dead&&BH_ON()){ J.gv=a4(J.gv||[0,0,0,0],k4(bhAcc(J.p),dt)); J.p=a4(J.p,k4(J.gv,dt)); }   // wreckage just falls
   return false; }
 function aimStep(J){ const JF=aimF(J);
@@ -1457,7 +1515,12 @@ function fieldStep(dt){
   else for(const a of fAst){ a.p=a4(a.p,k4(a.v,dt)); if(a.fl>0) a.fl-=dt; if(l4(a.p)>FR+40&&d4(a.p,a.v)>0) a.v=k4(a.v,-1); }
   beeStep(dt); if(fKind==='rocks') surfaceStep(dt); misStep(dt);
   for(let i=0;i<fDeb.length;i++){ const d=fDeb[i]; d.p=a4(d.p,k4(d.v,dt)); const [x,y]=rotP(d.cols[d.pl[0]],d.cols[(d.pl[0]+1)%4],d.w*dt); d.cols[d.pl[0]]=x; d.cols[(d.pl[0]+1)%4]=y;
-    if(l4(s4(d.p,J.p))>240) fDeb[i]=newDebris(false); }
+    if(l4(s4(d.p,J.p))>240&&!(lpSplit()&&GJ&&l4(s4(d.p,GJ.p))<=240)) fDeb[i]=newDebris(false,lpSplit()&&GJ&&Math.random()<.5?GJ:FJ); }
+  jetCrash(J);
+  // ── the aces ──
+  fieldWorld2(dt);
+}
+function jetCrash(J){
   if(!J.dead&&J.inv<50){
     for(const a of fAst){ const d=s4(J.p,a.p), l=l4(d); if(l>a.r*1.6+2) continue; const ar=a.r*(a.O?shapeR(a,k4(d,1/Math.max(l,1e-6))):1); if(l<ar+1.4){
         const dmg=a.r>=18?4:a.r>=8?2:1; fieldHurt(dmg,'rock'); J.p=a4(a.p,k4(d,(ar+1.6)/l));   // pushed back out of the rock
@@ -1465,8 +1528,8 @@ function fieldStep(dt){
         if(fKind==='rocks'){ a.fl=.15; wakeHive(a); if(a.tier>0){ a.hp-=2; if(a.hp<=0) breakRock(a); } } else if(a.r<8){ fBooms.push({p:a.p.slice(),t:0,T:.6,R:a.r*1.4,col:new THREE.Color('#c8a070')}); a.p=k4(rnd4(),FR*.95); } } }
     for(let i=0;i<fDeb.length;i++){ const d=fDeb[i]; if(l4(s4(J.p,d.p))<Math.max(...d.hs)+1.2){ fieldHurt(1); fBooms.push({p:d.p.slice(),t:0,T:.5,R:3,col:d.col}); fDeb[i]=newDebris(false); } }
     if(aid){ const q=s4(J.p,aid.p); if(Math.abs(d4(q,aid.cols[0]))<43&&Math.abs(d4(q,aid.cols[1]))<8&&Math.abs(d4(q,aid.cols[2]))<10&&Math.abs(d4(q,aid.cols[3]))<7){ fieldHurt(1); J.p=a4(J.p,k4(n4(q),4)); } }
-  }
-  // ── the aces ──
+  } }
+function fieldWorld2(dt){ const J=FJ;
   for(const e of fAces){ if(e.dead) continue; const J=nearJ(e.p); e.stT-=dt; e.flash-=dt; e.cool-=dt;
     const tp=s4(J.p,e.p), dist=l4(tp), toP=k4(tp,1/Math.max(dist,1e-3));
     const onMe=d4(J.F,k4(toP,-1))>.96&&dist<220;          // you're lined up behind it
@@ -1500,7 +1563,7 @@ function fieldStep(dt){
     if(!J.dead&&J.inv<50&&dist<5){ hurtJ(J,2,'ace'); e.hp-=2; e.flash=.2; if(e.hp<=0) aceKill(e); }
   }
   // ── shots ──
-  for(const b of fBolts){ b.life-=dt; const hit=!b.g&&boltHits(b,dt); if(hit) b.life=0; else b.p=a4(b.p,k4(b.v,dt)); }   // (b.g: the other player's shots, just for show)
+  for(const b of fBolts){ if(b.pl) continue; b.life-=dt; const hit=!b.g&&boltHits(b,dt); if(hit) b.life=0; else b.p=a4(b.p,k4(b.v,dt)); }   // (b.pl: player 2's, done in their step) (b.g: the other player's shots, just for show)
   if(fNew.length||fAst.some(a=>a.dead)){ fAst=fAst.filter(a=>!a.dead).concat(fNew); fNew=[]; }
   // the aces arrive one at a time; if you clear the rocks before they've all come, the rest fly straight in for the finale
   if(fKind==='rocks'&&!J.dead&&fAces.length<4&&(fT>=ACE_AT[fAces.length]||fClear())){ const now=fClear()&&fT<ACE_AT[fAces.length];
@@ -1509,7 +1572,8 @@ function fieldStep(dt){
   if(fKind==='rocks'&&fClear()&&fAces.some(a=>!a.dead)&&!fWarn){ fWarn=1; if(fAces.length===4&&fT>=ACE_AT[3]) banner('ROCKS CLEAR — NOW DOWN THE ACES','#55ff88',2200); }
   if(fKind==='rocks'&&fClear()&&fAces.length===4&&fAces.every(a=>a.dead)&&!J.dead&&J.inv<50){ J.inv=99; banner('FIELD CLEAR!','#55ff88',1800); snd('orb'); setTimeout(()=>{ if(mode==='field') fieldEnd(true); },1600); }
   fBolts=fBolts.filter(b=>b.life>0);
-  for(const b of fEb){ b.life-=dt; if(!J.dead&&segHit(b.p,b.v,dt,J.p,2.1)){ b.life=0; fieldHurt(1,'ace'); continue; } b.p=a4(b.p,k4(b.v,dt)); }
+  for(const b of fEb){ b.life-=dt; if(!J.dead&&segHit(b.p,b.v,dt,J.p,2.1)){ b.life=0; fieldHurt(1,'ace'); continue; }
+    if(lpSplit()&&GJ&&!GJ.dead&&segHit(b.p,b.v,dt,GJ.p,2.1)){ b.life=0; hurtJ(GJ,1,'ace'); continue; } b.p=a4(b.p,k4(b.v,dt)); }
   fEb=fEb.filter(b=>b.life>0);
   healStep(dt);
   for(const b of fBooms) b.t+=dt; fBooms=fBooms.filter(b=>b.t<b.T);
@@ -1830,7 +1894,7 @@ function orbStatus(){ const SW=sawNow(), D=RING3, ecc=(ORB.rmax-ORB.rmin)/Math.m
     :ecc<.025&&Math.abs((ORB.rmin+ORB.rmax)/2-D)<45?['SMOOTH ORBIT ON THE RING','#55ff88']:ecc<.025?['SMOOTH ORBIT · OFF THE RING','#9fd8ff']:['ECCENTRIC ORBIT','#ffd040']; }
 // the orbit computer's path is also drawn inside the 4D radar cube when that radar is up (fRadarM 0)
 const orbInRadar=()=>BH_ON()&&fRadarM===0&&fOrbM<2;
-const orbCv=document.getElementById('orbit'), ox=orbCv.getContext('2d');
+let orbCv=document.getElementById('orbit'), ox=orbCv.getContext('2d');
 function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='title'; orbCv.style.display=show?'block':'none'; if(!show) return;
   const g=ox, W=orbCv.width, H=orbCv.height, cx=W/2, cy=118, J=FJ, D=RING3;
   const e1=n4(J.p); let e2=s4(J.F,k4(e1,d4(J.F,e1))); if(l4(e2)<1e-3) e2=perp4(J.U,e1); e2=n4(e2);
@@ -1948,7 +2012,7 @@ function boltHits(b,dt){ const dir=n4(b.v);
 function fieldFire(){ const J=FJ; snd('laser'); J.cool=.11; if(FSTAT) FSTAT.shots++;
   const AF=aimF(J); for(const sd of [-1.4,1.4]){ const p=a4(J.p,k4(J.R,sd)), sp=J.speed*Math.max(0,d4(AF,J.F))+330; let v=k4(AF,sp);
     if(fAim){ const P=fAim.p4||fAim.p, d=s4(P,p), t=l4(d)/sp, lead=fAim.f?a4(P,k4(fAim.f,fAim.speed*t)):a4(P,k4(fAim.v,t)); v=k4(n4(s4(lead,p)),sp); }
-    fBolts.push({p,v,life:1.6}); if(GUEST()) netSend({t:'f',p:P4(p),v:P4(v)}); } }
+    fBolts.push({p,v,life:1.6,pl:CURI()}); if(GUEST()) netSend({t:'f',p:P4(p),v:P4(v)}); } }
 
 let lastFdt=1/60, lastFtime=0;
 function fieldDraw(time){ lookSync();
@@ -2075,7 +2139,7 @@ function fieldDraw(time){ lookSync();
   // camera: wider and further back on boost, tighter and closer under the brake, swung back and up during a loop
   camF.fov+=((62+16*bA-7*kA+8*lp+4*Math.abs(J.bk)+7*up_)-camF.fov)*kk; camF.back+=((15+5*bA-3.5*kA+7*lp+5*up_)-camF.back)*kk; camF.up+=((3.4+.6*bA-.4*kA+4*lp)-camF.up)*kk;
   if(Math.abs(camera.fov-camF.fov)>.01){ camera.fov=camF.fov; camera.updateProjectionMatrix(); }
-  const sh=(shake>0?shake:0)+.12*bA; { const cp=new THREE.Vector3((Math.random()-.5)*sh-J.yr*.8-J.bk*1.5-uS*5*up_,camF.up+(Math.random()-.5)*sh-J.pr*.6,camF.back), tg=new THREE.Vector3(0,1.2-1.5*lp,-30);
+  const sh=(shake>0?shake:0)+.12*bA, cb=lpSplit()?1.75:1; { const cp=new THREE.Vector3((Math.random()-.5)*sh-J.yr*.8-J.bk*1.5-uS*5*up_,camF.up*cb+(Math.random()-.5)*sh-J.pr*.6,camF.back*cb), tg=new THREE.Vector3(0,1.2-1.5*lp,-30);
     camera.up.set(0,1,0); if(lookOn()){ cp.applyQuaternion(LOOK.q); tg.applyQuaternion(LOOK.q); camera.up.applyQuaternion(LOOK.q); }
     camera.position.copy(cp); camera.lookAt(tg); }
 }
@@ -2343,31 +2407,37 @@ function tapeTick(dt){ const T=lastTape, F=T.frames, t0=F[0].t, len=tapeLen();
   let ev=null; for(const e of T.events){ if(e[0]>tt) break; if(tt-e[0]<2.6) ev=e; }
   if(TP.t>=len-.05&&T.end&&T.end.why) ev=[0,T.end.why,'#ff5060'];
   tpEv.textContent=ev?ev[1]:''; tpEv.style.color=ev?ev[2]:'#fff'; }
-function fieldHUD(){ const J=FJ, left=Math.max(0,fLimit-fT), live=fAces.filter(a=>!a.dead);
-  if(fKind==='rocks'){ const b=+(localStorage.getItem('4dj_rbest8_'+RCOUNTS[fRockI]+(F3?'_3d':''))||0);
-    infoEl.innerHTML=`HULL <span class="val">${GOD()?'∞ ':''}${'■'.repeat(Math.max(0,J.hull))}${'□'.repeat(Math.max(0,J.maxHull-Math.max(0,J.hull)))}</span> &nbsp; MISSILES <span class="val" style="color:#ff60e0">${GOD()?'∞':'▲'.repeat(fBombs)||'—'}</span> &nbsp; SCORE <span class="val">${fScore}</span><br>`+
+function fieldHUD(){ const J=FJ, left=Math.max(0,fLimit-fT), live=fAces.filter(a=>!a.dead); let IH='', VH='';
+  if(HUDT%3===0){
+  if(fKind==='rocks'){ const b=bestGet('4dj_rbest8_'+RCOUNTS[fRockI]+(F3?'_3d':''));
+    IH=`HULL <span class="val">${GOD()?'∞ ':''}${'■'.repeat(Math.max(0,J.hull))}${'□'.repeat(Math.max(0,J.maxHull-Math.max(0,J.hull)))}</span> &nbsp; MISSILES <span class="val" style="color:#ff60e0">${GOD()?'∞':'▲'.repeat(fBombs)||'—'}</span> &nbsp; SCORE <span class="val">${fScore}</span><br>`+
       `FUEL SITES <span class="val" style="color:#40ff90">${fAst.reduce((n,a)=>n+(a.facs?a.facs.filter(f=>!f.dead).length:0),0)}</span> &nbsp; ASTEROIDS <span class="val" style="color:#d0a870">${bigLeft()}</span> &nbsp; STACKS <span class="val" style="color:#ffd040">${fStacks.filter(x=>x.whole).length}</span> &nbsp; STONES <span class="val" style="color:#ffd040">${stonesLeft()}</span> &nbsp; TANKS <span class="val" style="color:#ff7a20">${fTanks.length}</span>${(n=>n?` &nbsp; <span style="color:#ffc81e;font-weight:bold">ANGRY BEES ${n}</span>`:'')(fBees.filter(b=>b.st!=='rest').length)} &nbsp; TIME <span class="val">${fmtT(fT)}</span>${b?' &nbsp; BEST '+fmtT(b):''}<br>`+
       (fAces.length?`ACES ${fAces.map(a=>`<span style="color:${a.dead?'#3a4a6a':a.col};font-weight:bold">${a.dead?'<s>'+a.name+'</s>':a.name+' '+'▮'.repeat(a.hp)}</span>`).join(' &nbsp;')}`:'')+(fAces.length<4?`${fAces.length?' &nbsp; ':''}<span style="color:#ff7060">${fAces.length?'NEXT ACE':'FIRST ACE'} IN ${fmtT(Math.max(0,ACE_AT[fAces.length]-fT))}</span>`:'')+
       (l4(J.p)>fieldR()?'<br><span style="color:#ff5060;font-weight:bold">LEAVING THE FIELD — TURN BACK</span>':'')+
       ((r=>r<230?`<br><span style="color:${r<140?'#ff4060':'#c080ff'};font-weight:bold">${r<140?'DEEP IN THE WELL — BOOST STRAIGHT OUT!':'BLACK HOLE '+Math.round(r)+' — THE PULL GETS STRONG FAST'}</span>`:'')(l4(J.p))); }
-  else infoEl.innerHTML=`HULL <span class="val">${GOD()?'∞ ':''}${'■'.repeat(Math.max(0,J.hull))}${'□'.repeat(Math.max(0,J.maxHull-Math.max(0,J.hull)))}</span> &nbsp; MISSILES <span class="val" style="color:#ff60e0">${GOD()?'∞':'▲'.repeat(fBombs)||'—'}</span> &nbsp; SCORE <span class="val">${fScore}</span><br>`+
+  else IH=`HULL <span class="val">${GOD()?'∞ ':''}${'■'.repeat(Math.max(0,J.hull))}${'□'.repeat(Math.max(0,J.maxHull-Math.max(0,J.hull)))}</span> &nbsp; MISSILES <span class="val" style="color:#ff60e0">${GOD()?'∞':'▲'.repeat(fBombs)||'—'}</span> &nbsp; SCORE <span class="val">${fScore}</span><br>`+
     `AID SHIP TO THE COLONY <span class="val" style="color:${left<30?'#ff5060':'#ffd040'}">${fmtT(left)}</span><br>`+
     `ACES ${fAces.map(a=>`<span style="color:${a.dead?'#3a4a6a':a.col};font-weight:bold">${a.dead?'<s>'+a.name+'</s>':a.name+' '+'▮'.repeat(a.hp)}</span>`).join(' &nbsp;')}`+
     (l4(J.p)>FR?'<br><span style="color:#ff5060;font-weight:bold">LEAVING THE FIELD — TURN BACK</span>':'');
-  if(NET.on) infoEl.innerHTML+=netHUD();
+  if(NET.on) IH+=netHUD(); else if(lpSplit()) IH=lpTag()+IH+lpHUD(J);
+  setH(infoEl,IH);
   { const g=J.thr??3, bar=[...Array(13)].map((_,k)=>{ const i=k/2; return `<span style="color:${i>g+.01?'#1e3060':i<3?'#60c8ff':i===3?'#3ecfcf':'#ff9a3c'}">${k===6?'┃':'▮'}</span>`; }).join('');
     const ms=ML.on?(misOk(ML.o)?(ML.t>=MS.lockT?'<span style="color:#ff60e0;font-weight:bold">◆ LOCKED — LET GO TO FIRE · BOOST / BRAKE SWITCH</span>':'<span style="color:#ffb0f0">LOCKING ON…</span>'):'<span style="color:#a06090">NO LOCK — LET GO TO FIRE STRAIGHT AHEAD</span>'):'';
-    viewEl.innerHTML=`${lookOn()?'<span style="color:#9fd8ff">FREE LOOK · GUNS FOLLOW'+(LOOK.w?' · SLICE TURNED '+(LOOK.w>0?'+':'')+Math.round(LOOK.w*57.3)+'° INTO W':'')+' · PRESS WHEEL = AHEAD</span> · ':''}SPEED <b>${Math.round(J.speed)}</b> ${J.orb?'<span style="color:#55ff88;font-weight:bold">ORBIT ASSIST</span>':bar+' '+(Math.abs(g-3)<.02?'CRUISE':g<.02?'FULL BRAKE':g>5.98?'FULL BOOST':g<3?'BRAKING '+Math.round((3-g)/3*100)+'%':'BOOST '+Math.round((g-3)/3*100)+'%')} ${ms||fAim?' · ':''}${ms||(fAim?'<span style="color:#5f8;font-weight:bold">◆ ON TARGET</span>':'')}`; }
-  drawOrbit();
+    VH=`${lookOn()?'<span style="color:#9fd8ff">FREE LOOK · GUNS FOLLOW'+(LOOK.w?' · SLICE TURNED '+(LOOK.w>0?'+':'')+Math.round(LOOK.w*57.3)+'° INTO W':'')+' · PRESS WHEEL = AHEAD</span> · ':''}SPEED <b>${Math.round(J.speed)}</b> ${J.orb?'<span style="color:#55ff88;font-weight:bold">ORBIT ASSIST</span>':bar+' '+(Math.abs(g-3)<.02?'CRUISE':g<.02?'FULL BRAKE':g>5.98?'FULL BOOST':g<3?'BRAKING '+Math.round((3-g)/3*100)+'%':'BOOST '+Math.round((g-3)/3*100)+'%')} ${ms||fAim?' · ':''}${ms||(fAim?'<span style="color:#5f8;font-weight:bold">◆ ON TARGET</span>':'')}`; }
+  setH(viewEl,VH); }
+  if(HUDT%3===0) drawOrbit();
   bhArrowUpdate();
+  if(HUDT%2===1) return fieldLockBox(J);
   if(fRadarM===0) fieldRadarStack(); else if(fRadarM===1){ if(dialCv.width!==230){ dialCv.width=230; dialCv.height=250; } fieldRadar(); }
-  // lock box on the locked ace, wherever it is
+  fieldLockBox(J); }
+// lock box on the locked ace, wherever it is
+function fieldLockBox(J){
   const e=fLock; if(!e||e.dead||J.dead){ lockEl.style.display='none'; return; }
   const s=toS(e.p), v=new THREE.Vector3(...s).applyMatrix4(camera.matrixWorldInverse), h=hidF(e.p), dist=Math.round(l4(s4(e.p,J.p)));
   lockEl.style.display='block'; let X,Y;
-  if(v.z<-.1){ v.applyMatrix4(camera.projectionMatrix); X=(v.x+1)/2*innerWidth; Y=(1-v.y)/2*innerHeight; }
-  else { X=innerWidth/2+Math.sign(s[0]||1)*innerWidth*.18; Y=innerHeight*.8; }   // behind you: a box low on the screen, on its side
-  X=clamp(X,40,innerWidth-40); Y=clamp(Y,40,innerHeight-40);
+  if(v.z<-.1){ v.applyMatrix4(camera.projectionMatrix); X=VPX+(v.x+1)/2*VPW; Y=(1-v.y)/2*innerHeight; }
+  else { X=VPX+VPW/2+Math.sign(s[0]||1)*VPW*.18; Y=innerHeight*.8; }   // behind you: a box low on the screen, on its side
+  X=clamp(X,VPX+40,VPX+VPW-40); Y=clamp(Y,40,innerHeight-40);
   lockEl.style.left=X+'px'; lockEl.style.top=Y+'px'; lockEl.style.width=lockEl.style.height='46px'; lockEl.style.margin='-23px 0 0 -23px';
   lockTx.textContent=`${e.name} · ${dist} M${v.z>=-.1?' · BEHIND':''}${Math.abs(h)>ACE_T?' · W '+(h>0?'+':'')+h.toFixed(0):''}`; }
 function renderFieldLine(){ renderJMenu(); }
@@ -2383,6 +2453,8 @@ const MODES=[
     opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks4',fRockI); }catch(e){} }}},
   {id:'bees',name:'&nbsp;&nbsp;↳ BEES IN ASTEROIDS', desc:'hives on 1 in 10 big rocks — fly close or shoot their rock and the bees swarm out to sting you', help:'fly',
     go:()=>beeToggle(), opt:{get:()=>beesOn?'BEES ON':'BEES OFF', step:()=>beeToggle()}},
+  {id:'two',name:'SPLIT SCREEN · 2 PLAYERS', get desc(){ return lpMode===2?'player 1 on the keyboard (left half), player 2 on the controller (right half) — in every mode':lpMode===1?'two controllers: player 1 on the left, player 2 on the right — in every mode (on an iPad, the touch controls are player 2)':'two players on one screen, side by side, in every mode — or press A on a second controller to join'; }, help:'fly',
+    go:()=>lpSet(lpMode?0:1), opt:{get:()=>['OFF','2 CONTROLLERS','KEYBOARD + CONTROLLER'][lpMode], step:d=>lpSet((lpMode+d+3)%3)}},
   {id:'god',name:'INFINITE MODE', desc:'your hull never runs down and the nova bombs never run out (in every mode) — records aren\'t kept while it\'s on', help:'fly',
     go:()=>godToggle(), opt:{get:()=>godOn?'∞ HULL & NOVAS ON':'OFF', step:()=>godToggle()}},
   {id:'net',name:'TWO PLAYERS ONLINE', get desc(){ return NET.on?(NET.role==='host'?'connected — you\'re the host: pick ASTEROIDS or ASTEROIDS 3D and your friend flies in beside you':'connected — waiting for your friend (the host) to pick a level'):NET.role==='host'&&NET.peer?`waiting for your friend to join with code ${NET.code||'…'}`:'fly Asteroids together over the internet: one of you hosts and gets a code, the other joins with it'; }, help:'fly',
@@ -2399,12 +2471,13 @@ function renderJMenu(){ if(!jmEl) return; mF=(mF+MODES.length)%MODES.length;
   jmEl.innerHTML=MODES.map((m,i)=>`<div class="jrow${i===mF?' f':''}" data-i="${i}"><div><div class="n">${m.name}</div>${m.desc?`<div class="d">${m.desc}</div>`:''}</div>${m.opt?`<div class="o">◀ ${m.opt.get()} ▶</div>`:''}</div>`).join('');
   const h=MODES[mF].help; if(h) document.querySelectorAll('.mctl').forEach(el=>el.style.display=el.dataset.m===h?'':'none'); }
 function jmGo(){ padArmed=false; const m=MODES[mF];
+  if(LP&&m.id==='net'){ resEl.innerHTML='<span style="color:#ffb030">TURN SPLIT SCREEN OFF FIRST</span>'; return; }
   if(NET.on&&['hall','field','rocks','rocks3'].includes(m.id)){ if(NET.role==='guest'){ resEl.innerHTML='<span style="color:#ffb030">YOUR FRIEND IS HOSTING — THEY PICK THE LEVEL</span>'; return; }
     if(m.id==='hall'||m.id==='field'){ resEl.innerHTML='<span style="color:#ffb030">TWO PLAYERS FLY ASTEROIDS OR ASTEROIDS 3D</span>'; return; } }
   m.go(); }
 jmEl.addEventListener('click',e=>{ const r=e.target.closest('.jrow'); if(!r) return; mF=+r.dataset.i; const o=e.target.closest('.o');
   if(o){ const b=o.getBoundingClientRect(); MODES[mF].opt.step(e.clientX<b.left+b.width/2?-1:1); renderJMenu(); } else jmGo(); });
-const PMENU=[{name:'RESUME',go:()=>togglePause()},{name:'RESTART THIS MODE',go:()=>restartMode()},{name:'MAIN MENU',go:()=>toMainMenu()}];
+const PMENU=[{name:'RESUME',go:()=>togglePause()},{name:'RESTART THIS MODE',go:()=>restartMode()},{get name(){ return LP?'ONE PLAYER (P2 LEAVES)':'TWO PLAYERS (SPLIT SCREEN)'; },go:()=>{ lpSet(LP?0:1); renderPMenu(); }},{name:'MAIN MENU',go:()=>toMainMenu()}];
 let pF=0; const pmEl=document.getElementById('pmenu');
 function renderPMenu(){ pF=(pF+PMENU.length)%PMENU.length;
   pmEl.innerHTML='<h3>PAUSED</h3>'+PMENU.map((m,i)=>`<div class="jrow${i===pF?' f':''}" data-i="${i}"><div class="n">${m.name}</div></div>`).join(''); }
@@ -2414,6 +2487,152 @@ function toMainMenu(){ pmEl.style.display='none'; banner('','#fff',1); if(GUEST(
   if(mode==='field') fieldEnd(false,''); else { rec.end({score,quit:true}); resetGame(); state='title'; titleEl.style.display='flex'; }
   resEl.innerHTML=''; renderJMenu(); }
 renderJMenu();
+
+// ═══════════════════════════════════════════════════════════
+// TWO PLAYERS, SPLIT SCREEN (every mode). Player 1 is on the left, player 2 on the right; each has their own jet, controller,
+//   slice, camera, radar and HUD, and the world is shared. Your wingmate shows in your view as an amber jet (a ghost ring when
+//   they're off your slice in W). The one-player code runs once per player with that player's state swapped in (loadCtx / saveCtx),
+//   the world's own update runs once. A jet that goes down comes back beside the other a few seconds later; both down at once ends the run.
+//   Main menu row: OFF · 2 CONTROLLERS · KEYBOARD + CONTROLLER (on an iPad, the touch controls are player 2's controller). Or press A on
+//   a second controller during play to join.
+// ═══════════════════════════════════════════════════════════
+var LPQ=[], O_FJ=0, O_PAD=1, O_LOOK=2, O_ML=4, O_ORB=5, O_JET=8, O_MOUSE=9, O_KEYS=10;
+const lpObjs=[FJ,PAD,LOOK,VW,ML,ORB,camF,camS,jet,MOUSE,keys];
+function lpSplit(){ return LP&&!!C2&&(state==='play'||state==='paused'); }
+function CURI(){ return LP&&CUR===C2?1:0; }
+const lpEl=id=>document.getElementById(id);
+const ELS2=(()=>{ const d=lpEl('dial2'), o=lpEl('orbit2'), l=lpEl('lockBox2'), b=lpEl('bhArrow2');
+  return {dialCv:d,dx:d.getContext('2d'),orbCv:o,ox:o.getContext('2d'),infoEl:lpEl('info2'),viewEl:lpEl('viewlbl2'),lockEl:l,lockTx:l.querySelector('span'),
+    bhArEl:b,bhArTri:b.querySelector('.tri'),bhArTx:b.querySelector('span'),flashEl:lpEl('flash2')}; })();
+function saveCtx(c){ c.o=lpObjs.map(o=>({...o}));
+  Object.assign(c,{padPrev,padIdx,padArmed,navRep,navHeld,fLock,fAim,fOutT,thrDir,thrHold,contrail,lastFtime,lastFdt,RVJ,RVJt,shake,flashV,
+    theta,thTarget,vz,vw,nz,nw,lockJ,lockE,deadT,fBombs,dialCv,dx,orbCv,ox,infoEl,viewEl,lockEl,lockTx,bhArEl,bhArTri,bhArTx,flashEl}); }
+function putObj(o,src){ for(const k in o) if(!(k in src)) delete o[k]; Object.assign(o,src); }
+function loadCtx(c){ lpObjs.forEach((o,i)=>putObj(o,c.o[i]));
+  ({padPrev,padIdx,padArmed,navRep,navHeld,fLock,fAim,fOutT,thrDir,thrHold,contrail,lastFtime,lastFdt,RVJ,RVJt,shake,flashV,
+    theta,thTarget,vz,vw,nz,nw,lockJ,lockE,deadT,fBombs,dialCv,dx,orbCv,ox,infoEl,viewEl,lockEl,lockTx,bhArEl,bhArTri,bhArTx,flashEl}=c);
+  CUR=c; if(LP&&C2){ const m=c===C1?C2:C1; GJ=m.o[O_FJ]; MATE_J=m.o[O_JET]; MATE_TH=m.theta; } }
+function lpLoad(c){ if(CUR===c) return; if(CUR) saveCtx(CUR); loadCtx(c); }
+// run something as the other player (their hurt, their pickups), then come back
+function lpWith(c,fn){ const was=CUR, bt=bannerTo; lpLoad(c); bannerTo=CURI(); try{ fn(); } finally{ bannerTo=bt; lpLoad(was); } }
+// what a player did on a menu (or that ends the run) always runs as player 1, after both controllers are read
+function lpq(fn){ if(LP&&CUR===C2) LPQ.push(fn); else fn(); }
+function lpRunQ(){ lpLoad(C1); while(LPQ.length) LPQ.shift()(); }
+function lpOtherPad(){ return !LP||!C2?-1:CUR===C2?C1.padIdx:C2.padIdx; }
+const cp1=o=>{ const r={}; for(const k in o){ const v=o[k]; r[k]=Array.isArray(v)?v.map(x=>Array.isArray(x)?x.slice():x):v; } return r; };
+// (re)make player 2 beside player 1: at the start of every run, and when someone joins mid-run
+function lpPlace(idx){ if(!LP) return; const keep=C2?{padIdx:C2.padIdx,padPrev:C2.padPrev,PAD:C2.o[O_PAD]}:null;
+  if(CUR&&CUR!==C1) lpLoad(C1); C1=C1||{}; saveCtx(C1); CUR=C1;
+  const c={...C1}; c.o=C1.o.map(cp1);
+  Object.assign(c,{padIdx:keep?keep.padIdx:-1,padPrev:keep?keep.padPrev:[],padArmed:false,navRep:0,navHeld:false,fLock:null,fAim:null,fOutT:0,lockJ:null,lockE:null,thTarget:null,
+    contrail:[],RVJ:null,RVJt:0,shake:0,flashV:0,deadT:0,...ELS2});
+  if(idx!=null) c.padIdx=idx;
+  c.o[O_PAD]=keep?keep.PAD:{on:false,sx:0,sy:0,look:0,thr:0,fire:false,boost:false}; c.o[O_LOOK]={q:new THREE.Quaternion(),w:0};
+  c.o[O_ML]={on:false,o:null,f:null,k:'',t:0,bt:0}; c.o[O_ORB]={t:0,pts:[],rmin:0,rmax:0,crash:false,esc:false}; c.o[O_MOUSE]={fire:false,mis:false}; c.o[O_KEYS]={};
+  const J=c.o[O_FJ]; J.p=a4(J.p,k4(J.R,30)); Object.assign(J,{inv:2,hull:J.maxHull,dead:false,orb:false,deadT:0,kick:null});
+  const H=c.o[O_JET]; Object.assign(H,{z:clamp(jet.z+(jet.z>CW-14?-9:9),-CW+3,CW-3),hull:H.maxHull,dead:false,inv:1.5});
+  C2=c; loadCtx(C1); }
+function lpSet(m){ if(m&&NET.on){ resEl.innerHTML='<span style="color:#ffb030">LEAVE TWO PLAYERS ONLINE FIRST</span>'; return; }
+  const was=LP; lpMode=m; LP=m>0; LPKB=m===2;
+  if(LP&&!was){ C1={}; saveCtx(C1); CUR=C1; C2=null; lpPlace(); if(state==='play'||state==='paused') banner('PLAYER 2 JOINED · SPLIT SCREEN','#7dff5a',1800); snd('ping'); }
+  if(!LP&&was) lpLeave();
+  renderJMenu(); }
+function lpJoin(idx){ lpSet(1); if(C2) C2.padIdx=idx; }
+function lpLeave(){ if(CUR&&CUR!==C1&&C1) lpLoad(C1); LP=false; LPKB=false; lpMode=0; C2=null; CUR=null; GJ=null; MATE_J=null; LPQ.length=0; lpSync(); try{ window.TOUCH_KEEP=false; }catch(e){} }
+// the screen: split while a run is on, whole for the menus
+function lpSync(){ const sp=lpSplit(); if(sp===lpWas) return; lpWas=sp; document.body.classList.toggle('two',sp);
+  composer.setSize(sp?Math.floor(innerWidth/2):innerWidth,innerHeight); VPX=0; VPW=innerWidth; camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  if(!sp) for(const k of ['lockEl','bhArEl']) ELS2[k].style.display='none'; }
+// a second controller pressing A joins in
+const joinPrev={};
+function checkJoin(){ if(LP||NET.on||NET.ui||state==='tape') return; let pads=[]; try{ pads=Array.from(navigator.getGamepads?navigator.getGamepads():[]); }catch(e){}
+  for(const p of pads){ if(!p||!p.connected) continue; const on=!!(p.buttons[0]&&p.buttons[0].pressed), was=joinPrev[p.index]; joinPrev[p.index]=on;
+    if(!on||was||padIdx<0||p.index===padIdx||/^Touch controls/.test(p.id)) continue;
+    lpJoin(p.index); return; } }
+// both controllers (player 2's has no keyboard), then the menu actions, as player 1
+function lpInput(){ let real=0; try{ for(const p of (navigator.getGamepads?navigator.getGamepads():[])) if(p&&p.connected&&!/^Touch controls/.test(p.id)) real++; }catch(e){}
+  try{ window.TOUCH_KEEP=real<2; }catch(e){}
+  lpLoad(C1); bannerTo=0; pollPad();
+  if(LP&&C2&&state!=='tape'&&!NET.ui){ lpLoad(C2); bannerTo=1; pollPad(); }
+  bannerTo=null; if(LP) lpRunQ(); }
+// FIELD MODES: player 2's own part of the step (player 1's is inside fieldStep, with the world)
+function surfRefresh(){ for(const a of fAst) if(a.facs) for(const f of a.facs){ if(f.dead) continue; const S=surf(a,f.u,1.8*facSc(a)); f.p4=S?S.p4:null; }
+  for(const k of fTanks){ if(k.dead||!k.rock||!k.u) continue; const S=surf(k.rock,k.u,1.2); k.p4=S?S.p4:null; k.S=S; } }
+function lpFieldPlayer(dt){ const J=FJ;
+  if(F3){ J.p[3]=0; if(J.gv) J.gv[3]=0; let F=n4([J.F[0],J.F[1],J.F[2],0]), U=[J.U[0],J.U[1],J.U[2],0]; U=n4(s4(U,k4(F,d4(U,F))));
+    J.R=n4([U[1]*F[2]-U[2]*F[1],U[2]*F[0]-U[0]*F[2],U[0]*F[1]-U[1]*F[0],0]); J.F=F; J.U=U; J.N=[0,0,0,-1]; }
+  if(flyStep(J,dt)) return;
+  surfRefresh();
+  jetCrash(J);
+  for(const b of fBolts){ if(b.pl!==1) continue; b.life-=dt; const hit=boltHits(b,dt); if(hit) b.life=0; else b.p=a4(b.p,k4(b.v,dt)); }
+  fBolts=fBolts.filter(b=>b.life>0);
+  for(const h of fHeal){ if(h.dead) continue; const d=s4(J.p,h.p), l=l4(d);
+    if(!J.dead&&l<28){ const want=a4(k4(J.F,J.speed),k4(d,45/Math.max(l,1))); h.v=a4(h.v,k4(s4(want,h.v),Math.min(1,6*dt))); }
+    if(!J.dead&&l<5.5){ h.dead=true; const was=J.hull; J.hull=Math.min(J.maxHull,J.hull+2); fScore+=100; snd('orb');
+      banner(J.hull>was?'REPAIRED +'+(J.hull-was):'HULL FULL · +100','#55ff88',900); fBooms.push({p:h.p.slice(),t:0,T:.5,R:4,col:HEAL_C}); } }
+  if(fHeal.some(h=>h.dead)) fHeal=fHeal.filter(h=>!h.dead);
+  aimStep(J); orbTick(dt); }
+// a downed jet comes back beside its wingmate (in Asteroids, on the ring)
+function lpRespawn(){ const J=FJ, M=GJ;
+  if(BH_ON()){ jetToRing(); J.p=a4(J.p,k4(J.R,CURI()?30:-30)); }
+  else { J.p=a4(M.p,a4(k4(M.R,30),k4(M.F,-20))); J.F=M.F.slice(); J.U=M.U.slice(); J.R=M.R.slice(); J.N=M.N.slice(); J.speed=M.speed; }
+  Object.assign(J,{hull:J.maxHull,dead:false,inv:3,inHole:false,deadT:0,yr:0,pr:0,ut:0,lt:0,bk:0,boost:0,thr:3,orb:false,gv:[0,0,0,0],kick:null}); orthoJ();
+  banner('BACK IN THE FIGHT — BESIDE YOUR WINGMATE','#3ecfcf',1600); snd('ping'); }
+function hallRespawn(){ const m=MATE_J, c=Math.cos(MATE_TH), s=Math.sin(MATE_TH);
+  Object.assign(jet,{y:m.y,z:clamp(m.z+c*8,-CW+3,CW-3),w:clamp(m.w+s*8,-CW+3,CW-3),vy:0,vs:0,speed:m.speed,hull:jet.maxHull,inv:2.5,cool:0,dead:false,bank:0,pitch:0});
+  theta=MATE_TH; thTarget=null; lockJ=null; setView(); banner('BACK IN THE RUN — BESIDE YOUR WINGMATE','#3ecfcf',1600); snd('ping'); }
+// (a new wave of drones is set up in one player's slice or the other's)
+function lpAny(fn){ if(!lpSplit()) return fn(); const was=CUR; lpLoad(Math.random()<.5?C1:C2); try{ fn(); } finally{ lpLoad(was); } }
+// the hallway, both players: you share the run forward (side by side, at the pace of the two of you), everything else is your own
+function hallNear(x,y,z,w){ const a=C1.o[O_JET], b=C2.o[O_JET]; if(a.dead&&!b.dead) return C2; if(b.dead&&!a.dead) return C1;
+  return Math.hypot(a.y-y,a.z-z,a.w-w)<=Math.hypot(b.y-y,b.z-z,b.w-w)?C1:C2; }
+function hallStep2(dt){ lpLoad(C1); rec.tick(recSnap); const sec=hallSector(), adv=[];
+  for(const c of [C1,C2]){ lpLoad(c); bannerTo=CURI(); hallLook(dt); hallFly(dt,sec); adv.push([jet.dead,jet.speed]); if(state!=='play') break; }
+  bannerTo=null; lpLoad(C1); if(state!=='play'||!LP) return;
+  const live=adv.filter(a=>!a[0]), sp=live.length?live.reduce((s,a)=>s+a[1],0)/live.length:adv[0][1]*.3;
+  saveCtx(C1); C1.o[O_JET].x+=sp*dt; C2.o[O_JET].x=C1.o[O_JET].x; loadCtx(C1);
+  hallUpkeep(dt,sec);
+  for(const e of enemies){ lpLoad(hallNear(e.x,e.y,e.z,e.w)); hallEnemyMove(e,dt); hallEnemyAct(e,dt,sec); }
+  for(const b of ebolts){ lpLoad(hallNear(b.p[0],b.p[1],b.p[2],b.p[3])); hallEboltMove(b,dt); }
+  lpLoad(C1); hallBolts(dt);
+  for(const c of [C1,C2]){ lpLoad(c); bannerTo=CURI(); for(const e of enemies) hallEnemyHit(e); for(const b of ebolts) hallEboltHit(b); hallMine(dt); hallLockE(); }
+  bannerTo=null; lpLoad(C1);
+  enemies=enemies.filter(e=>!e.dead&&e.x>jet.x-30&&(!e.hover||e.ahead<520));
+  ebolts=ebolts.filter(b=>b.life>0&&b.p[0]>jet.x-20);
+  for(const b of booms) b.t+=dt; booms=booms.filter(b=>b.t<b.T); }
+// your wingmate in the hallway: a jet where they are in your slice, or a ghost ring if they're off it in W
+const hallMate=(()=>{ const g=ship.clone(true); g.traverse(o=>{ if(o.material){ o.material=o.material.clone(); if(o.isLineSegments) o.material.color.set(0xffb030); else if(o.isMesh) o.material.color.set(o.geometry.type==='SphereGeometry'?0xffb030:0x4a2c08); } });
+  g.visible=false; scene.add(g); return g; })();
+function drawHallMate(time){ hallMate.visible=false; if(!lpSplit()||!MATE_J||MATE_J.dead) return; const m=MATE_J, h=hOf(m.z,m.w), s=sOf(m.z,m.w), X=m.x-jet.x;
+  if(Math.abs(h)<1.6){ hallMate.visible=!(m.inv>0&&Math.floor(time*14)%2===0); hallMate.position.set(X,m.y,s); hallMate.rotation.set(m.bank,0,m.pitch); }
+  else if(Math.abs(h)<40){ const a=1-(Math.abs(h)-1.6)/40, c=h>0?COL_W:COL_WB; circle([X,m.y,s],2.4,0,c,a,16); circle([X,m.y,s],2.4,2,c,a*.6,16); }
+  for(const [a1,b1] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ const r=3.4; glow.seg([X,m.y+a1*r,s+b1*r],[X,m.y+a1*r*.55,s+b1*r],MATE_C,.8); glow.seg([X,m.y+a1*r,s+b1*r],[X,m.y+a1*r,s+b1*r*.55],MATE_C,.8); } }
+// the bits of HUD about the other player
+function lpTag(){ const me=CURI(), them=me?'P1':'P2';
+  return `<b style="color:${me?'#7dff5a':'#0df'}">P${me+1}</b> · `; }
+function lpHUD(J){ const me=CURI(), them=me?'P1':'P2'; let s='<br><span style="color:#ffb030">';
+  if(!PAD.on&&!(me===0&&LPKB)) s+=`<b>P${me+1}: PRESS A ON ${me?'A SECOND':'A'} CONTROLLER</b> · `;
+  if(mode==='field'){ const M=GJ; if(M){ const dist=Math.round(l4(s4(M.p,J.p))), h=Math.round(hidF(M.p));
+      s+=`WINGMATE ${them} ${M.dead?'<b>DOWN — BACK SOON</b>':'<span class="val" style="color:#ffb030">'+'■'.repeat(Math.max(0,M.hull))+'</span> · '+dist+' M'+(Math.abs(h)>ACE_T?' · W '+(h>0?'+':'')+h:'')}`; } }
+  else { const m=MATE_J; if(m){ const h=hOf(m.z,m.w); s+=`WINGMATE ${them} ${m.dead?'<b>DOWN — BACK SOON</b>':'<span class="val" style="color:#ffb030">'+'■'.repeat(Math.max(0,m.hull))+'</span>'+(Math.abs(h)>1.6?' · W '+(h>0?'+':'')+h.toFixed(0):' · IN YOUR SLICE')}`; } }
+  return s+'</span>'; }
+// draw both halves
+function lpRender(dt,draw,hud){ const W=innerWidth, H=innerHeight, w=Math.floor(W/2); renderer.setScissorTest(true);
+  for(const c of [C1,C2]){ lpLoad(c); VPX=c===C1?0:W-w; VPW=w; camera.aspect=w/H; camera.updateProjectionMatrix();
+    draw(); camera.updateMatrixWorld(); hud(); flashV*=Math.exp(-5*dt); flashEl.style.opacity=flashV*.35; shake*=Math.exp(-6*dt);
+    renderer.setViewport(VPX,0,w,H); renderer.setScissor(VPX,0,w,H); composer.render(); }
+  lpLoad(C1); VPX=0; VPW=W; renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); camera.aspect=W/H; camera.updateProjectionMatrix(); }
+function tick2(dt,time){
+  if(mode==='field'){
+    if(state==='play'){ lpLoad(C1); bannerTo=null; fieldStep(dt);
+      if(lpSplit()&&mode==='field'&&state==='play') lpWith(C2,()=>lpFieldPlayer(dt)); }
+    lpRunQ(); lpSync(); if(!lpSplit()) return;
+    lpRender(dt,()=>{ surfRefresh(); fieldDraw(time); },()=>fieldHUD()); }
+  else {
+    if(state==='play') hallStep2(dt);
+    lpRunQ(); lpSync(); if(!lpSplit()) return;
+    lpRender(dt,()=>drawWorld(time),()=>{ updateHUD(lockE); drawLock(); dialCv.style.display=mapOn?'':'none'; }); }
+  banTick(dt); }
 
 // ═══ LOOP ═══
 // ═══ TWO PLAYERS ONLINE: the rest ═══
@@ -2427,8 +2646,8 @@ const netSend=o=>{ try{ if(!(NET.conn&&NET.conn.open)) return; const str=JSON.st
 const jetPack=J=>[P4(J.p),D4(J.F),D4(J.U),D4(J.R),D4(J.N),r2(J.speed),r2(J.boost||0),J.dead?1:0,J.hull,J.maxHull];
 const jetUnpack=a=>({p:a[0],F:a[1],U:a[2],R:a[3],N:a[4],speed:a[5],boost:a[6],dead:!!a[7],hull:a[8],maxHull:a[9],inv:0});
 // the nearer live jet (the host's enemies go after whichever of you is closer)
-const nearJ=P=>{ if(!NET.on||NET.role!=='host'||!GJ||GJ.dead) return FJ; if(FJ.dead) return GJ; return l4(s4(GJ.p,P))<l4(s4(FJ.p,P))?GJ:FJ; };
-function hurtJ(J,n,src){ if(J===FJ) fieldHurt(n,src); else netSend({t:'hurt',n,src}); }
+const nearJ=P=>{ if(!(NET.on&&NET.role==='host'||lpSplit())||!GJ||GJ.dead) return FJ; if(FJ.dead) return GJ; return l4(s4(GJ.p,P))<l4(s4(FJ.p,P))?GJ:FJ; };
+function hurtJ(J,n,src){ if(J===FJ) fieldHurt(n,src); else if(lpSplit()) lpWith(CUR===C1?C2:C1,()=>fieldHurt(n,src)); else netSend({t:'hurt',n,src}); }
 // run something as if the guest's jet were yours (their shot's results, their nova): sounds and banners go to them, not you
 function withJ(P,fn){ const sv={p:FJ.p,F:FJ.F,U:FJ.U,R:FJ.R,N:FJ.N,speed:FJ.speed,dead:FJ.dead,inv:FJ.inv};
   Object.assign(FJ,{p:P.p,F:P.F,U:P.U,R:P.R,N:P.N,speed:P.speed,dead:false,inv:0}); NET.toGuest=true;
@@ -2443,7 +2662,7 @@ const MATE_C=new THREE.Color('#ffb030');
 const mateMesh=(()=>{ const g=new THREE.Group(), G=SHIPG.clone().rotateY(-Math.PI/2);
   g.add(new THREE.Mesh(G,new THREE.MeshBasicMaterial({color:0x4a2c08,side:THREE.DoubleSide,transparent:true,opacity:.92})));
   g.add(new THREE.LineSegments(new THREE.EdgesGeometry(G,1),new THREE.LineBasicMaterial({color:0xffb030}))); g.visible=false; fGroup.add(g); return g; })();
-function drawMate(time){ mateMesh.visible=false; if(!NET.on||!GJ||GJ.dead) return; const h=hidF(GJ.p), s=toS(GJ.p), d=Math.hypot(...s); if(d>1500) return;
+function drawMate(time){ mateMesh.visible=false; if(!(NET.on||lpSplit())||!GJ||GJ.dead) return; const h=hidF(GJ.p), s=toS(GJ.p), d=Math.hypot(...s); if(d>1500) return;
   const fs=dirS(GJ.F), ah=Math.abs(h);
   if(ah<ACE_T){ const k=Math.sqrt(1-(h/ACE_T)**2); mateMesh.visible=true; mateMesh.position.set(...s); mateMesh.scale.setScalar(1.25*k); orientUp(mateMesh,dirS(GJ.U),fs);
     glow.seg(s,[s[0]-fs[0]*(4+6*Math.max(0,GJ.boost)),s[1]-fs[1]*(4+6*Math.max(0,GJ.boost)),s[2]-fs[2]*(4+6*Math.max(0,GJ.boost))],COL_PACER,.8*k); }
@@ -2625,24 +2844,40 @@ let last=performance.now();
 setView(); resetGame(); state='title';
 function frame(now){
   requestAnimationFrame(frame);
-  const dt=clamp((now-last)/1000,0,.05); last=now; tick(dt,now/1000);
+  const gap=now-last; if(gap>50&&PERF.n>30){ PERF.long++; PERF.worst=Math.max(PERF.worst,gap); PERF.gaps.push([Math.round(now),Math.round(gap)]); if(PERF.gaps.length>40) PERF.gaps.shift(); }
+  const dt=clamp(gap/1000,0,.05); last=now; const tb=performance.now(); tick(dt,now/1000); adaptRes(gap,performance.now()-tb);
 }
-function tick(dt,time){
-  pollPad();
+function tick(dt,time){ HUDT++;
+  if(LP) lpInput(); else { checkJoin(); pollPad(); }
+  lpSync();
   if(state==='tape'){ tapeTick(dt); return; }
+  if(lpSplit()){ tick2(dt,time); return; }
   if(NET.on) netTick(dt);
+  const T0=performance.now(); let T1=T0, T2=T0;
   if(mode==='field') fieldStep(dt);
-  if(mode==='field'){ fieldDraw(time); fieldHUD(); }
+  if(mode==='field'){ T1=performance.now(); fieldDraw(time); T2=performance.now(); fieldHUD(); }
   else { step(dt);
   if(state==='title'){ jet.x+=30*dt; while(genX<jet.x+VIEW_FAR) genSegment(); boxes=boxes.filter(b=>b.x1>jet.x-40); theta=wrapA(theta+.15*dt); setView(); }   // attract mode: drift down the hall slowly turning into 4D
   drawWorld(time);
   updateHUD(lockE); drawLock(); }
-  if(bannerT>0){ bannerT-=dt; if(bannerT<=0) bannerEl.style.opacity=0; }
+  banTick(dt);
   flashV*=Math.exp(-5*dt); flashEl.style.opacity=flashV*.35; shake*=Math.exp(-6*dt);
-  composer.render();
+  const T3=performance.now(); composer.render(); perfNote(T0,T1,T2,T3,performance.now());
 }
+// SMOOTHER ON SLOW DEVICES (an iPad's Retina screen with the glow on is a lot of pixels): if frames come too slowly for a second
+//   and a half, draw at a lower resolution; when it has run smoothly for a good while, step back up. (PERF.pr shows where it is.)
+const AQ={max:PR_MAX,pr:PR_MAX,ema:16,busy:6,t:0,good:0,need:4};
+function setPR(){ renderer.setPixelRatio(AQ.pr); renderer.setSize(innerWidth,innerHeight); composer.setPixelRatio(AQ.pr); composer.setSize(lpWas?Math.floor(innerWidth/2):innerWidth,innerHeight); PERF.pr=AQ.pr; }
+//   It goes by how long each frame's own work takes (busy), not just the gap between frames: a screen held to 30 frames a second
+//   (an iPad in Low Power Mode) has long gaps but plenty of time to spare, and dropping the resolution there wouldn't help.
+function adaptRes(gap,busy){ if(gap>250||document.hidden||state==='title'||state==='tape') return; AQ.ema+=(gap-AQ.ema)*.06; AQ.busy+=(busy-AQ.busy)*.06; AQ.t+=gap; if(AQ.t<1500) return; AQ.t=0; PERF.busy=AQ.busy;
+  if(AQ.ema>21&&AQ.busy>.55*AQ.ema&&AQ.pr>.75){ AQ.pr=Math.max(.75,AQ.pr-.25); setPR(); AQ.good=0; AQ.need=Math.min(30,AQ.need*2); }   // (each step down makes the next step up wait longer)
+  else if((AQ.ema<17.6||AQ.busy<.3*AQ.ema)&&AQ.pr<AQ.max){ if(++AQ.good>=AQ.need){ AQ.pr=Math.min(AQ.max,AQ.pr+.25); setPR(); AQ.good=0; } } else AQ.good=0; }
+// a frame-time meter (window.__jetPerf): sim / draw / hud / render in ms, averaged, plus the long frames
+const PERF={n:0,sim:0,draw:0,hud:0,ren:0,long:0,worst:0,gaps:[],pr:0}; window.__jetPerf=PERF;
+function perfNote(a,b,c,d,e){ const k=PERF.n<60?1/(PERF.n+1):1/60; PERF.n++; if(e-a>30&&PERF.n>30){ (PERF.slow=PERF.slow||[]).push([Math.round(a),+(b-a).toFixed(1),+(c-b).toFixed(1),+(d-c).toFixed(1),+(e-d).toFixed(1),+fT.toFixed(1)]); if(PERF.slow.length>40) PERF.slow.shift(); } PERF.sim+=((b-a)-PERF.sim)*k; PERF.draw+=((c-b)-PERF.draw)*k; PERF.hud+=((d-c)-PERF.hud)*k; PERF.ren+=((e-d)-PERF.ren)*k; }
 requestAnimationFrame(frame);
-window.__jet={get NET(){return NET;},set fT(v){fT=v;},get GJ(){return GJ;},netSnap,netApply,get FJ(){return FJ;},get fAces(){return fAces;},get fBolts(){return fBolts;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},get bhE(){return bhE;},set bhE(v){bhE=v;},setDiff(d){fDiff=d;},get lastTape(){return lastTape;},tapeOpen,tapeAct,get TP(){return TP;},get state(){return state;},novaShove,get fAst(){return fAst;},get fHeal(){return fHeal;},healDrop,set TRAIN(v){TRAIN=v;},get fTanksAll(){return fTanksAll;},get apT(){return apT;},autoPilot,set AUTO(v){AUTO=v;},get AUTO(){return AUTO;},get FSTAT(){return FSTAT;},set TG(v){TG={...TG0,...v};},set AG(v){AG={...AG0,...v};},get TG(){return TG;},get AG(){return AG;},TG0,AG0,applyDiff,get DIFFS(){return DIFFS;},fieldStep,get fT(){return fT;},misFire,misHold,misRelease,get ML(){return ML;},get fMis(){return fMis;},get fStacks(){return fStacks;},get fSecs(){return fSecs;},get fLinks(){return fLinks;},get fBeamPairs(){return fBeamPairs;},get ORB(){return ORB;},orbPredict,orbFrame,orbToggle,gearShift,gearSp,VCirc,stonesLeft,bigLeft,LOOK,aimF,lookOn,lookReset,MOUSE,fieldFire,get fBolts2(){return fBolts;},get PAD(){return PAD;},get keys(){return keys;},thrStep,fClear,netSections,sawNow,pulNow,sawAt,pulAt,get fFed(){return fFed;},set fFed(v){fFed=v;},stackGoal,homeAt,set fBombs(v){fBombs=v;},get fBombs(){return fBombs;},get fScore(){return fScore;},get fBees(){return fBees;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},surf,facBlow,get MODES(){return MODES;},jmGo,set mF(v){mF=v;renderJMenu();},get fKind(){return fKind;},togglePause,toMainMenu,fieldStart,fieldEnd,FJ,get fAces(){return fAces;},get fAst(){return fAst;},get mode(){return mode;},fieldLock,uTurn,rec,findNext,get lockJ(){return lockJ;},get theta(){return theta;},jet,tick,get enemies(){return enemies;},get boxes(){return boxes;},get holes(){return holes;},get state(){return state;},start,findNext,spawnWave,get ebolts(){return ebolts;},
+window.__jet={get LP(){return LP;},get C1(){return C1;},get C2(){return C2;},lpSet,lpJoin,lpLoad,get CUR(){return CUR;},lpSplit,get NET(){return NET;},set fT(v){fT=v;},get GJ(){return GJ;},netSnap,netApply,get FJ(){return FJ;},get fAces(){return fAces;},get fBolts(){return fBolts;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},get bhE(){return bhE;},set bhE(v){bhE=v;},setDiff(d){fDiff=d;},get lastTape(){return lastTape;},tapeOpen,tapeAct,get TP(){return TP;},get state(){return state;},novaShove,get fAst(){return fAst;},get fHeal(){return fHeal;},healDrop,set TRAIN(v){TRAIN=v;},get fTanksAll(){return fTanksAll;},get apT(){return apT;},autoPilot,set AUTO(v){AUTO=v;},get AUTO(){return AUTO;},get FSTAT(){return FSTAT;},set TG(v){TG={...TG0,...v};},set AG(v){AG={...AG0,...v};},get TG(){return TG;},get AG(){return AG;},TG0,AG0,applyDiff,get DIFFS(){return DIFFS;},fieldStep,get fT(){return fT;},misFire,misHold,misRelease,get ML(){return ML;},get fMis(){return fMis;},get fStacks(){return fStacks;},get fSecs(){return fSecs;},get fLinks(){return fLinks;},get fBeamPairs(){return fBeamPairs;},get ORB(){return ORB;},orbPredict,orbFrame,orbToggle,gearShift,gearSp,VCirc,stonesLeft,bigLeft,LOOK,aimF,lookOn,lookReset,MOUSE,fieldFire,get fBolts2(){return fBolts;},get PAD(){return PAD;},get keys(){return keys;},thrStep,fClear,netSections,sawNow,pulNow,sawAt,pulAt,get fFed(){return fFed;},set fFed(v){fFed=v;},stackGoal,homeAt,set fBombs(v){fBombs=v;},get fBombs(){return fBombs;},get fScore(){return fScore;},get fBees(){return fBees;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},surf,facBlow,get MODES(){return MODES;},jmGo,set mF(v){mF=v;renderJMenu();},get fKind(){return fKind;},togglePause,toMainMenu,fieldStart,fieldEnd,FJ,get fAces(){return fAces;},get fAst(){return fAst;},get mode(){return mode;},fieldLock,uTurn,rec,findNext,get lockJ(){return lockJ;},get theta(){return theta;},jet,tick,get enemies(){return enemies;},get boxes(){return boxes;},get holes(){return holes;},get state(){return state;},start,findNext,spawnWave,get ebolts(){return ebolts;},
   get theta(){return theta;}, set theta(v){theta=v;setView();}, keys, PAD};
 </script>
 </body>
