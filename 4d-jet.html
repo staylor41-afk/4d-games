@@ -1092,7 +1092,7 @@ function mkStack(c,kind,n){ let O=frame3();
     SK.stones.push(a); SK.R=Math.max(SK.R,l4(o4)+q.r*1.3); SK.M+=q.r**4*4; });
   return SK; }
 // the torus turns slowly round the hole as one body (a Clifford rotation: x→z and y→w together); a stack's HOME is its place in that turning frame
-const W0=9/Math.hypot(470,260);
+const W0=9/Math.hypot(940,520);   // (= 9/RING3: the torus turns at 9 along the ring)
 const qRot=(v,ang)=>{ const c=Math.cos(ang), s=Math.sin(ang); return F3?[v[0]*c-v[2]*s,v[1],v[0]*s+v[2]*c,0]:[v[0]*c-v[2]*s,v[1]*c-v[3]*s,v[0]*s+v[2]*c,v[1]*s+v[3]*c]; };
 const qVel=p=>k4(F3?[-p[2],0,p[0],0]:[-p[2],-p[3],p[0],p[1]],W0);
 // THE NETWORK SECTIONS: the green beams tie the stacks into one network. When a stack breaks, its beams go; a group of stacks that is then cut
@@ -1108,11 +1108,11 @@ function linkComps(list){ const set=new Set(list), adj=new Map(list.map(x=>[x,[]
     while(st.length){ const y=st.pop(); c.push(y); for(const z of adj.get(y)) if(!seen.has(z)){ seen.add(z); st.push(z); } } out.push(c); }
   return out.sort((a,b)=>b.length-a.length); }
 function buildLinks(){ fLinks=[]; const S=fStacks, seen=new Set();
-  S.forEach((a,i)=>{ S.map((b,j)=>[l4(s4(a.p,b.p))-a.R-b.R,j]).filter(x=>x[1]!==i&&x[0]<260).sort((x,y)=>x[0]-y[0]).slice(0,3).forEach(([,j])=>{
+  S.forEach((a,i)=>{ S.map((b,j)=>[l4(s4(a.p,b.p))-a.R-b.R,j]).filter(x=>x[1]!==i&&x[0]<340).sort((x,y)=>x[0]-y[0]).slice(0,3).forEach(([,j])=>{
     const k=i<j?i+','+j:j+','+i; if(!seen.has(k)){ seen.add(k); fLinks.push([a,S[j],Math.random()*6.28]); } }); });
   for(let g=0;g<300;g++){ const C=linkComps(S); if(C.length<=1) break; const c0=new Set(C[0]); let best=null;   // join stray clusters: it starts as ONE network
     for(const a of C[0]) for(const b of S) if(!c0.has(b)){ const d=l4(s4(a.p,b.p)); if(!best||d<best[0]) best=[d,a,b]; }
-    if(!best||best[0]>900) break; fLinks.push([best[1],best[2],Math.random()*6.28]); } }
+    if(!best||best[0]>2000) break; fLinks.push([best[1],best[2],Math.random()*6.28]); } }
 function netSections(){ const C=linkComps(fStacks.filter(x=>x.whole)), claimed=new Set();
   for(const c of C){ const sid=c[0].sec; if(!claimed.has(sid)){ claimed.add(sid); continue; }
     const homes=c.map(x=>homeAt(x,fT)), Cn=k4(homes.reduce(a4,[0,0,0,0]),1/c.length), r3d=()=>n4([RR(-1,1),RR(-1,1),RR(-1,1),0]);
@@ -1311,7 +1311,7 @@ function newDebris(anywhere){
   return {p,cols:frame4(),hs,v:k4(rnd4(),RR(.5,5)),pl:[Math.floor(Math.random()*4),0],w:RR(-1.6,1.6),col:Math.random()<.5?new THREE.Color('#9aa4b8'):new THREE.Color('#c88a50')}; }
 function fieldStart(kind,d3){ F3=kind==='rocks'&&!!d3; if(kind==='rocks') infReset();
   initAudio(); mode='field'; state='play'; titleEl.style.display='none'; pmEl.style.display='none'; fieldInit(kind); if(F3) flat3();
-  floor.visible=false; ship.visible=false; fGroup.visible=true; scene.fog.near=120; scene.fog.far=980; camera.far=4000; camera.updateProjectionMatrix();
+  floor.visible=false; ship.visible=false; fGroup.visible=true; scene.fog.near=fKind==='rocks'?160:120; scene.fog.far=fKind==='rocks'?1450:980; camera.far=4000;   // (the bigger ring: see further, so the hole shows from it) camera.updateProjectionMatrix();
   if(fKind==='rocks') banner(`ASTEROIDS${F3?' 3D':''} · ${bigLeft()} ASTEROIDS · ${fStacks.length} ROCK STACKS · ${stonesLeft()} STONES · SHOOT THEIR FUEL FACILITIES`,'#d0a870',3400);
   if(fKind==='rocks') netGo(); else banner(`4 ACES INBOUND · ${fmtT(fLimit)} TO DOWN THEM`,'#ffd040',3200); snd('ping');
 }
@@ -1578,8 +1578,8 @@ function misBoom(m,onTarget){ m.dead=true; const P=m.p.slice();
 // ═══ THE BLACK HOLE (Asteroids): a small spinning hole at the centre. Its pull goes as 1/r² — tuned so that out at the torus it bends a jet
 //   cruising at 70 round the ring, like flying down one long curved 4D hallway — and grows steeply as you go in. Its spin drags everything round with it (in both planes the rocks orbit in). Inside the horizon
 //   nothing comes back. Your jet can dive into the well and boost back out — the engines fight the pull much harder on boost. ═══
-const BH={G0:7, GC:2.12*Math.pow(537,2.5), RH:12, DRAG:12000}, BH_ON=()=>fKind==='rocks';
-// the pull: a steady 7 everywhere (it's what makes the ring self-steering at cruise speed: drift out and it bends you back in, drift in and
+const BH={G0:4.27, GC:2.12*Math.pow(537,2.5), RH:12, DRAG:12000}, BH_ON=()=>fKind==='rocks';
+// the pull: a steady 4.3 everywhere (tuned so cruise, 70, is the circular orbit out at the ring, 1,074 from the hole) (it's what makes the ring self-steering at cruise speed: drift out and it bends you back in, drift in and
 //   you swing back out) plus a part that climbs steeply near the hole (∝ 1/r^2.5): about 9 at the torus, 58 at 150, 150 at 100, 350 at 70
 const bhG=r=>BH.G0*r/(r+20)+BH.GC/(Math.pow(r,2.5)+300);
 function bhAcc(p,noSwirl){ const r2=d4(p,p), r=Math.sqrt(r2)||1e-6, inv=bhG(r)/r, sw=noSwirl?0:BH.DRAG/(r2*r+600);
@@ -1591,7 +1591,7 @@ function bhAcc(p,noSwirl){ const r2=d4(p,p), r=Math.sqrt(r2)||1e-6, inv=bhG(r)/r
 //   faster as they sink) while drifting inward, quicker the closer they get. They ease into that flow at `rate` per second.
 function whirl(o,rate,dt,inK=1){ const p=o.p, r=Math.max(l4(p),1), t=n4(F3?[-p[2],0,p[0],0]:[-p[2],-p[3],p[0],p[1]]), vc=Math.sqrt(bhG(r)*r), vin=(6+3000/r)*inK;
   const vf=a4(k4(t,.92*vc),k4(p,-vin/r)); o.v=a4(o.v,k4(s4(vf,o.v),Math.min(1,rate*dt))); }
-const TOR={R1:470,R2:260}; let fChaos=0, fGoneT=0;   // a torus about 3,400 round
+const TOR={R1:940,R2:520}; let fChaos=0, fGoneT=0;   // a torus about 6,750 round
 const RING3=Math.hypot(TOR.R1,TOR.R2);
 const slotAt=(sl,t)=>{ if(sl.d3){ const th=sl.th+sl.w*t; return [[sl.R*Math.cos(th),sl.y,sl.R*Math.sin(th),0],[-sl.R*sl.w*Math.sin(th),0,sl.R*sl.w*Math.cos(th),0]]; }
   const th=sl.th+sl.w*t, ph=sl.ph+sl.w*t; return [[sl.R1*Math.cos(th),sl.R2*Math.cos(ph),sl.R1*Math.sin(th),sl.R2*Math.sin(ph)],
@@ -1710,17 +1710,18 @@ function drawHole(time){ if(!BH_ON()){ bhMesh.visible=false; bhHalo.visible=fals
 //   ground up and add to it. THE PULSAR (−W end): the hole sends energy out to the ring, where it blasts twin beams up and out of the ring in
 //   both directions, at right angles to its plane, turning like a lighthouse. Both start small and grow as material falls in (fFed): rocks
 //   swallowed by the hole, rocks ground by the saw, and the dust off every rock you break. Either one burns your hull and knocks you off orbit. ═══
+const ENDK=Math.hypot(940,520)/537;   // the saw and the beams grow to the ring's size
 let fFed=0, endBn=0; const endPow=()=>1-Math.exp(-fFed/38);
 function endAx(){ if(F3) return [[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]];
   const a=TOR.R1/RING3, b=TOR.R2/RING3; return [[a,b,0,0],[0,0,a,b],[b,-a,0,0],[0,0,b,-a]]; }   // E1, E2 span the ring's plane; P1, P2 stand at right angles to it
-function sawNow(){ const p=endPow(), [E1,E2,P1,P2]=endAx(), rOut=60+380*p, rIn=24, C=k4(E2,.25*(rOut-60)), rim=120+200*p;
+function sawNow(){ const p=endPow(), [E1,E2,P1,P2]=endAx(), rOut=60+380*ENDK*p, rIn=24, C=k4(E2,.25*(rOut-60)), rim=120+200*p;
   return {p,E1,E2,P1,P2,C,rIn,rOut,th:3+9*p,om:rim/rOut}; }
 // where a point sits against the saw: radius in the disk's plane, height off it, and the spin's direction there
 function sawAt(S,x){ const d=s4(x,S.C), u1=d4(d,S.E1), u2=d4(d,S.E2), h1=d4(d,S.P1), h2=d4(d,S.P2), rho=Math.hypot(u1,u2)||1e-6;
   return {rho,h:Math.hypot(h1,h2),t:a4(k4(S.E1,-u2/rho),k4(S.E2,u1/rho)),n:Math.hypot(h1,h2)>1e-3?n4(a4(k4(S.P1,h1),k4(S.P2,h2))):S.P1}; }
 function pulNow(){ const p=endPow(), [E1,E2,P1,P2]=endAx(), Q=k4(E2,-RING3), ps=F3?0:fT*(.3+.45*p), d=n4(a4(k4(P1,Math.cos(ps)),k4(P2,Math.sin(ps))));
   const per=3.4-1.4*p, ph=(fT%per)/per, on=.3+.25*p, s=ph<on?Math.min(1,ph/.06,(on-ph)/.08):0;
-  return {p,E1,E2,Q,d,L:90+520*p,rb:4+18*p,s,ph,per}; }
+  return {p,E1,E2,Q,d,L:90+520*ENDK*p,rb:4+18*p,s,ph,per}; }
 function pulAt(B,x){ const v=s4(x,B.Q), al=d4(v,B.d), q=s4(v,k4(B.d,al)); return {al,perp:l4(q),out:l4(q)>1e-3?k4(q,1/l4(q)):B.E2}; }
 function kickJ(J,dv,why){ J.kick=a4(J.kick||[0,0,0,0],dv); const pp=s4(dv,k4(J.F,d4(dv,J.F))), l=l4(pp);
   if(l>1e-3){ const A=J.F.slice(), B=k4(pp,1/l), th=Math.min(.5,l/120); J.F=rotIn(J.F,A,B,th); J.U=rotIn(J.U,A,B,th); J.R=rotIn(J.R,A,B,th); J.N=rotIn(J.N,A,B,th); orthoJ(); }
@@ -1815,8 +1816,14 @@ function orbStep(J,dt){ let [q,Fq,Uq,Rq,Nq]=orbFrame(J.p); if(d4(J.F,Fq)<0){ Fq=
   J.yr*=.9; J.pr*=.9;
   if(el<4&&d4(J.F,Fq)>.9995&&Math.abs(J.speed-vc)<1&&Math.abs(d4(J.F,n4(J.p)))*J.speed<.5){ J.orb=false; J.thr=3; banner('ORBIT RESTORED — LET GO AND YOU CIRCLE THE HOLE','#55ff88',2200); snd('orb'); }
   return r<RING3*.6?130:clamp(vc+(r<RING3?20:-10)*Math.min(1,el/80),40,130); }
+function orbStatus(){ const SW=sawNow(), D=RING3, ecc=(ORB.rmax-ORB.rmin)/Math.max(1,ORB.rmax+ORB.rmin);
+  const sawHit=ORB.pts.some(q=>{ const w=sawAt(SW,q); return w.rho<SW.rOut+4&&w.rho>SW.rIn-4&&w.h<SW.th+4; });
+  return ORB.crash?['FALLING INTO THE HOLE!','#ff4060']:sawHit?['PATH CUTS THROUGH THE BUZZ SAW!','#ff9040']:ORB.esc?['LEAVING THE FIELD','#ff9040']:ORB.rmin<150?['DIVES DEEP INTO THE WELL','#ff7050']
+    :ecc<.025&&Math.abs((ORB.rmin+ORB.rmax)/2-D)<45?['SMOOTH ORBIT ON THE RING','#55ff88']:ecc<.025?['SMOOTH ORBIT · OFF THE RING','#9fd8ff']:['ECCENTRIC ORBIT','#ffd040']; }
+// the orbit computer lives inside the 4D radar cube when that radar is up (fRadarM 0): the flat chart only shows with the flat radar or none
+const orbInRadar=()=>BH_ON()&&fRadarM===0&&fOrbM<2;
 const orbCv=document.getElementById('orbit'), ox=orbCv.getContext('2d');
-function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='title'; orbCv.style.display=show?'block':'none'; if(!show) return;
+function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='title'&&!orbInRadar(); orbCv.style.display=show?'block':'none'; if(!show) return;
   const g=ox, W=orbCv.width, H=orbCv.height, cx=W/2, cy=118, J=FJ, D=RING3;
   const e1=n4(J.p); let e2=s4(J.F,k4(e1,d4(J.F,e1))); if(l4(e2)<1e-3) e2=perp4(J.U,e1); e2=n4(e2);
   const sc=100/Math.max(D+110,Math.min(ORB.rmax||0,fieldR())*1.04), P=q=>[cx+d4(q,e2)*sc,cy+d4(q,e1)*sc];   // the hole in the middle, you below it heading right
@@ -1834,10 +1841,7 @@ function drawOrbit(){ const show=BH_ON()&&fOrbM<2&&mode==='field'&&state!=='titl
   g.globalAlpha=1;
   if(ORB.crash&&pts.length){ const e=P(pts[pts.length-1]); g.strokeStyle='#ff4060'; g.lineWidth=2; g.beginPath(); g.moveTo(e[0]-4,e[1]-4); g.lineTo(e[0]+4,e[1]+4); g.moveTo(e[0]+4,e[1]-4); g.lineTo(e[0]-4,e[1]+4); g.stroke(); g.lineWidth=1; }
   { const a=P(J.p); g.fillStyle='#0df'; g.beginPath(); g.moveTo(a[0]+7,a[1]); g.lineTo(a[0]-4,a[1]-4); g.lineTo(a[0]-4,a[1]+4); g.fill(); }
-  const r=l4(J.p), ecc=(ORB.rmax-ORB.rmin)/Math.max(1,ORB.rmax+ORB.rmin), vr=d4(J.F,e1)*J.speed;
-  const sawHit=ORB.pts.some(q=>{ const w=sawAt(SW,q); return w.rho<SW.rOut+4&&w.rho>SW.rIn-4&&w.h<SW.th+4; });
-  const [st,col]=ORB.crash?['FALLING INTO THE HOLE!','#ff4060']:sawHit?['PATH CUTS THROUGH THE BUZZ SAW!','#ff9040']:ORB.esc?['LEAVING THE FIELD','#ff9040']:ORB.rmin<150?['DIVES DEEP INTO THE WELL','#ff7050']
-    :ecc<.025&&Math.abs((ORB.rmin+ORB.rmax)/2-D)<45?['SMOOTH ORBIT ON THE RING','#55ff88']:ecc<.025?['SMOOTH ORBIT · OFF THE RING','#9fd8ff']:['ECCENTRIC ORBIT','#ffd040'];
+  const r=l4(J.p), vr=d4(J.F,e1)*J.speed, [st,col]=orbStatus();
   g.fillStyle='#8fb0d8'; g.fillText(`FROM HOLE ${Math.round(r)} · RING ${Math.round(D)} · ${vr>=0?'CLIMB':'FALL'} ${Math.abs(vr).toFixed(0)}`,cx,H-40);
   g.fillText(`CLOSEST ${Math.round(ORB.rmin)} · FURTHEST ${Math.round(ORB.rmax)}`,cx,H-27);
   g.fillStyle=col; g.font='bold 11px Courier New'; g.fillText(st,cx,H-53);
@@ -2135,7 +2139,7 @@ function drawRadarStack(g,W,Hh,list,footer){
 //   UPWARD in layers, and the field's Y is flattened away. YOUR SLICE is the cyan square — your right × forward, centred on you — and
 //   it's the square that moves, tilts and turns through the stack as you fly. Things in your slice are bright with a white ring; the
 //   further off your slice in W, the dimmer. Old recordings (made before this radar) replay on the old radar.
-const RW_S={rocks:[640,400], rocks3:[640,260], aces:[460,460]};
+const RW_S={rocks:[1240,760], rocks3:[1240,260], aces:[460,460]};
 // the box's turn is a full 3D rotation (rows: screen right, screen up, toward you), so dragging can roll it over to show any of its six sides
 const RV_T0=.614, RV_DEF=()=>[[1,0,0],[0,Math.sin(RV_T0),Math.cos(RV_T0)],[0,-Math.cos(RV_T0),Math.sin(RV_T0)]];
 const RV={m:RV_DEF()}; try{ const v=JSON.parse(localStorage.getItem('4dj_rview2')||'null'); if(v&&Array.isArray(v.m)&&v.m.length===3) RV.m=v.m; }catch(e){}
@@ -2152,12 +2156,12 @@ function radarDragOn(cv,onClick){ let d=null;
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
   cv.addEventListener('dblclick',e=>{ RV.m=RV_DEF(); RV_SAVE(); e.preventDefault(); }); }
 const worldPos=(fr,it)=>[0,1,2,3].map(i=>fr.p[i]+it.x*fr.R[i]+it.y*fr.F[i]+it.h*fr.N[i]+it.u*fr.U[i]);
-function drawRadarWorld(g,W,Hh,list,footer,kind){ const fr=list.fr, [S,SW]=RW_S[kind]||RW_S.aces;
+function drawRadarWorld(g,W,Hh,list,footer,kind,orb){ const fr=list.fr, [S,SW]=RW_S[kind]||RW_S.aces, OB=orb?28:0;
   // turn and tilt the box (RV), then fit the whole box into the panel whichever way it's turned
   const M=RV.m, P0=(u,v,w)=>{ const z=w*.465, x=M[0][0]*u+M[0][1]*v+M[0][2]*z, y=M[1][0]*u+M[1][1]*v+M[1][2]*z, dp=-(M[2][0]*u+M[2][1]*v+M[2][2]*z), k=1/(1+.2*dp);
     return [x*k, -y*k, k, dp]; };
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const u of [-1,1]) for(const v of [-1,1]) for(const w of [-1,1]){ const q=P0(u,v,w); x0=Math.min(x0,q[0]); x1=Math.max(x1,q[0]); y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); }
-  const A=Math.min(125,(W-40)/(x1-x0),(Hh-62)/(y1-y0)), cx=W/2-(x0+x1)/2*A, cy=22+(Hh-62)/2-(y0+y1)/2*A;
+  const A=Math.min(125,(W-40)/(x1-x0),(Hh-62-OB)/(y1-y0)), cx=W/2-(x0+x1)/2*A, cy=22+(Hh-62-OB)/2-(y0+y1)/2*A;
   const P=(u,v,w)=>{ const q=P0(u,v,w); return [cx+q[0]*A, cy+q[1]*A, q[2], q[3]]; };
   const d3=kind==='rocks3', at=q=>{ let u=q[0]/S, v=q[2]/S, w=q[d3?1:3]/SW; const m=Math.max(Math.abs(u),Math.abs(v)), out=m>1||Math.abs(w)>1; if(m>1){ u/=m; v/=m; } return {u,v,w:clamp(w,-1,1),out}; };
   g.clearRect(0,0,W,Hh); g.fillStyle='rgba(2,6,16,.78)'; g.fillRect(0,0,W,Hh); g.strokeStyle='#1e3060'; g.strokeRect(.5,.5,W-1,Hh-1);
@@ -2171,6 +2175,7 @@ function drawRadarWorld(g,W,Hh,list,footer,kind){ const fr=list.fr, [S,SW]=RW_S[
   if(kind==='rocks'||d3){ g.strokeStyle='rgba(64,255,144,.16)'; g.setLineDash([3,4]); g.beginPath();
     for(let i=0;i<=72;i++){ const t=i/72*6.2832, q=at(d3?[RING3*Math.cos(t),0,RING3*Math.sin(t),0]:[TOR.R1*Math.cos(t),0,TOR.R1*Math.sin(t),TOR.R2*Math.sin(t)]), c=P(q.u,q.v,q.w); i?g.lineTo(c[0],c[1]):g.moveTo(c[0],c[1]); }
     g.stroke(); g.setLineDash([]); }
+  if(orb) radarOrbit(g,P,at,0);
   // everything, back to front
   const items=[];
   for(const it of list){ const st=it.k==='drock'?(it.r<14?null:{col:'rgba(170,150,120,.8)',s:clamp(it.r/9,1.6,3.5),ring:it.r/9>3}):RSTY[it.k](it); if(!st) continue;
@@ -2191,6 +2196,7 @@ function drawRadarWorld(g,W,Hh,list,footer,kind){ const fr=list.fr, [S,SW]=RW_S[
     g.fillStyle='rgba(62,207,207,.16)'; g.fill(); g.strokeStyle='#3ecfcf'; g.lineWidth=1.6; g.stroke(); g.lineWidth=1;
     const f=corner(0,1), r=corner(1,0), l=corner(-1,0), bk=corner(0,-1); g.strokeStyle='rgba(62,207,207,.35)'; g.beginPath(); g.moveTo(bk[0],bk[1]); g.lineTo(f[0],f[1]); g.moveTo(l[0],l[1]); g.lineTo(r[0],r[1]); g.stroke(); }
   for(const it of front) drawIt(it);
+  if(orb) radarOrbit(g,P,at,1);   // the path on top of everything, so the rocks never hide it
   // you: a stem down to the floor and an arrow pointing the way you fly
   { const p=P(jp.u,jp.v,jp.w), b=P(jp.u,jp.v,0), t=corner(0,.16), l=corner(-.07,-.06), r=corner(.07,-.06);
     g.strokeStyle='rgba(0,221,255,.6)'; g.beginPath(); g.moveTo(b[0],b[1]); g.lineTo(p[0],p[1]); g.stroke();
@@ -2198,8 +2204,27 @@ function drawRadarWorld(g,W,Hh,list,footer,kind){ const fr=list.fr, [S,SW]=RW_S[
     g.beginPath(); g.arc(p[0],p[1],2.2,0,6.283); g.fill(); }
   { const cs=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>P(u,v,0)), rc=cs.reduce((a,b)=>b[0]>a[0]?b:a), [u,v]=[[-1,-1],[1,-1],[1,1],[-1,1]][cs.indexOf(rc)];
     g.textAlign='left'; g.fillStyle='#f0b030'; { const q=P(u,v,1); const lx=(t,x)=>Math.min(x+4,W-4-g.measureText(t).width); { const t=d3?'UP':'W+'; g.fillText(t,lx(t,q[0]),q[1]+3); } } g.fillStyle='#5080ff'; { const q=P(u,v,-1), t=d3?'DOWN':'W−'; g.fillText(t,Math.min(q[0]+4,W-4-g.measureText(t).width),q[1]+3); } }
+  if(orb){ const [st,col]=orbStatus(), J=FJ, vr=d4(J.F,n4(J.p))*J.speed; g.textAlign='center';
+    g.font='bold 11px Courier New'; g.fillStyle=col; g.fillText(st,W/2,Hh-34); g.font='10px Courier New';
+    g.fillStyle=J.orb?'#55ff88':'#8fb0d8'; g.fillText(J.orb?'ORBIT ASSIST ON — RETURNING TO THE RING':`HOLE ${Math.round(l4(J.p))} · ${vr>=0?'CLIMB':'FALL'} ${Math.abs(vr).toFixed(0)} · ${Math.round(ORB.rmin)}–${Math.round(ORB.rmax)} · O: ASSIST`,W/2,Hh-21); }
   g.textAlign='center'; g.fillStyle='#3a5a8a'; g.fillText(footer,W/2,Hh-7);
 }
+// the orbit computer's path drawn in the radar cube: where you'll go through 4D over the next ~50 s, coloured as on the chart
+//   (green on the ring, yellow off it, red down the well), with thin stems to the floor so you can read how far it runs in W
+function radarOrbit(g,P,at,top){ const pt=q=>{ const a=at(q); return P(a.u,a.v,a.w); };
+  if(!top){   // underneath: the buzz saw's rim and the pulsar's beam
+  const SW=sawNow(), BP=pulNow();
+  g.strokeStyle='rgba(208,144,96,.7)'; g.beginPath(); for(let i=0;i<=40;i++){ const a=i/40*6.2832, z=pt(a4(a4(SW.C,k4(SW.E1,SW.rOut*Math.cos(a))),k4(SW.E2,SW.rOut*Math.sin(a)))); i?g.lineTo(z[0],z[1]):g.moveTo(z[0],z[1]); } g.stroke();
+  { const e=pt(a4(BP.Q,k4(BP.d,BP.L))), f=pt(a4(BP.Q,k4(BP.d,-BP.L))), z=pt(BP.Q); g.strokeStyle='rgba(154,96,255,.7)'; g.beginPath(); g.moveTo(e[0],e[1]); g.lineTo(f[0],f[1]); g.stroke();
+    g.fillStyle=BP.s>.3?'#d8f8ff':'#9a60ff'; g.beginPath(); g.arc(z[0],z[1],2+2*BP.s,0,6.283); g.fill(); }
+  return; }
+  const pts=ORB.pts, n=pts.length; if(n<2) return; const D=RING3, sc=pts.map(pt);
+  g.lineWidth=1; for(let i=4;i<n;i+=6){ const q=at(pts[i]), b=P(q.u,q.v,0); g.globalAlpha=.22*Math.max(.3,1-i/n); g.strokeStyle=q.w>0?'#f0b030':'#5080ff'; g.beginPath(); g.moveTo(b[0],b[1]); g.lineTo(sc[i][0],sc[i][1]); g.stroke(); }
+  g.lineWidth=4.5; g.strokeStyle='rgba(0,0,0,.75)'; g.beginPath(); g.moveTo(sc[0][0],sc[0][1]); for(let i=1;i<n;i++) g.lineTo(sc[i][0],sc[i][1]); g.stroke();
+  g.lineWidth=2.2; for(let i=1;i<n;i++){ const r=l4(pts[i]); g.strokeStyle=r<150?'#ff4060':Math.abs(r-D)<55?'#d0ffe8':'#ffd040'; g.globalAlpha=Math.max(.5,1-i/n*.5);
+    g.beginPath(); g.moveTo(sc[i-1][0],sc[i-1][1]); g.lineTo(sc[i][0],sc[i][1]); g.stroke(); }
+  g.globalAlpha=1; g.lineWidth=1;
+  if(ORB.crash){ const e=sc[n-1]; g.strokeStyle='#ff4060'; g.lineWidth=2; g.beginPath(); g.moveTo(e[0]-4,e[1]-4); g.lineTo(e[0]+4,e[1]+4); g.moveTo(e[0]+4,e[1]-4); g.lineTo(e[0]-4,e[1]+4); g.stroke(); g.lineWidth=1; } }
 function drawRadarFlat(g,W,Hh,list){
   const cx=W/2, cy=Hh/2+14, sc=100/420;
   g.clearRect(0,0,W,Hh); g.fillStyle='rgba(2,6,16,.72)'; g.fillRect(0,0,W,Hh); g.strokeStyle='#1e3060'; g.strokeRect(.5,.5,W-1,Hh-1);
@@ -2227,7 +2252,7 @@ function drawRadarFlat(g,W,Hh,list){
   g.fillStyle='#3a5a8a'; g.fillText('STEM = HOW FAR OFF YOUR SLICE IN W',cx,Hh-8);
 }
 function fieldRadarStack(){ if(dialCv.width!==330){ dialCv.width=330; dialCv.height=310; }
-  drawRadarWorld(dx,330,310,radarCollect(),'DRAG TO TURN ANY WAY · DOUBLE-CLICK RESETS · M: FLAT',F3?'rocks3':fKind); }
+  drawRadarWorld(dx,330,310,radarCollect(),'DRAG TO TURN ANY WAY · DOUBLE-CLICK RESETS · M: FLAT',F3?'rocks3':fKind,orbInRadar()&&state!=='title'); }
 function fieldRadar(){ drawRadarFlat(dx,dialCv.width,dialCv.height,radarCollect()); }
 
 // ═══ RADAR RECORDING: every free-flight run records what the radar sees, 10 times a second, plus the banners (kills, warnings) and your
