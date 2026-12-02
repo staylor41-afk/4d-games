@@ -162,7 +162,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   (<span style="color:#f0b030">amber W+</span>, <span style="color:#5080ff">blue W−</span>).<br>
   <span style="color:#ffd040">DEBRIS FIELD:</span> down the aces <span style="color:#ff4848">RAZOR</span>, <span style="color:#ffd040">HALO</span>, <span style="color:#c070ff">MOTH</span> and <span style="color:#80ff40">JOLT</span> before the aid ship crosses to the colony world.
   Blowing up an enemy sometimes drops a <span style="color:#55ff88">green repair cell</span> (+2 hull): fly through it, and close in it homes in on you. A nova blast shoves everything round it like a break in 4D pool — small pieces fly, big rocks budge — and laser hits give a tiny nudge.<br>
-  <span style="color:#d0a870">ASTEROIDS:</span> a small spinning <span style="color:#c080ff">black hole</span> sits in the middle, and <b>rock stacks</b> — towers, arches and rings of balanced flat stones — orbit it in a 4D torus that rolls through your slice, tied together by a network of green beams. The two far ends of your orbit are different: at the +W end, inside the ring near the hole, spins a <span style="color:#d09060">buzz saw</span>, a disk of gravel that grinds up any rock that drifts in; at the −W end the hole sends out a <span style="color:#9a60ff">pulsar</span> that blasts twin beams up and out of the ring, turning like a lighthouse. Both start small and grow bigger and deadlier as rocks fall in, and either one burns your hull and knocks you off orbit. Every stone has its own <span style="color:#40ff90">glowing fuel facility</span>; while they all burn, the stack holds together in formation. Blow any one and the stack falls apart: the other stones fly off at full speed and bounce round the torus on their own until you shoot down each one's facility. A stack that breaks takes its beams with it, and any group of stacks cut off from the rest of the network drifts away and slowly turns as one piece, still going round the hole. Hold <b>LT</b> (or B) to lock a <span style="color:#ff60e0">missile</span> on to what's in front of you, let go to fire it; clear a whole stack to earn another. The <b>orbit computer</b> (bottom left) shows your path round the hole — let go of the stick on the ring at CRUISE and you circle it like a curved 4D hallway; ORBIT ASSIST (O / click the left stick) flies you back there after a dogfight or a dive. The well is gentle far out and steep close in: dive in to shake bees off, then boost straight out. <span style="color:#ff7a20">Rocket tanks</span> roll around the bigger stones and fire slow unguided rockets at you; a stray rocket explodes on whatever it hits, even another stack's facility. <span style="color:#ffc81e">Bees</span> (switch them on or off on the menu) live on some stacks and swarm if you get close. At 5:00 the first ace arrives, then one more each minute; clear the stones early and the rest fly straight in. The field is clear when every stone and all four aces are down.</div>
+  <span style="color:#d0a870">ASTEROIDS:</span> a small spinning <span style="color:#c080ff">black hole</span> sits in the middle, and <b>rock stacks</b> — towers, arches and rings of balanced flat stones — orbit it in a 4D torus that rolls through your slice, tied together by a network of green beams. The two far ends of your orbit are different: at the +W end, inside the ring near the hole, spins a <span style="color:#d09060">buzz saw</span>, a disk of gravel that grinds up any rock that drifts in; at the −W end the hole sends out a <span style="color:#9a60ff">pulsar</span> that blasts twin beams up and out of the ring, turning like a lighthouse. Both start small and grow bigger and deadlier as rocks fall in, and either one burns your hull and knocks you off orbit. Every stone has its own <span style="color:#40ff90">glowing fuel facility</span>; while they all burn, the stack holds together in formation. Blow any one and the stack falls apart: the other stones fly off at full speed and bounce round the torus on their own until you shoot down each one's facility. A stack that breaks takes its beams with it, and any group of stacks cut off from the rest of the network drifts away and slowly turns as one piece, still going round the hole. Hold <b>LT</b> (or B) to lock a <span style="color:#ff60e0">missile</span> on to what's in front of you (it locks at once, aces and other enemies first, and stays locked; BOOST / BRAKE while holding switch targets), let go to fire it — with no lock it flies straight out where you're looking; clear a whole stack to earn another. The <b>orbit computer</b> (bottom left) shows your path round the hole — let go of the stick on the ring at CRUISE and you circle it like a curved 4D hallway; ORBIT ASSIST (O / click the left stick) flies you back there after a dogfight or a dive. The well is gentle far out and steep close in: dive in to shake bees off, then boost straight out. <span style="color:#ff7a20">Rocket tanks</span> roll around the bigger stones and fire slow unguided rockets at you; a stray rocket explodes on whatever it hits, even another stack's facility. <span style="color:#ffc81e">Bees</span> (switch them on or off on the menu) live on some stacks and swarm if you get close. At 5:00 the first ace arrives, then one more each minute; clear the stones early and the rest fly straight in. The field is clear when every stone and all four aces are down.</div>
   </div>
 </div>
 
@@ -1473,33 +1473,39 @@ function fieldStep(dt){
   aimStep(J); orbTick(dt);
 }
 // ═══ MISSILES (hold LT / B): while you hold it, the seeker locks on to whatever is nearest the middle of your view — a fuel facility, a rocket
-//   tank, an ace, an angry bee. The box closes in for half a second, then holds with a double beep. Let go while locked and a missile streaks
-//   off after it, trailing smoke like the tanks' rockets, and blows it up (a small blast round it too). You start with 4; every stack you clear
+//   tank, an ace, an angry bee. It locks at once with a double beep, enemies first (an ace beats anything else in view),
+//   and stays locked wherever the target goes until you switch with BOOST / BRAKE (next / previous target ahead) or it's destroyed. Let go while locked and a missile streaks
+//   off after it, trailing smoke like the tanks' rockets, and blows it up (a small blast round it too). Let go with no lock and it
+//   flies straight out along your line of sight, going off next to the first thing it can blow up. You start with 4; every stack you clear
 //   right down gives one back (up to 9). ═══
-let fMis=[], fBombs=4; const MS={lockT:.5,cone:.32,range:650};
+let fMis=[], fBombs=4; const MS={lockT:.001,cone:.36,range:650,pref:{ace:1,bee:.25,tank:.15,fac:0}};   // (lock-on is instant: anything in the cone is locked the moment you squeeze)
 const ML={on:false,o:null,f:null,k:'',t:0,bt:0};   // your lock-on while the trigger is held
 const misPos=(o,f)=>f?facP(o,f):(o.p4||o.p);
-function misPick(J){ const c=[];
+function misPick(J,wide){ const c=[];
   for(const a of fAst) if(a.facs) for(const f of a.facs) if(!f.dead&&f.p4) c.push(['fac',a,f,f.p4]);
   for(const k of fTanks) if(!k.dead&&k.p4) c.push(['tank',k,null,k.p4]);
   for(const e of fAces) if(!e.dead&&Math.abs(hidF(e.p))<ACE_T) c.push(['ace',e,null,e.p]);
   for(const b of fBees) if(!b.dead&&b.st!=='rest'&&Math.abs(hidF(b.p))<BEE_T) c.push(['bee',b,null,b.p]);
-  let best=null, bs=1e9; for(const q of c){ const d=s4(q[3],J.p), l=l4(d); if(l<6||l>MS.range) continue; const an=Math.acos(clamp(d4(d,J.F)/l,-1,1)); if(an>MS.cone) continue;
-    const sc=an+l/2500; if(sc<bs){ bs=sc; best=q; } } return best; }
+  const out=[]; for(const q of c){ const d=s4(q[3],J.p), l=l4(d); if(l<6||l>MS.range) continue; const an=Math.acos(clamp(d4(d,J.F)/l,-1,1)); if(an>MS.cone*(wide?2.5:1)) continue;
+    q.sc=an+l/2500-MS.pref[q[0]]; out.push(q); }   // enemies first: an ace anywhere in the cone beats any facility
+  out.sort((a,b)=>a.sc-b.sc); return wide?out:out[0]||null; }
 const misOk=o=>o&&!o.dead&&(!ML.f||!ML.f.dead);
 function misHold(dt){ const J=FJ; if(J.dead||state!=='play'){ ML.on=false; return; } ML.on=true;
-  if(misOk(ML.o)){ const d=s4(misPos(ML.o,ML.f),J.p), l=l4(d), an=Math.acos(clamp(d4(d,J.F)/Math.max(l,1e-6),-1,1));
-    if(l<MS.range*1.1&&an<MS.cone*1.4&&(ML.k!=='fac'||ML.f.p4)){ const was=ML.t; ML.t+=dt;
-      if(was<MS.lockT&&ML.t>=MS.lockT){ snd('locked'); rumble(.15,.25,90); } else if(ML.t<MS.lockT&&(ML.bt-=dt)<=0){ ML.bt=.12; snd('seek'); } return; } }
-  const c=misPick(J); ML.o=c?c[1]:null; ML.f=c?c[2]:null; ML.k=c?c[0]:''; ML.t=0; ML.bt=0; }
-function misRelease(){ const ok=ML.on&&misOk(ML.o)&&ML.t>=MS.lockT; ML.on=false;
-  if(ok) misFire(FJ,ML.k,ML.o,ML.f); else if(!FJ.dead&&state==='play') banner('NO LOCK — HOLD UNTIL THE BOX CLOSES AND BEEPS','#ff60e0',900);
+  if(misOk(ML.o)) return;   // once locked it stays locked, wherever it goes, until you switch (boost / brake) or it's destroyed
+  const c=misPick(J), was=ML.o; ML.o=c?c[1]:null; ML.f=c?c[2]:null; ML.k=c?c[0]:''; ML.t=c?MS.lockT:0; ML.bt=0;
+  if(c&&c[1]!==was){ snd('locked'); rumble(.15,.25,90); } }
+// while you hold the trigger, BOOST and BRAKE switch the lock to the next / previous target ahead of you instead of changing gear
+function misCycle(d){ const J=FJ, L=misPick(J,true); if(!L.length){ snd('clank',.4); return; }
+  let i=L.findIndex(q=>q[1]===ML.o&&q[2]===ML.f); i=i<0?0:(i+d+L.length)%L.length; const q=L[i];
+  ML.o=q[1]; ML.f=q[2]; ML.k=q[0]; ML.t=MS.lockT; snd('locked'); rumble(.15,.25,90); }
+function misRelease(){ if(!ML.on) return; const ok=misOk(ML.o)&&ML.t>=MS.lockT; ML.on=false;
+  if(!FJ.dead&&state==='play'){ if(ok) misFire(FJ,ML.k,ML.o,ML.f); else misFire(FJ,'',null,null); }   // no lock: it flies straight out along your line of sight
   ML.o=null; ML.f=null; ML.t=0; }
 const mkMis=(J,o,f,k,own)=>({p:a4(a4(J.p,k4(J.F,3)),k4(J.U,-1.2)),v:k4(J.F,Math.max(40,J.speed+40)),o,f,k,own,life:7,age:0,trail:[],tt:0,dead:false});
 function misFire(J,k,o,f){ if(J.dead||mode!=='field') return;
   if(fBombs<=0&&!GOD()){ banner('NO MISSILES LEFT — CLEAR A WHOLE STACK FOR ANOTHER','#ff60e0',1000); snd('thud'); return; }
   if(!GOD()) fBombs--; snd('missile'); snd('rocket',.7); rumble(.3,.3,200);
-  if(GUEST()){ netSend({t:'ms',j:jetPack(J),k,id:k==='ace'?o.i:o._n,fi:f?o.facs.indexOf(f):-1}); return; }   // (the host flies it for you)
+  if(GUEST()){ netSend({t:'ms',j:jetPack(J),k,id:!o?null:k==='ace'?o.i:o._n,fi:f?o.facs.indexOf(f):-1}); return; }   // (the host flies it for you)
   fMis.push(mkMis(J,o,f,k,'h')); }
 function misStep(dt){
   for(const m of fMis){ if(m.dead) continue; m.age+=dt; m.life-=dt; if(m.life<=0){ misBoom(m,false); continue; }
@@ -1507,7 +1513,12 @@ function misStep(dt){
     if(live){ const T=misPos(m.o,m.f), want=n4(s4(T,m.p)), c=clamp(d4(dir,want),-1,1), ang=Math.acos(c);
       if(ang>1e-3){ const pp=s4(want,k4(dir,c)); if(l4(pp)>1e-6){ const st=Math.min(ang,3.4*dt); dir=n4(a4(k4(dir,Math.cos(st)),k4(n4(pp),Math.sin(st)))); } }
       m.v=k4(dir,sp); if(segHit(m.p,m.v,dt,T,m.f?3.4:m.k==='ace'?4.5:3)){ m.p=T.slice(); misBoom(m,true); continue; } }
-    else m.v=k4(dir,sp);
+    else { m.v=k4(dir,sp); let hit=null;   // flying straight: it goes off next to anything it can blow up
+      for(const a of fAst){ if(a.dead||!a.facs) continue; if(l4(s4(a.p,m.p))>a.r+20) continue; for(const f of a.facs) if(!f.dead&&f.p4&&segHit(m.p,m.v,dt,f.p4,4)){ hit=['fac',a,f]; break; } if(hit) break; }
+      if(!hit) for(const k of fTanks) if(!k.dead&&k.p4&&segHit(m.p,m.v,dt,k.p4,4)){ hit=['tank',k,null]; break; }
+      if(!hit) for(const e of fAces) if(!e.dead&&segHit(m.p,m.v,dt,e.p,5)){ hit=['ace',e,null]; break; }
+      if(!hit) for(const b of fBees) if(!b.dead&&segHit(m.p,m.v,dt,b.p,3)){ hit=['bee',b,null]; break; }
+      if(hit){ [m.k,m.o,m.f]=hit; misBoom(m,true); continue; } }
     let rk=null; for(const a of fAst){ if(a.dead||a===m.o) continue; const q=s4(a.p,m.p), mm=a.r+12; if(Math.abs(q[0])>mm||Math.abs(q[1])>mm||Math.abs(q[2])>mm||Math.abs(q[3])>mm) continue;
       if(segHit(m.p,m.v,dt,a.p,a.r*.9)){ rk=a; break; } }
     if(rk){ m.p=a4(rk.p,k4(n4(s4(m.p,rk.p)),rk.r)); misBoom(m,false); continue; }
@@ -1720,7 +1731,7 @@ function drawEnds(time){ const S=sawNow(), n=Math.round(250+1450*S.p), lit=1+.6*
 // ═══ THROTTLE: seven steps, from brake through cruise to boost. Round the black hole, CRUISE is exactly the speed of a circular orbit on the ring. ═══
 const GEARS=[30,43,57,70,90,110,130], GEAR_N=['BRAKE','SLOW','EASY','CRUISE','FAST','FASTER','BOOST'];
 const VCirc=r=>Math.sqrt(bhG(r)*r), gearSp=i=>i===3&&BH_ON()?VCirc(RING3):GEARS[i];
-function gearShift(d){ const J=FJ; if(J.dead||mode!=='field'||state!=='play') return; const g=clamp((J.gear??3)+d,0,6);
+function gearShift(d){ const J=FJ; if(J.dead||mode!=='field'||state!=='play') return; if(ML.on) return misCycle(d); const g=clamp((J.gear??3)+d,0,6);
   if(g===(J.gear??3)){ snd('clank',.4); return; } J.gear=g; if(J.orb) orbOff(''); snd(d>0?'boost':'brake',.3+.1*Math.abs(g-3)); }
 // ═══ THE ORBIT COMPUTER (Asteroids): it works out where you'll go if you let go of the stick — your path round the hole for the next 50 s —
 //   and shows it on the orbit chart (bottom left: the hole in the middle, the ring of stacks, you at the bottom heading right) and as a dotted
@@ -2237,7 +2248,7 @@ function fieldHUD(){ const J=FJ, left=Math.max(0,fLimit-fT), live=fAces.filter(a
     (l4(J.p)>FR?'<br><span style="color:#ff5060;font-weight:bold">LEAVING THE FIELD — TURN BACK</span>':'');
   if(NET.on) infoEl.innerHTML+=netHUD();
   { const g=J.gear??3, bar=[0,1,2,3,4,5,6].map(i=>`<span style="color:${i>g?'#1e3060':i<3?'#60c8ff':i===3?'#3ecfcf':'#ff9a3c'}">▮</span>`).join('');
-    const ms=ML.on?(misOk(ML.o)?(ML.t>=MS.lockT?'<span style="color:#ff60e0;font-weight:bold">◆ LOCKED — LET GO TO FIRE</span>':'<span style="color:#ffb0f0">LOCKING ON…</span>'):'<span style="color:#a06090">NO TARGET IN THE CONE</span>'):'';
+    const ms=ML.on?(misOk(ML.o)?(ML.t>=MS.lockT?'<span style="color:#ff60e0;font-weight:bold">◆ LOCKED — LET GO TO FIRE · BOOST / BRAKE SWITCH</span>':'<span style="color:#ffb0f0">LOCKING ON…</span>'):'<span style="color:#a06090">NO LOCK — LET GO TO FIRE STRAIGHT AHEAD</span>'):'';
     viewEl.innerHTML=`SPEED <b>${Math.round(J.speed)}</b> ${J.orb?'<span style="color:#55ff88;font-weight:bold">ORBIT ASSIST</span>':bar+' '+GEAR_N[g]} ${ms||fAim?' · ':''}${ms||(fAim?'<span style="color:#5f8;font-weight:bold">◆ ON TARGET</span>':'')}`; }
   drawOrbit();
   bhArrowUpdate();
@@ -2429,7 +2440,7 @@ function netRx(m){ NET.last=performance.now(); if(!m||typeof m!=='object') retur
       const nb=fBombs; withJ(GJ,()=>HITS[k](o,m.d,f)); if(fBombs>nb){ fBombs=nb; netSend({t:'b+'}); } } break;
     case 'ms': if(H&&inF&&GJ){ const k=m.k; let o=null;
       if(k==='ace') o=fAces.find(a=>a.i===m.id); else if(k==='tank') o=fTanks.find(x=>x._n===m.id); else if(k==='bee') o=fBees.find(x=>x._n===m.id); else o=fAst.find(a=>a._n===m.id);
-      if(!o||o.dead) break; const f=k==='fac'?(o.facs||[])[m.fi]:null; if(k==='fac'&&(!f||f.dead)) break; fMis.push(mkMis(jetUnpack(m.j),o,f,k,'g')); } break;
+      if(!k||!o||o.dead){ fMis.push(mkMis(jetUnpack(m.j),null,null,'','g')); break; } const f=k==='fac'?(o.facs||[])[m.fi]:null; if(k==='fac'&&(!f||f.dead)) break; fMis.push(mkMis(jetUnpack(m.j),o,f,k,'g')); } break;
     case 'rk': if(H&&inF){ const r=fRockets.find(x=>x._n===m.id); if(r&&!r.dead) rocketBoom(r); } break;
     case 'heal': if(H&&inF){ const h=fHeal.find(x=>x._n===m.id); if(h&&!h.dead){ h.dead=true; fScore+=100; } } break;
     case 'ram': if(H&&inF){ const a=fAst.find(x=>x._n===m.id); if(a&&!a.dead){ a.fl=.15; wakeHive(a); if(a.tier>0){ a.hp-=2; if(a.hp<=0) withJ(GJ||FJ,()=>breakRock(a)); } } } break;
