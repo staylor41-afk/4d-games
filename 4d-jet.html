@@ -78,6 +78,12 @@ body.two #bhArrow { left:25%; } #bhArrow2 { left:75%; }
 body.two #dial { right:calc(50% + 10px); } #dial2 { right:10px; left:auto; }
 body.two #dial, body.two #dial2 { transform:scale(.66); transform-origin:right bottom; bottom:30px; }
 #orbit2 { left:calc(50% + 10px); }
+#tbclk { top:14px; right:16px; text-align:right; font-size:12px; line-height:1.7; color:#8fb0d8; display:none; }
+#tbclk .big { font-size:24px; letter-spacing:.1em; }
+body.two #tbclk { font-size:10px; line-height:1.5; } body.two #tbclk .big { font-size:15px; }
+#banner.long, #banner2.long { font-size:15px; letter-spacing:.14em; }
+body.two #banner.long, body.two #banner2.long { font-size:12px; letter-spacing:.08em; }
+#banner { white-space:normal; width:max-content; max-width:86vw; text-align:center; line-height:1.5; }
 body.two #orbit, body.two #orbit2 { transform:scale(.66); transform-origin:left bottom; bottom:30px; }
 </style>
 <script src="rec4d.js"></script>
@@ -96,6 +102,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 </head>
 <body>
 <div id="info" class="hud"></div>
+<div id="tbclk" class="hud"></div>
 <div id="viewlbl" class="hud"></div>
 <canvas id="dial" width="230" height="250"></canvas>
 <canvas id="orbit" width="236" height="262"></canvas>
@@ -189,7 +196,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   (<span style="color:#f0b030">amber W+</span>, <span style="color:#5080ff">blue W−</span>).<br>
   <span style="color:#ffd040">DEBRIS FIELD:</span> down the aces <span style="color:#ff4848">RAZOR</span>, <span style="color:#ffd040">HALO</span>, <span style="color:#c070ff">MOTH</span> and <span style="color:#80ff40">JOLT</span> before the aid ship crosses to the colony world.
   Blowing up an enemy sometimes drops a <span style="color:#55ff88">green repair cell</span> (+2 hull): fly through it, and close in it homes in on you. A nova blast shoves everything round it like a break in 4D pool — small pieces fly, big rocks budge — and laser hits give a tiny nudge.<br>
-  <span style="color:#d0a870">ASTEROIDS:</span> three <span style="color:#c080ff">black holes</span> circle each other in the middle in an unstable three-body dance that tightens until they merge — that's your clock (MERGER IN, top left; the little picture on the orbit computer shows the dance). The fuel facilities are there to harvest the energy of the merger: deny them all you can before the blast tears the torus apart. <b>Rock stacks</b> — towers, arches and rings of balanced flat stones — orbit it in a 4D torus that rolls through your slice, tied together by a network of green beams. Among them float twice as many big lone <b>asteroids</b>, each with three fuel facilities: while two or more burn they hold it in its place on the torus; with one left it falls out of orbit toward the hole; blow all three and it bursts apart (and gives you a missile). The two far ends of your orbit are different: at the +W end, inside the ring near the hole, spins a <span style="color:#d09060">buzz saw</span>, a disk of gravel that grinds up any rock that drifts in; at the −W end the hole sends out a <span style="color:#9a60ff">pulsar</span> that blasts twin beams up and out of the ring, turning like a lighthouse. Both start small and grow bigger and deadlier as rocks fall in, and either one burns your hull and knocks you off orbit. Every stone has its own <span style="color:#40ff90">glowing fuel facility</span>; while they all burn, the stack holds together in formation. Blow any one and the stack falls apart: the other stones fly off at full speed and bounce round the torus on their own until you shoot down each one's facility. A stack that breaks takes its beams with it, and any group of stacks cut off from the rest of the network drifts away and slowly turns as one piece, still going round the hole. Hold <b>LT</b> (or B) to lock a <span style="color:#ff60e0">missile</span> on to what's in front of you (it locks at once, aces and other enemies first, and stays locked; BOOST / BRAKE while holding switch targets), let go to fire it — with no lock it flies straight out where you're looking; clear a whole stack to earn another. The <b>orbit computer</b> (bottom left) shows your path round the hole — let go of the stick on the ring at CRUISE and you circle it like a curved 4D hallway; ORBIT ASSIST (O / click the left stick) flies you back there after a dogfight or a dive. The well is gentle far out and steep close in: dive in to shake bees off, then boost straight out. <span style="color:#ff7a20">Rocket tanks</span> roll around the bigger stones and fire slow unguided rockets at you; a stray rocket explodes on whatever it hits, even another stack's facility. <span style="color:#ffc81e">Bees</span> (switch them on or off on the menu) live on some stacks and swarm if you get close. Three waves of three aces arrive, a quarter, half and three quarters of the way to the merger; clear the stones early and the rest fly straight in. The field is clear when every stone and all nine aces are down. Your <b>squad</b> flies with you — <span style="color:#4cff5a">BLINK</span>, <span style="color:#ff3cb4">FAGATRON</span>, <span style="color:#b070ff">GLORIANA</span> and <span style="color:#fff4d8">THE ARCHANGEL MICHAEL</span> — less skilled than you: when an ace gets on one's tail, shoot it off; when one's engine dies and it starts falling into the well, fly right up close to tow it out. Saved, they thank you with a repair cell, and now and then they drop you one anyway. A wingmate who goes down is gone for the run.</div>
+  <span style="color:#d0a870">ASTEROIDS:</span> three <span style="color:#c080ff">black holes</span> circle each other in the middle in an unstable three-body dance that tightens until they merge — that's your clock (the clock top right counts down to the merger and to each wave of aces; the little picture on the orbit computer shows the dance). The fuel facilities are there to harvest the energy of the merger. You and your squad launch from the <span style="color:#a8c8ff">mother ship</span>: deny them at least half the harvest (HARVEST DENIED on the clock), then fly back into the ship's launch tube before the merger. Dock with 60% or more and their harvest surely fails; at 50% you have a 10% chance it fails, rising evenly with each point to 90% at 59%. Miss the ship and the blast takes you with the torus. Shot-down aces and bees don't blow up: their engines die and they tumble into the nearest hole — keep shooting a falling one, or hit it with a missile, to blow it apart. Rockets still explode when hit. <b>Rock stacks</b> — towers, arches and rings of balanced flat stones — orbit it in a 4D torus that rolls through your slice, tied together by a network of green beams. Among them float twice as many big lone <b>asteroids</b>, each with three fuel facilities: while two or more burn they hold it in its place on the torus; with one left it falls out of orbit toward the hole; blow all three and it bursts apart (and gives you a missile). The two far ends of your orbit are different: at the +W end, inside the ring near the hole, spins a <span style="color:#d09060">buzz saw</span>, a disk of gravel that grinds up any rock that drifts in; at the −W end the hole sends out a <span style="color:#9a60ff">pulsar</span> that blasts twin beams up and out of the ring, turning like a lighthouse. Both start small and grow bigger and deadlier as rocks fall in, and either one burns your hull and knocks you off orbit. Every stone has its own <span style="color:#40ff90">glowing fuel facility</span>; while they all burn, the stack holds together in formation. Blow any one and the stack falls apart: the other stones fly off at full speed and bounce round the torus on their own until you shoot down each one's facility. A stack that breaks takes its beams with it, and any group of stacks cut off from the rest of the network drifts away and slowly turns as one piece, still going round the hole. Hold <b>LT</b> (or B) to lock a <span style="color:#ff60e0">missile</span> on to what's in front of you (it locks at once, aces and other enemies first, and stays locked; BOOST / BRAKE while holding switch targets), let go to fire it — with no lock it flies straight out where you're looking; clear a whole stack to earn another. The <b>orbit computer</b> (bottom left) shows your path round the hole — let go of the stick on the ring at CRUISE and you circle it like a curved 4D hallway; ORBIT ASSIST (O / click the left stick) flies you back there after a dogfight or a dive. The well is gentle far out and steep close in: dive in to shake bees off, then boost straight out. <span style="color:#ff7a20">Rocket tanks</span> roll around the bigger stones and fire slow unguided rockets at you; a stray rocket explodes on whatever it hits, even another stack's facility. <span style="color:#ffc81e">Bees</span> (switch them on or off on the menu) live on some stacks and swarm if you get close. Three waves of three aces arrive, a quarter, half and three quarters of the way to the merger; clear the stones early and the rest fly straight in. The field is clear when every stone and all nine aces are down. Your <b>squad</b> flies with you — <span style="color:#4cff5a">BLINK</span>, <span style="color:#ff3cb4">FAGATRON</span>, <span style="color:#b070ff">GLORIANA</span> and <span style="color:#fff4d8">THE ARCHANGEL MICHAEL</span> — less skilled than you: when an ace gets on one's tail, shoot it off; when one's engine dies and it starts falling into the well, fly right up close to tow it out. Saved, they thank you with a repair cell, and now and then they drop you one anyway. A wingmate who goes down is gone for the run.</div>
   </div>
 </div>
 
@@ -599,7 +606,7 @@ const BAN=[{el:bannerEl,t:0},{el:document.getElementById('banner2'),t:0}];
 function banTick(dt){ for(const b of BAN) if(b.t>0){ b.t-=dt; if(b.t<=0) b.el.style.opacity=0; } }
 function banner(txt,col,ms=1800){ if(NET.toGuest){ NET.ev.push(['b',txt,col,ms]); return; } if(NET.on&&NET.role==='host'&&mode==='field'&&NET_SHARE.test(txt)) NET.ev.push(['b',txt,col,ms]);
   if(mode==='field') tapeEvent(txt,col);
-  for(const i of (lpSplit()?(bannerTo==null?[0,1]:[bannerTo]):[0])){ const b=BAN[i]; b.el.textContent=txt; b.el.style.color=col; b.el.style.opacity=txt?1:0; b.t=ms/1000; } }
+  for(const i of (lpSplit()?(bannerTo==null?[0,1]:[bannerTo]):[0])){ const b=BAN[i]; b.el.textContent=txt; b.el.classList.toggle('long',!!txt&&txt.length>52); b.el.style.color=col; b.el.style.opacity=txt?1:0; b.t=ms/1000; } }
 function flash(v){ flashV=Math.max(flashV,v); }
 let dialCv=document.getElementById('dial'), dx=dialCv.getContext('2d');
 setTimeout(()=>radarDragOn(dialCv),0);
@@ -787,13 +794,13 @@ let lockEl=document.getElementById('lockBox'), lockTx=lockEl.querySelector('span
 let bhArEl=document.getElementById('bhArrow'), bhArTri=bhArEl.querySelector('.tri'), bhArTx=bhArEl.querySelector('span');
 // the arrow to the black hole: rides a ring round the middle of the screen, pointing the way to turn (it also says how far, and which way off your slice in W)
 function bhArrowUpdate(){ if(!BH_ON()||state!=='play'||mode!=='field'){ bhArEl.style.display='none'; return; }
-  const hm=sqNeedy(), O=hm?hm.p:[0,0,0,0], s=toS(O), v=new THREE.Vector3(...s).applyMatrix4(camera.matrixWorldInverse); let x=v.x, y=v.y;
+  const hm0=sqNeedy(), go=MSH.on&&MSH.c&&MSH.intro<=0&&!MSH.docked&&!TB.done&&(TB.T-fT<90||(!hm0&&MSH.pct>=50)), hm=go?null:hm0, O=go?MSH.c:hm?hm.p:[0,0,0,0], s=toS(O), v=new THREE.Vector3(...s).applyMatrix4(camera.matrixWorldInverse); let x=v.x, y=v.y;
   const P=new THREE.Vector3(...s).project(camera), onScr=v.z<0&&Math.abs(P.x)<.8&&Math.abs(P.y)<.8;
   if(v.z>0){ x=-x||.001; y=-y; }   // behind you: point the shortest way round
-  const a=Math.atan2(x,y), R=Math.min(VPW,innerHeight)*.2, d=hm?l4(s4(O,FJ.p)):l4(FJ.p), h=hidF(O);
-  bhArEl.style.display=onScr&&Math.abs(h)<(hm?ACE_T:BH.RH)?'none':'block'; bhArEl.style.transform=`translate(${Math.sin(a)*R}px,${-Math.cos(a)*R}px)`;
-  bhArTri.style.transform=`rotate(${a}rad)`; bhArTx.textContent=`${hm?hm.name+' NEEDS HELP':TB.on&&TB.live>1?'HOLES':'HOLE'} ${Math.round(d)}${Math.abs(h)>3?(h>0?' · W+':' · W−'):''}`;
-  const c=hm?hm.col:d<140?'#ff4060':Math.abs(h)>3?(h>0?'#f0b030':'#5080ff'):'#c080ff'; bhArTri.style.borderBottomColor=c; bhArTx.style.color=c; bhArTri.style.filter=`drop-shadow(0 0 6px ${c})`; }
+  const a=Math.atan2(x,y), R=Math.min(VPW,innerHeight)*.2, d=hm||go?l4(s4(O,FJ.p)):l4(FJ.p), h=hidF(O);
+  bhArEl.style.display=onScr&&Math.abs(h)<(go?22:hm?ACE_T:BH.RH)?'none':'block'; bhArEl.style.transform=`translate(${Math.sin(a)*R}px,${-Math.cos(a)*R}px)`;
+  bhArTri.style.transform=`rotate(${a}rad)`; bhArTx.textContent=`${go?'MOTHER SHIP':hm?hm.name+' NEEDS HELP':TB.on&&TB.live>1?'HOLES':'HOLE'} ${Math.round(d)}${Math.abs(h)>3?(h>0?' · W+':' · W−'):''}`;
+  const c=go?'#a8c8ff':hm?hm.col:d<140?'#ff4060':Math.abs(h)>3?(h>0?'#f0b030':'#5080ff'):'#c080ff'; bhArTri.style.borderBottomColor=c; bhArTx.style.color=c; bhArTri.style.filter=`drop-shadow(0 0 6px ${c})`; }
 function drawLock(){ const e=lockJ; if(!e||state!=='play'||jet.dead){ lockEl.style.display='none'; return; }
   const v=new THREE.Vector3(e.x-jet.x,e.y,sOf(e.z,e.w)).applyMatrix4(camera.matrixWorldInverse);
   if(v.z>-.1){ lockEl.style.display='none'; return; }
@@ -1294,7 +1301,7 @@ let fBees=[]; const BEE_T=1.8; let beesOn=localStorage.getItem('4dj_bees')==='1'
 function wakeHive(rock){ let n=0; for(const b of fBees) if(!b.dead&&b.rock===rock&&b.st==='rest'){ b.st='attack'; b.t=RR(18,26); b.v=k4(b.o,30); n++; }
   if(n){ snd('buzz'); banner(n>1?n+' ANGRY BEES!':'AN ANGRY BEE!','#ffc81e',1000); } }
 function beeStep(dt){ const J=FJ;
-  for(const b of fBees){ if(b.dead) continue; const J=nearJ(b.p); b.cool-=dt;
+  for(const b of fBees){ if(b.dead) continue; if(b.dis){ beeFall(b,dt); if(BH_ON()&&bhIn(b.p,0)) b.dead=true; continue; } const J=nearJ(b.p); b.cool-=dt;
     if(b.st==='rest'){
       if(!b.rock||b.rock.dead){ b.st='attack'; b.t=20; }
       else { const R=b.rock.r*(b.orR||1.4)+3; [b.o,b.o2]=rotP(b.o,b.o2,(b.orS||.6)*dt);          // buzzing peacefully round the hive
@@ -1359,7 +1366,7 @@ function fieldInit(kind){ fKind=kind||'aces'; tbOff(); SQ=[];
         let o2=[RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]; o2=perp4(o2,o);
         fBees.push({p:a4(p,k4(o,rock.r*1.5)),o,o2,rock,orR:RR(1.3,1.75),orS:RR(.45,.95)*(Math.random()<.5?-1:1),st:'rest',v:[0,0,0,0],cool:0,t:0,ph:RR(0,6),dead:false}); } }
     buildLinks();
-    fDeb=fDeb.slice(0,110); jetToRing(); tbInit(Math.floor(Math.random()*1e9)); TB.tot0=bigLeft()+stonesLeft(); sqInit(); FJ.gv=[0,0,0,0]; fGoneT=0; fChaos=0; bhE=0; fFed=0; endGrowB=0; fBeamPairs=[]; beamT=0; fMis=[]; if(TRAIN&&TRAIN.acesNow) fAces=makeAces(false); }
+    fDeb=fDeb.slice(0,110); jetToRing(); tbInit(Math.floor(Math.random()*1e9)); TB.tot0=bigLeft()+stonesLeft(); sqInit(); msInit(); FJ.gv=[0,0,0,0]; fGoneT=0; fChaos=0; bhE=0; fFed=0; endGrowB=0; fBeamPairs=[]; beamT=0; fMis=[]; if(TRAIN&&TRAIN.acesNow) fAces=makeAces(false); }
 }
 // put your jet on the ring, heading along it, the hole below (the start of Asteroids)
 function jetToRing(){ if(F3){ FJ.p=[RING3,0,0,0]; FJ.F=[0,0,1,0]; FJ.U=[1,0,0,0]; FJ.R=[0,-1,0,0]; FJ.N=[0,0,0,-1]; }
@@ -1374,7 +1381,7 @@ function newDebris(anywhere,FJ=window.__FJ0){
 function fieldStart(kind,d3){ for(const k in BESTC) delete BESTC[k]; if(LP&&CUR&&CUR!==C1) lpLoad(C1); F3=kind==='rocks'&&!!d3; if(kind==='rocks') infReset();
   initAudio(); mode='field'; state='play'; titleEl.style.display='none'; pmEl.style.display='none'; fieldInit(kind); if(F3) flat3();
   floor.visible=false; ship.visible=false; fGroup.visible=true; scene.fog.near=fKind==='rocks'?160:120; scene.fog.far=fKind==='rocks'?1450:980; camera.far=4000;   // (the bigger ring: see further, so the hole shows from it) camera.updateProjectionMatrix();
-  if(fKind==='rocks') banner(TB.on?`THREE BLACK HOLES ARE SPIRALLING TOGETHER · THE FUEL FACILITIES WILL HARVEST THEIR MERGER · WITH YOUR SQUAD, DESTROY ALL YOU CAN IN ${fmtT(TB.T)}`
+  if(fKind==='rocks'&&!MSH.on) banner(TB.on?`THREE BLACK HOLES ARE SPIRALLING TOGETHER · THE FUEL FACILITIES WILL HARVEST THEIR MERGER · WITH YOUR SQUAD, DESTROY ALL YOU CAN IN ${fmtT(TB.T)}`
     :`ASTEROIDS${F3?' 3D':''} · ${bigLeft()} ASTEROIDS · ${fStacks.length} ROCK STACKS · ${stonesLeft()} STONES · SHOOT THEIR FUEL FACILITIES`,'#d0a870',TB.on?5200:3400);
   if(fKind==='rocks') netGo(); else banner(`4 ACES INBOUND · ${fmtT(fLimit)} TO DOWN THEM`,'#ffd040',3200); snd('ping');
   if(LP) lpPlace();
@@ -1389,8 +1396,13 @@ function fieldEnd(win,why){ if(LP&&CUR===C2){ LPQ.push(()=>fieldEnd(win,why)); r
       row(S.bigRockKills,'ASTEROIDS','#d0a870'),row(S.stoneKills||0,'STACK STONES','#c8b090'),row(S.rockKills-S.bigRockKills-(S.stoneKills||0),'ROCKS'+((t=>t?` (${t})`:'')([[1,'LARGE'],[2,'MEDIUM'],[3,'SMALL'],[4,'PEBBLES']].filter(([i])=>(S.tk||[])[i]).map(([i,n])=>S.tk[i]+' '+n).join(' · '))),'#b89a78'),row(S.beeKills,'BEES','#ffc81e'),row(S.aceKills,'ACES DOWNED','#ff4848')].join(' · ')
     :row(S.aceKills,'ACES DOWNED','#ff4848'))+'</span>';
   if(fKind==='rocks'){ const k='4dj_rbest8_'+RCOUNTS[fRockI]+(F3?'_3d':''), b=+(localStorage.getItem(k)||0);
-    if(win==='merge'){ win=false; const tot=TB.tot0||1, left=TB.done?TB.left:bigLeft()+stonesLeft(), pct=clamp(Math.round(100*(1-left/tot)),0,100), k2='4dj_mpct_'+RCOUNTS[fRockI], b2=+(localStorage.getItem(k2)||0), nb=!GOD()&&!NET.on&&!LP&&pct>b2; if(nb) localStorage.setItem(k2,pct);
-      msg=`<span style="color:#c080ff">THE HOLES MERGED — THE BLAST TORE THE TORUS APART</span><br>YOU DENIED THEM <span style="color:#40ff90">${pct}%</span> OF THE HARVEST · ${left} STILL HARVESTING · SCORE ${fScore}<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST!':'BEST '+b2+'%'}</span>`; }
+    if(win==='merge'||win==='dock'){ const dock=win==='dock', tot=TB.tot0||1, left=TB.done?TB.left:bigLeft()+stonesLeft(), pct=clamp(Math.round(100*(1-left/tot)),0,100), k2='4dj_mpct_'+RCOUNTS[fRockI], b2=+(localStorage.getItem(k2)||0);
+      win=dock&&(pct>=60||pct>=50&&Math.random()<(10+80*(pct-50)/9)/100);   // (50% → a 10% chance of winning, rising evenly to 90% at 59%; 60% and up → certain)
+      const nb=win&&!GOD()&&!NET.on&&!LP&&pct>b2; if(nb) localStorage.setItem(k2,pct);
+      const head=!dock?`<span style="color:#ff5060">THE HOLES MERGED — YOU NEVER MADE IT BACK TO THE MOTHER SHIP</span><br><span style="color:#c080ff">THE BLAST TORE THE TORUS APART, AND YOU WITH IT</span>`
+        :win?`<span style="color:#5f8">THE MOTHER SHIP JUMPED CLEAR AS THE HOLES MERGED — AND THEIR HARVEST FAILED!</span><br><span style="color:#5f8">THE POWER OF ALL THE STARS IN THE GALAXY, AND THEY GOT NONE OF IT</span>`
+        :`<span style="color:#ff5060">OH NO, THE BAD GUYS GOT WHAT THEY NEEDED! OUR FRIENDS’ DEATHS WERE IN VAIN!</span><br><span style="color:#8fb0d8">THE MOTHER SHIP JUMPED CLEAR — BUT ${pct}% WASN’T QUITE ENOUGH</span>`;
+      msg=`${head}<br>YOU DENIED THEM <span style="color:#40ff90">${pct}%</span> OF THE HARVEST · ${left} STILL HARVESTING · SCORE ${fScore}<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST!':b2?'BEST WIN '+b2+'%':'DENY 50–60%, THEN DOCK'}</span>`; }
     else if(win){ const nb=!GOD()&&!NET.on&&!LP&&(!b||fT<b); if(nb) localStorage.setItem(k,fT.toFixed(1));
       msg=`<span style="color:#5f8">FIELD CLEAR IN ${t}${TB.on?' — NOTHING LEFT TO HARVEST THE MERGER':''}</span><br>${ASTN(RCOUNTS[fRockI])} ASTEROIDS · ${RCOUNTS[fRockI]} ROCK STACKS · SCORE ${fScore}<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST TIME!':'BEST '+fmtT(b)}</span>`; }
     else msg=`<span style="color:#ff5060">${why}</span><br>${bigLeft()} ASTEROIDS · ${stonesLeft()} STONES LEFT · SCORE ${fScore}`; }
@@ -1399,7 +1411,7 @@ function fieldEnd(win,why){ if(LP&&CUR===C2){ LPQ.push(()=>fieldEnd(win,why)); r
     msg=`<span style="color:#5f8">SQUADRON DOWN IN ${t} — THE AID SHIP REACHES THE COLONY</span><br>SCORE ${fScore} (time bonus ${bonus})<br><span style="color:${nb?'#f0b030':'#3a5a8a'}">${nb?'NEW BEST FOR '+fmtT(fLimit)+'!':'BEST FOR '+fmtT(fLimit)+' · '+b}</span>`; }
   else msg=`<span style="color:#ff5060">${why}</span><br>ACES DOWN ${fAces.filter(a=>a.dead).length} OF 4 · SCORE ${fScore}`;
   fNew=[]; fBees=[]; fTanks=[]; fRockets=[]; SQ=[]; tbOff(); for(const g of sqMeshes) g.visible=false; mode='corridor'; fGroup.visible=false; floor.visible=true; camera.fov=62; camera.updateProjectionMatrix(); scene.fog.near=90; scene.fog.far=VIEW_FAR-40; camera.far=900; camera.updateProjectionMatrix();
-  lockEl.style.display='none'; bhArEl.style.display='none'; orbCv.style.display='none'; ML.on=false; resetGame(); state='title'; titleEl.style.display='flex'; resEl.innerHTML=msg; tapeEnd(why,win); resEl.innerHTML+=tally+sqT+(GOD()?'<br><span style="font-size:11px;color:#c080ff;letter-spacing:.15em">INFINITE MODE — RECORDS NOT KEPT</span>':'')+(NET.on?'<br><span style="font-size:11px;color:#ffb030;letter-spacing:.15em">TWO-PLAYER RUN — TEAM SCORE · RECORDS NOT KEPT</span>':'')+(lastTape?'<br><span style="font-size:11px;color:#3a8ad0;letter-spacing:.15em">WATCH IT AGAIN: WATCH LAST RADAR ON THE MENU (Y / R)</span>':''); renderFieldLine();
+  lockEl.style.display='none'; bhArEl.style.display='none'; orbCv.style.display='none'; clkEl.style.display='none'; MSH.on=false; ML.on=false; resetGame(); state='title'; titleEl.style.display='flex'; resEl.innerHTML=msg; tapeEnd(why,win); resEl.innerHTML+=tally+sqT+(GOD()?'<br><span style="font-size:11px;color:#c080ff;letter-spacing:.15em">INFINITE MODE — RECORDS NOT KEPT</span>':'')+(NET.on?'<br><span style="font-size:11px;color:#ffb030;letter-spacing:.15em">TWO-PLAYER RUN — TEAM SCORE · RECORDS NOT KEPT</span>':'')+(lastTape?'<br><span style="font-size:11px;color:#3a8ad0;letter-spacing:.15em">WATCH IT AGAIN: WATCH LAST RADAR ON THE MENU (Y / R)</span>':''); renderFieldLine();
 }
 function fieldHurt(n,src='other'){ const bt=bannerTo; if(LP) bannerTo=CURI(); try{ fieldHurt0(n,src); } finally{ bannerTo=bt; } }
 function fieldHurt0(n,src){ if(FJ.inv>0||FJ.dead) return; FJ.lastHit=src; if(FSTAT) FSTAT.taken[src]=(FSTAT.taken[src]||0)+n; if(!GOD()) FJ.hull-=n; FJ.inv=.5; flash(.6+.1*n); shake=.5+.2*n; snd('hit'); rumble(.6+.1*n,.6,220);
@@ -1424,9 +1436,14 @@ function drawHeal(time){ for(const h of fHeal){ const R=2.6, hh=hidF(h.p); if(Ma
     const blink=h.T-h.t<4?(Math.sin(time*14)>0?1:.25):1, near=Math.abs(hh)<R, r=near?Math.sqrt(R*R-hh*hh):.6, c=toS(h.p), a=(near?.95:.45)*blink*(.8+.2*Math.sin(time*5));
     circle(c,r,0,HEAL_C,a,18); circle(c,r,1,HEAL_C,a*.6,18); circle(c,r,2,HEAL_C,a*.6,18);
     const k=r*.6; glow.seg([c[0],c[1]-k,c[2]],[c[0],c[1]+k,c[2]],WHITE,a); glow.seg([c[0]-k,c[1],c[2]],[c[0]+k,c[1],c[2]],WHITE,a); glow.seg([c[0],c[1],c[2]-k],[c[0],c[1],c[2]+k],WHITE,a); } }
-function aceKill(e){ healDrop(e.p,.6); if(FSTAT) FSTAT.aceKills++; e.dead=true; e.hp=0; fScore+=1000; fBooms.push({p:e.p.slice(),t:0,T:1.1,R:12,col:e.c}); snd('boom'); rumble(.5,.8,300);
-  if(fLock===e) fLock=null; const left=fAces.filter(a=>!a.dead).length+(fKind==='rocks'?ACE_N()-fAces.length:0);
-  banner(left?`${e.name} DOWN · ${left} TO GO`:'SQUADRON DOWN!',e.col,1800);
+function aceKill(e,hard){ if(e.dead) return;
+  if(e.dis){ e.dead=true; e.dis=false; e.hp=0; fScore+=300; healDrop(e.p,.4); fBooms.push({p:e.p.slice(),t:0,T:1.2,R:14,col:e.c}); snd('boom'); rumble(.5,.8,300); if(fLock===e) fLock=null; banner(`${e.name} BLOWN APART`,e.col,1400); return; }
+  const fall=!hard&&fKind==='rocks'&&BH_ON();   // (an engine-dead ace tumbles into the nearest hole)
+  healDrop(e.p,.6); if(FSTAT) FSTAT.aceKills++; fScore+=1000; rumble(.5,.8,300);
+  if(fall){ e.dis=true; e.hp=3; e.fallT=0; e.tg=null; e.dv=k4(e.f,e.speed*.6); e.tw=perp4(rnd4(),e.f); fBooms.push({p:e.p.slice(),t:0,T:.6,R:6,col:SMOKE}); snd('hit'); }
+  else { e.dead=true; e.hp=0; fBooms.push({p:e.p.slice(),t:0,T:1.1,R:12,col:e.c}); snd('boom'); if(fLock===e) fLock=null; }
+  const left=fAces.filter(a=>!a.dead&&!a.dis).length+(fKind==='rocks'?ACE_N()-fAces.length:0);
+  banner(left?`${e.name} DOWN${fall?' — FALLING INTO THE HOLE':''} · ${left} TO GO`:'SQUADRON DOWN!',e.col,1800);
   if(!left&&fKind!=='rocks'){ FJ.inv=99; setTimeout(()=>{ if(mode==='field') fieldEnd(true); },1800); } }   // (in Asteroids the win is checked with the rocks)
 // LOCK-ON (X / F): cycles through the aces. While locked, your slice tilts around your nose so the ace stays in it —
 //   you still have to turn and line up the shot yourself.
@@ -1517,9 +1534,10 @@ function fieldStep(dt){
   if(fKind==='rocks'&&dt>.05){ fieldStep(dt/2); fieldStep(dt/2); return; }   // (the well is steep: never take big steps)
   if(GUEST()) return guestStep(dt);
   if(F3) flat3();
-  fT+=dt; const J=FJ; tbStep(dt);
+  fT+=dt; const J=FJ; tbStep(dt); msStep(dt);
+  if(MSH.docked&&fT-MSH.dockT>3.6){ fieldEnd('dock'); return; }
   if(TB.done&&fT-TB.endT>5){ fieldEnd('merge','THE HOLES MERGED'); return; }
-  if(flyStep(J,dt)) return;
+  if(MSH.on&&MSH.intro>0) msIntroJet(J); else if(MSH.on&&MSH.docked&&MSH.who===J) msDockJet(J,dt); else if(flyStep(J,dt)) return;
   // ── the aid ship's crossing is the clock ──
   if(aid){ const u=Math.min(1,fT/fLimit); aid.p=a4(aid.a,k4(s4(aid.b,aid.a),u));
   if(fT>=fLimit&&!J.dead&&J.inv<50) return fieldEnd(false,`TIME'S UP — THE AID SHIP REACHED THE COLONY WITH ${fAces.filter(a=>!a.dead).length} ACES STILL FLYING`);
@@ -1544,7 +1562,7 @@ function jetCrash(J){
     if(aid){ const q=s4(J.p,aid.p); if(Math.abs(d4(q,aid.cols[0]))<43&&Math.abs(d4(q,aid.cols[1]))<8&&Math.abs(d4(q,aid.cols[2]))<10&&Math.abs(d4(q,aid.cols[3]))<7){ fieldHurt(1); J.p=a4(J.p,k4(n4(q),4)); } }
   } }
 function fieldWorld2(dt){ const J=FJ;
-  for(const e of fAces){ if(e.dead) continue; const J=aceTgt(e,dt); e.stT-=dt; e.flash-=dt; e.cool-=dt;
+  for(const e of fAces){ if(e.dead) continue; if(e.dis){ aceFall(e,dt); continue; } const J=aceTgt(e,dt); e.stT-=dt; e.flash-=dt; e.cool-=dt;
     const tp=s4(J.p,e.p), dist=l4(tp), toP=k4(tp,1/Math.max(dist,1e-3));
     const onMe=d4(J.F,k4(toP,-1))>.96&&dist<220;          // you're lined up behind it
     if(e.st!=='evade'&&onMe&&Math.random()<dt*(e.style==='slash'?.4:.9)*AG.evade){ e.st='evade'; e.stT=RR(1.4,2.6);
@@ -1583,8 +1601,9 @@ function fieldWorld2(dt){ const J=FJ;
   if(fKind==='rocks'&&!J.dead&&!TB.done&&fAces.length<ACE_N()&&(fT>=aceAt(fAces.length)||fClear())){ const now=fClear()&&fT<aceAt(fAces.length), L=aceList(), W=TB.on?3:1;
     const k=fAces.length, add=now?L.length-k:W, all=makeAces(false,L); for(let q=0;q<add;q++) fAces.push(all[k+q]); fAcesT=fAcesT||fT;
     banner(now&&add>W?`ROCKS CLEAR — ${all.slice(k).map(a=>a.name).join(' · ')} INBOUND`:W>1?`ACE WAVE ${Math.floor(k/3)+1} OF 3 INBOUND — ${all.slice(k,k+W).map(a=>a.name).join(' · ')}`:`ACE INBOUND — ${all[k].name}, ${all[k].note.toUpperCase()}`,all[k].col,2800); snd('ping'); snd('buzz'); rumble(.4,.6,400); }
-  if(fKind==='rocks'&&fClear()&&fAces.some(a=>!a.dead)&&!fWarn){ fWarn=1; if(fAces.length===ACE_N()&&fT>=aceAt(ACE_N()-1)) banner('ROCKS CLEAR — NOW DOWN THE ACES','#55ff88',2200); }
-  if(fKind==='rocks'&&fClear()&&fAces.length===ACE_N()&&fAces.every(a=>a.dead)&&!J.dead&&J.inv<50){ J.inv=99; banner('FIELD CLEAR!','#55ff88',1800); snd('orb'); setTimeout(()=>{ if(mode==='field') fieldEnd(true); },1600); }
+  if(fKind==='rocks'&&fClear()&&fAces.some(a=>!a.dead&&!a.dis)&&!fWarn){ fWarn=1; if(fAces.length===ACE_N()&&fT>=aceAt(ACE_N()-1)) banner('ROCKS CLEAR — NOW DOWN THE ACES','#55ff88',2200); }
+  if(MSH.on&&fClear()&&fAces.length===ACE_N()&&fAces.every(a=>a.dead||a.dis)&&!MSH.fClr){ MSH.fClr=1; banner('FIELD CLEAR! NOTHING LEFT FOR THEM TO HARVEST — GET BACK TO THE MOTHER SHIP','#55ff88',3200); snd('orb'); }
+  if(fKind==='rocks'&&!MSH.on&&fClear()&&fAces.length===ACE_N()&&fAces.every(a=>a.dead||a.dis)&&!J.dead&&J.inv<50){ J.inv=99; banner('FIELD CLEAR!','#55ff88',1800); snd('orb'); setTimeout(()=>{ if(mode==='field') fieldEnd(true); },1600); }
   fBolts=fBolts.filter(b=>b.life>0);
   for(const b of fEb){ b.life-=dt; if(!J.dead&&segHit(b.p,b.v,dt,J.p,2.1)){ b.life=0; fieldHurt(1,'ace'); continue; }
     if(lpSplit()&&GJ&&!GJ.dead&&segHit(b.p,b.v,dt,GJ.p,2.1)){ b.life=0; hurtJ(GJ,1,'ace'); continue; }
@@ -1652,7 +1671,7 @@ function misBoom(m,onTarget){ m.dead=true; const P=m.p.slice();
   const go=()=>{ fBooms.push({p:P,t:0,T:1,R:14,col:NOVA_C}); fBooms.push({p:P.slice(),t:0,T:.5,R:6,col:new THREE.Color('#ffffff')});
     if(l4(s4(P,FJ.p))<450){ snd('bigboom'); rumble(.6,.7,350); shake=Math.max(shake,.4); }
     if(onTarget){ const o=m.o; if(m.k==='fac') facBlow(o,m.f); else if(m.k==='tank'){ if(!o.dead) killTank(o,true); }
-      else if(m.k==='ace'){ if(!o.dead){ o.hp-=4; o.flash=.3; if(o.hp<=0) aceKill(o); } } else if(m.k==='bee'&&!o.dead){ o.dead=true; fScore+=50; if(FSTAT) FSTAT.beeKills++; } }
+      else if(m.k==='ace'){ if(!o.dead){ if(o.dis) aceKill(o,true); else { o.hp-=4; o.flash=.3; if(o.hp<=0) aceKill(o,true); } } } else if(m.k==='bee'&&!o.dead){ o.dead=true; fScore+=50; if(FSTAT) FSTAT.beeKills++; } }
     const inR=(q,r)=>l4(s4(q,P))<r;
     for(const k of fTanks) if(!k.dead&&inR(k.p4||a4(k.rock.p,k4(k.u,k.rock.r)),9)) killTank(k,true);
     for(const r of fRockets) if(!r.dead&&inR(r.p,14)){ rocketBoom(r); fScore+=25; }
@@ -2105,8 +2124,10 @@ const HITS={
   rocket:r=>{ rocketBoom(r); fScore+=25; },
   fac:(a,dir,f)=>{ f.hp--; f.fl=.12; snd('clank'); wakeHive(a); if(f.hp<=0) facBlow(a,f); },
   tank:k=>{ k.hp--; k.fl=.12; snd('clank'); if(k.hp<=0) killTank(k,true); },
-  bee:(e,dir)=>{ shove(e,dir,POOL.LASER_V,2); e.dead=true; if(FSTAT) FSTAT.beeKills++; fScore+=50; snd('thud'); healDrop(e.p,.08);
-    fBooms.push({p:e.p.slice(),t:0,T:.45,R:3,col:new THREE.Color('#ffc81e')}); if(e.st==='rest'&&e.rock) wakeHive(e.rock); },
+  bee:(e,dir)=>{ if(e.dis){ e.dead=true; fScore+=25; snd('thud'); fBooms.push({p:e.p.slice(),t:0,T:.45,R:3,col:new THREE.Color('#ffc81e')}); return; }
+    shove(e,dir,POOL.LASER_V,2); if(FSTAT) FSTAT.beeKills++; fScore+=50; snd('thud'); healDrop(e.p,.08); if(e.st==='rest'&&e.rock) wakeHive(e.rock);
+    if(fKind==='rocks'&&BH_ON()){ e.dis=true; e.st='fall'; e.fallT=0; fBooms.push({p:e.p.slice(),t:0,T:.3,R:1.6,col:SMOKE}); }   // (a stunned bee drops toward the hole)
+    else { e.dead=true; fBooms.push({p:e.p.slice(),t:0,T:.45,R:3,col:new THREE.Color('#ffc81e')}); } },
   rock:(a,dir)=>{ shove(a,dir,POOL.LASER_V,a.r); if(fKind==='rocks'){ a.fl=.12; wakeHive(a); if(a.tier>0){ a.hp--; snd('thud',.6); if(a.hp<=0) breakRock(a); } else { snd('clank',.5); if(fT>fHintT){ fHintT=fT+7; banner('TOO TOUGH — SHOOT ITS GLOWING FUEL FACILITY','#40ff90',1600); } } }
     else if(a.r<6){ a.hp=(a.hp??2)-1; if(a.hp<=0){ fBooms.push({p:a.p.slice(),t:0,T:.6,R:a.r*1.5,col:new THREE.Color('#c8a070')}); a.p=k4(rnd4(),FR*.95); fScore+=10; } } } };
 function hitDo(k,o,dir,f){ if(!GUEST()) return HITS[k](o,dir,f);
@@ -2143,7 +2164,7 @@ function fieldDraw(time){ lookSync();
     else m.rotation.set(a.rx+time*a.sx,a.ry+time*a.sy,0);
     const rg=m.children[1]; rg.visible=!!S.ring; if(S.ring){ rg.scale.setScalar(S.ring.r0); rg.rotation.set(S.ring.tx,0,S.ring.tz); }
     m.children[0].material.color.copy(palW(clamp(a.p[3]*.19,-EXT,EXT))).lerp(new THREE.Color(0x8a7a68),.55); if(a.fl>0||a===fLock) m.children[0].material.color.set(a.fl>0?0xffffff:0xff3cc8); }
-  drawHole(time);
+  drawHole(time); msDraw(time);
   // wreckage: tumbling 4D slabs, cut by your slice
   for(const d of fDeb){ const h=Math.abs(hidF(d.p)); if(h>d.hs[0]+d.hs[1]+d.hs[2]+d.hs[3]) continue; sliceBox4(d.p,d.cols,d.hs,d.col,.35,.9); }
   // the aid ship: a long 4D freighter, solid where your slice cuts it
@@ -2155,7 +2176,7 @@ function fieldDraw(time){ lookSync();
       const h=rest?0:hidF(b.p), s=toS(b.p); if(s[2]>30||Math.hypot(...s)>450) continue;
       const m=beePool[bi++], k=Math.sqrt(1-(h/BEE_T)**2); m.visible=true; m.position.set(...s); m.scale.setScalar(1.5*k);
       const fs=dirS(b.v); if(Math.hypot(...fs)>.05) m.lookAt(s[0]+fs[0],s[1]+fs[1],s[2]+fs[2]);
-      const fl=Math.sin(time*70+b.ph)*.7; m.userData.wings[0].rotation.z=fl; m.userData.wings[1].rotation.z=-fl;
+      const fl=b.dis?.9:Math.sin(time*70+b.ph)*.7; m.userData.wings[0].rotation.z=fl; m.userData.wings[1].rotation.z=-fl;
       if(b===fAim){ const r=2.6; for(const [a1,b1] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ glow.seg([s[0]+a1*r,s[1]+b1*r,s[2]],[s[0]+a1*r*.5,s[1]+b1*r,s[2]],COL_ORB,1); glow.seg([s[0]+a1*r,s[1]+b1*r,s[2]],[s[0]+a1*r,s[1]+b1*r*.5,s[2]],COL_ORB,1); } } }
     for(;bi<beePool.length;bi++) beePool[bi].visible=false; }
   // the surface: fuel facilities, rocket tanks, and their rockets
@@ -2195,8 +2216,10 @@ function fieldDraw(time){ lookSync();
   aceMesh.forEach((m,i)=>{ const e=fAces[i]; m.visible=false; if(!e||e.dead) return; const h=hidF(e.p); if(Math.abs(h)>=ACE_T) return;
     const s=toS(e.p), k=Math.sqrt(1-(h/ACE_T)**2), fs=dirS(e.f); m.visible=true; m.position.set(...s); m.scale.setScalar(1.25*k);
     if(Math.hypot(...fs)>.15) m.lookAt(s[0]+fs[0],s[1]+fs[1],s[2]+fs[2]);
-    const col=e.flash>0?WHITE:e.c; m.children[1].material.color.copy(col);
-    glow.seg(s,[s[0]-fs[0]*7,s[1]-fs[1]*7,s[2]-fs[2]*7],COL_PACER,.7*k);
+    const col=e.flash>0?WHITE:e.dis?SMOKE:e.c; m.children[1].material.color.copy(col);
+    if(e.dis){ const v=dirS(e.dv), vl=Math.hypot(...v)||1; for(let q=0;q<5;q++){ const a=4+q*5+Math.random()*2, j=q*.7; glow.seg([s[0]-v[0]/vl*a+(Math.random()-.5)*j,s[1]-v[1]/vl*a+(Math.random()-.5)*j,s[2]-v[2]/vl*a],[s[0]-v[0]/vl*(a+4),s[1]-v[1]/vl*(a+4)+j*.5,s[2]-v[2]/vl*(a+4)],q?SMOKE:COL_PACER,(.8-.13*q)*k); }
+      if(Math.random()<.5) glow.seg(s,[s[0]+(Math.random()-.5)*5,s[1]+(Math.random()-.5)*5,s[2]+(Math.random()-.5)*5],COL_PACER,k); }
+    else glow.seg(s,[s[0]-fs[0]*7,s[1]-fs[1]*7,s[2]-fs[2]*7],COL_PACER,.7*k);
     if(e===fAim){ const r=7; for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ glow.seg([s[0]+a*r,s[1]+b*r,s[2]],[s[0]+a*r*.55,s[1]+b*r,s[2]],COL_ORB,1); glow.seg([s[0]+a*r,s[1]+b*r,s[2]],[s[0]+a*r,s[1]+b*r*.55,s[2]],COL_ORB,1); } } });
   drawMate(time); drawSquad(time);
   // shots near your slice
@@ -2275,6 +2298,7 @@ function radarCollect(){ const J=FJ, out=[];
   for(const r of fRockets) if(!r.dead) add('rocket',r.p);
   for(const b of fBees) if(!b.dead&&b.st!=='rest') add('bee',b.p);
   if(aid) add('aid',aid.p,0,'','AID',false,true);
+  if(MSH.on&&MSH.c) add('ship',MSH.c,0,'','SHIP',false,true);
   if(BH_ON()) for(const H of TB.H) if(H.m>0) add('hole',H.p,0,'',TB.on&&TB.live>1?'':'HOLE',false,true);
   for(const m of SQ) if(!m.dead) add('sq',m.p,0,m.col,m.trouble?'HELP':m.name.slice(0,5),false,true);
   for(const e of fAces) if(!e.dead) add('ace',e.p,0,e.col,e.name,e===fLock,true);
@@ -2285,7 +2309,7 @@ function radarCollect(){ const J=FJ, out=[];
 const RSTY={ rockB:it=>({col:it.lk?'#ff3cc8':'#40ff90',s:3.6,ring:1}), rock:it=>({col:it.lk?'#ff3cc8':'#d0a870',s:clamp(it.r/6,1.2,2.6)}),
   drock:it=>it.r<14||Math.hypot(it.x,it.y,it.h,it.u)>RS_R?null:({col:'rgba(170,150,120,.7)',s:clamp(it.r/9,1.6,3.5),ring:it.r/9>3}),
   tank:()=>({col:'#ff7a20',s:2.2,ring:1}), heal:()=>({col:'#55ff88',s:2.4}), rocket:()=>({col:'#ffffff',s:1.2}), bee:()=>({col:'#ffc81e',s:1.4}),
-  aid:it=>({col:'#d8e8ff',s:4,label:it.lb}), hole:it=>({col:'#c080ff',s:4.5,label:it.lb}), ace:it=>({col:it.c,s:3.8,ring:1,label:it.lk?it.lb:''}), bomb:()=>({col:'#ff60e0',s:2.4}), mate:it=>({col:'#ffb030',s:4,ring:1,label:it.lb}), sq:it=>({col:it.c,s:3.2,ring:1,label:it.lb}) };
+  aid:it=>({col:'#d8e8ff',s:4,label:it.lb}), ship:it=>({col:'#a8c8ff',s:5,ring:1,label:it.lb}), hole:it=>({col:'#c080ff',s:4.5,label:it.lb}), ace:it=>({col:it.c,s:3.8,ring:1,label:it.lk?it.lb:''}), bomb:()=>({col:'#ff60e0',s:2.4}), mate:it=>({col:'#ffb030',s:4,ring:1,label:it.lb}), sq:it=>({col:it.c,s:3.2,ring:1,label:it.lb}) };
 function drawRadarStack(g,W,Hh,list,footer){
   const cx=W/2, cy=122, A=118, B=70, HT=80;
   const P=(u,v,w)=>{ const k=1/(1+.2*v); return [cx+u*A*k, cy-v*B*k-w*HT*k*.5, k]; };     // u right, v forward, w = off your slice (−1..1)
@@ -2526,8 +2550,8 @@ function fieldHUD(){ const J=FJ, left=Math.max(0,fLimit-fT), live=fAces.filter(a
   if(HUDT%3===0){
   if(fKind==='rocks'){ const b=bestGet('4dj_rbest8_'+RCOUNTS[fRockI]+(F3?'_3d':''));
     IH=`HULL <span class="val">${GOD()?'∞ ':''}${'■'.repeat(Math.max(0,J.hull))}${'□'.repeat(Math.max(0,J.maxHull-Math.max(0,J.hull)))}</span> &nbsp; MISSILES <span class="val" style="color:#ff60e0">${GOD()?'∞':'▲'.repeat(fBombs)||'—'}</span> &nbsp; SCORE <span class="val">${fScore}</span><br>`+
-      `FUEL SITES <span class="val" style="color:#40ff90">${fAst.reduce((n,a)=>n+(a.facs?a.facs.filter(f=>!f.dead).length:0),0)}</span> &nbsp; ASTEROIDS <span class="val" style="color:#d0a870">${bigLeft()}</span> &nbsp; STACKS <span class="val" style="color:#ffd040">${fStacks.filter(x=>x.whole).length}</span> &nbsp; STONES <span class="val" style="color:#ffd040">${stonesLeft()}</span> &nbsp; TANKS <span class="val" style="color:#ff7a20">${fTanks.length}</span>${(n=>n?` &nbsp; <span style="color:#ffc81e;font-weight:bold">ANGRY BEES ${n}</span>`:'')(fBees.filter(b=>b.st!=='rest').length)} &nbsp; TIME <span class="val">${fmtT(fT)}</span>${b?' &nbsp; BEST '+fmtT(b):''}${TB.on?((l)=>` &nbsp; MERGER IN <span class="val" style="color:${l<60?'#ff5060':'#c080ff'}">${fmtT(l)}</span>`)(Math.max(0,TB.T-fT)):''}<br>`+
-      (fAces.length?`ACES ${fAces.map(a=>`<span style="color:${a.dead?'#3a4a6a':a.col};font-weight:bold">${a.dead?'<s>'+a.name+'</s>':a.name+' '+'▮'.repeat(a.hp)}</span>`).join(' &nbsp;')}`:'')+(fAces.length<ACE_N()?`${fAces.length?' &nbsp; ':''}<span style="color:#ff7060">${TB.on?(fAces.length?'NEXT ACE WAVE':'FIRST ACE WAVE'):(fAces.length?'NEXT ACE':'FIRST ACE')} IN ${fmtT(Math.max(0,aceAt(fAces.length)-fT))}</span>`:'')+sqHUD()+
+      `FUEL SITES <span class="val" style="color:#40ff90">${fAst.reduce((n,a)=>n+(a.facs?a.facs.filter(f=>!f.dead).length:0),0)}</span> &nbsp; ASTEROIDS <span class="val" style="color:#d0a870">${bigLeft()}</span> &nbsp; STACKS <span class="val" style="color:#ffd040">${fStacks.filter(x=>x.whole).length}</span> &nbsp; STONES <span class="val" style="color:#ffd040">${stonesLeft()}</span> &nbsp; TANKS <span class="val" style="color:#ff7a20">${fTanks.length}</span>${(n=>n?` &nbsp; <span style="color:#ffc81e;font-weight:bold">ANGRY BEES ${n}</span>`:'')(fBees.filter(b=>b.st!=='rest'&&!b.dis).length)} &nbsp; TIME <span class="val">${fmtT(fT)}</span>${b?' &nbsp; BEST '+fmtT(b):''}${TB.on?((l)=>` &nbsp; MERGER IN <span class="val" style="color:${l<60?'#ff5060':'#c080ff'}">${fmtT(l)}</span>`)(Math.max(0,TB.T-fT)):''}<br>`+
+      (fAces.length?`ACES ${fAces.map(a=>`<span style="color:${a.dead?'#3a4a6a':a.dis?'#8a8a92':a.col};font-weight:bold">${a.dead?'<s>'+a.name+'</s>':a.dis?a.name+' ↓ FALLING':a.name+' '+'▮'.repeat(a.hp)}</span>`).join(' &nbsp;')}`:'')+(fAces.length<ACE_N()?`${fAces.length?' &nbsp; ':''}<span style="color:#ff7060">${TB.on?(fAces.length?'NEXT ACE WAVE':'FIRST ACE WAVE'):(fAces.length?'NEXT ACE':'FIRST ACE')} IN ${fmtT(Math.max(0,aceAt(fAces.length)-fT))}</span>`:'')+sqHUD()+
       (l4(J.p)>fieldR()?'<br><span style="color:#ff5060;font-weight:bold">LEAVING THE FIELD — TURN BACK</span>':'')+
       ((r=>r<230?`<br><span style="color:${r<140?'#ff4060':'#c080ff'};font-weight:bold">${r<140?'DEEP IN THE WELL — BOOST STRAIGHT OUT!':'BLACK HOLE '+Math.round(r)+' — THE PULL GETS STRONG FAST'}</span>`:'')(bhD(J.p))); }
   else IH=`HULL <span class="val">${GOD()?'∞ ':''}${'■'.repeat(Math.max(0,J.hull))}${'□'.repeat(Math.max(0,J.maxHull-Math.max(0,J.hull)))}</span> &nbsp; MISSILES <span class="val" style="color:#ff60e0">${GOD()?'∞':'▲'.repeat(fBombs)||'—'}</span> &nbsp; SCORE <span class="val">${fScore}</span><br>`+
@@ -2540,7 +2564,7 @@ function fieldHUD(){ const J=FJ, left=Math.max(0,fLimit-fT), live=fAces.filter(a
     const ms=ML.on?(misOk(ML.o)?(ML.t>=MS.lockT?'<span style="color:#ff60e0;font-weight:bold">◆ LOCKED — LET GO TO FIRE · BOOST / BRAKE SWITCH</span>':'<span style="color:#ffb0f0">LOCKING ON…</span>'):'<span style="color:#a06090">NO LOCK — LET GO TO FIRE STRAIGHT AHEAD</span>'):'';
     VH=`${lookOn()?'<span style="color:#9fd8ff">FREE LOOK · GUNS FOLLOW'+(LOOK.w?' · SLICE TURNED '+(LOOK.w>0?'+':'')+Math.round(LOOK.w*57.3)+'° INTO W':'')+' · PRESS WHEEL = AHEAD</span> · ':''}SPEED <b>${Math.round(J.speed)}</b> ${J.orb?'<span style="color:#55ff88;font-weight:bold">ORBIT ASSIST</span>':bar+' '+(Math.abs(g-3)<.02?'CRUISE':g<.02?'FULL BRAKE':g>5.98?'FULL BOOST':g<3?'BRAKING '+Math.round((3-g)/3*100)+'%':'BOOST '+Math.round((g-3)/3*100)+'%')} ${ms||fAim?' · ':''}${ms||(fAim?'<span style="color:#5f8;font-weight:bold">◆ ON TARGET</span>':'')}`; }
   setH(viewEl,VH); }
-  if(HUDT%3===0) drawOrbit();
+  if(HUDT%3===0){ drawOrbit(); msClock(); }
   bhArrowUpdate();
   if(HUDT%2===1) return fieldLockBox(J);
   if(fRadarM===0) fieldRadarStack(); else if(fRadarM===1){ if(dialCv.width!==230){ dialCv.width=230; dialCv.height=250; } fieldRadar(); }
@@ -2562,7 +2586,7 @@ const MODES=[
   {id:'hall', name:'HALLWAY RUN', desc:'race down a four-dimensional city: gates, drones, serpents and more', go:()=>start(), help:'hall'},
   {id:'field',name:'DEBRIS FIELD', desc:'all-range dogfight: down 4 aces before the aid ship reaches the colony', go:()=>fieldStart('aces'), help:'fly',
     opt:{get:()=>'TIME LIMIT '+fmtT(fTime()), step:d=>fieldTimeStep(d)}},
-  {id:'rocks',name:'ASTEROIDS', desc:'three black holes spiral toward a merger that will tear the torus apart — with your squad of four, blow up the fuel facilities waiting to harvest it before time runs out; three waves of three aces', go:()=>fieldStart('rocks'), help:'fly',
+  {id:'rocks',name:'ASTEROIDS', desc:'launch from the mother ship with your squad of four: three black holes spiral toward a merger that will tear the torus apart — deny the fuel facilities 50–60% of its harvest, survive three waves of three aces, and get back to the ship before the merger', go:()=>fieldStart('rocks'), help:'fly',
     opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks4',fRockI); }catch(e){} }}},
   {id:'rocks3',name:'ASTEROIDS 3D', desc:'the same level in ordinary 3D space: a ring of rocks orbiting the black hole, with nothing hidden in a 4th dimension', go:()=>fieldStart('rocks',true), help:'fly',
     opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks4',fRockI); }catch(e){} }}},
@@ -2676,6 +2700,7 @@ function surfRefresh(){ for(const a of fAst) if(a.facs) for(const f of a.facs){ 
 function lpFieldPlayer(dt){ const J=FJ;
   if(F3){ J.p[3]=0; if(J.gv) J.gv[3]=0; let F=n4([J.F[0],J.F[1],J.F[2],0]), U=[J.U[0],J.U[1],J.U[2],0]; U=n4(s4(U,k4(F,d4(U,F))));
     J.R=n4([U[1]*F[2]-U[2]*F[1],U[2]*F[0]-U[0]*F[2],U[0]*F[1]-U[1]*F[0],0]); J.F=F; J.U=U; J.N=[0,0,0,-1]; }
+  if(MSH.on){ msDock(J); if(MSH.docked&&MSH.who===J){ msDockJet(J,dt); return; } }
   if(flyStep(J,dt)) return;
   surfRefresh();
   jetCrash(J);
@@ -2810,7 +2835,7 @@ const sqTP=(k,o,f)=>k==='fac'?facP(o,f):k==='tank'?(o.p4||a4(o.rock.p,k4(o.u,o.r
 const sqAlive=(k,o,f)=>o&&!o.dead&&(k!=='fac'||!f.dead)&&(k!=='tank'||o.rock&&!o.rock.dead);
 function sqPick(m){ const P=nearJ(m.p); let best=null, bs=1e9, bk='', bf=null; m.tgT=RR(4,8);
   const take=(o,k,f,Q,w)=>{ const q=s4(Q,P.p), sc=(l4(s4(Q,m.p))+3*Math.abs(d4(q,P.N))+(d4(q,P.F)<0?250:0))*w; if(sc<bs){ bs=sc; best=o; bk=k; bf=f; } };   // (rather ahead of you, near your slice: where you'll see them fight)
-  for(const e of fAces) if(!e.dead){ const d=l4(s4(e.p,m.p)); if(d>(m.style==='wild'?1000:m.style==='guard'?750:320)) continue;
+  for(const e of fAces) if(!e.dead&&!e.dis){ const d=l4(s4(e.p,m.p)); if(d>(m.style==='wild'?1000:m.style==='guard'?750:320)) continue;
     take(e,'ace',null,e.p,m.style==='wild'?.4:m.style==='guard'?(e.tg?.7:.35):.85); }
   for(const a of fAst){ if(!a.facs||a.dead||l4(s4(a.p,P.p))>380) continue; for(const f of a.facs) if(!f.dead) take(a,'fac',f,facP(a,f),m.style==='queen'?.8:1); }
   for(const k of fTanks){ if(k.dead||!k.rock||k.rock.dead) continue; const Q=sqTP('tank',k); if(l4(s4(Q,P.p))>380) continue; take(k,'tank',null,Q,m.style==='wild'?.7:1.15); }
@@ -2850,14 +2875,14 @@ function sqFall(m,dt){ const H=bhNear(m.p)||{p:[0,0,0,0],rh:BH.RH}, d=s4(H.p,m.p
     if(m.tow>=1.6){ m.trouble=null; m.inv=3; m.fall=0; m.f=near.F.slice(); m.F=m.f; m.U=near.U.slice(); m.speed=near.speed; m.tgt=null; m.tgT=2; sqThanks(m); } }
   else m.tow=Math.max(0,m.tow-.5*dt);
   if(bd<H.rh+2) sqDown(m,`${m.name} FELL INTO THE BLACK HOLE`); }
-function sqStep(dt){ if(!SQ.length||GUEST()) return; const u=TB.on?fT/TB.T:0;
+function sqStep(dt){ if(!SQ.length||GUEST()) return; if(MSH.on&&MSH.intro>0){ msIntroSquad(); return; } const u=TB.on?fT/TB.T:0;
   if(!TB.done&&(sqWellT-=dt)<=0){ sqWellT=RR(10,20);                                                    // now and then an engine dies
     if(u>.08&&u<.93&&!SQ.some(m=>m.trouble==='well')){ const c=SQ.filter(m=>!m.dead&&!m.trouble&&l4(s4(m.p,FJ.p))<450);
       if(c.length){ const m=c[Math.floor(Math.random()*c.length)]; m.trouble='well'; m.fall=5; m.tow=0; m.towB=0; m.pend=[]; sqSay(m,m.well,'#ff7060',3600); snd('buzz'); sqWellT=RR(100,160); } } }
   for(const m of SQ){ if(m.dead) continue; m.flash-=dt; if(m.inv>0&&m.inv<50) m.inv-=dt; m.cool-=dt; m.giveT-=dt;
     for(const q of m.pend){ q.t-=dt; if(q.t<=0){ q.done=1; if(sqAlive(q.k,q.o,q.f)) sqHit(q); } } if(m.pend.length) m.pend=m.pend.filter(q=>!q.done);
     if(m.trouble==='well'){ sqFall(m,dt); continue; }
-    let ch=null; for(const e of fAces) if(!e.dead&&e.tg===m&&l4(s4(e.p,m.p))<320){ ch=e; break; }          // an ace on its tail
+    let ch=null; for(const e of fAces) if(!e.dead&&!e.dis&&e.tg===m&&l4(s4(e.p,m.p))<320){ ch=e; break; }          // an ace on its tail
     if(ch&&!m.trouble){ m.trouble='ace'; m.trA=ch; if(fT>m.helpT){ m.helpT=fT+25; sqSay(m,m.help.replace('{A}',ch.name),'#ff7060',2800); snd('buzz'); } }
     else if(m.trouble==='ace'){ const e=m.trA; if(!e||e.dead){ m.trouble=null; if(e) sqThanks(m); } else if(e.tg!==m||l4(s4(e.p,m.p))>520) m.trouble=null; }
     if(window.__sqFreeze) continue; if(!TB.done) sqFly(m,dt); else m.p=a4(m.p,k4(m.f,m.speed*dt));
@@ -2882,6 +2907,86 @@ function drawSquad(time){ for(const g of sqMeshes) g.visible=false;
     else if(ah<60){ const a=1-(ah-ACE_T)/60, c=h>0?COL_W:COL_WB; circle(s,2.2,2,m.c,a,16); circle(s,2.2,1,c,a*.6,16); }   // off your slice: a ghost in their colour
     if(s[2]<0){ const r=Math.max(tr?6:4,d*(tr?.05:.028)), a=tr?.6+.4*Math.sin(time*10):ah<ACE_T?.75:.4, col=tr?SQ_RED:m.c;
       for(const [a1,b1] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ glow.seg([s[0]+a1*r,s[1]+b1*r,s[2]],[s[0]+a1*r*.6,s[1]+b1*r,s[2]],col,a); glow.seg([s[0]+a1*r,s[1]+b1*r,s[2]],[s[0]+a1*r,s[1]+b1*r*.6,s[2]],col,a); } } } }
+const clkEl=document.getElementById('tbclk');
+// ═══ THE MOTHER SHIP: the five jets launch from it at the start, and you fly back into its launch tube to get clear of the merger.
+//   Deny them half the harvest (50%) and you may dock; between 50% and 60% their harvest may still be enough for them, from 60% it surely isn't.
+//   Miss the ship when the holes merge and the blast takes you with the torus. ═══
+const MSH={on:false,c:null,fr:null,ring:null,T:8.5,intro:0,docked:0,dockT:0,who:null,radio:[],pct:0,f50:0,f60:0,f90:0,fClr:0,nagT:0};
+const MS_COL=new THREE.Color('#7f9fd8'), MS_DARK=new THREE.Color('#3c5480'), MS_LIT=new THREE.Color('#40ff90');
+// the ship's pieces in its own frame [ahead, up, right, W]: centre, then half-sizes. Between the two hulls runs the open launch tube.
+const MS_PARTS=[[[0,0,-24,0],[70,10,10,22],MS_COL],[[0,0,24,0],[70,10,10,22],MS_COL],[[-5,15,0,0],[75,5,34,22],MS_DARK],[[0,-14,0,0],[65,4,30,20],MS_DARK],
+  [[-38,27,0,0],[14,7,9,10],MS_COL],[[-80,0,0,0],[10,14,30,18],MS_DARK]];
+const MS_TUBE=[70,10,14,22];
+function msPct(){ const tot=TB.tot0||1, left=TB.done?TB.left:bigLeft()+stonesLeft(); return clamp(Math.round(100*(1-left/tot)),0,100); }
+function msInit(){ Object.assign(MSH,{on:TB.on&&!F3&&fKind==='rocks'&&!TRAIN,intro:0,docked:0,dockT:0,who:null,radio:[],pct:0,f50:0,f60:0,f90:0,fClr:0,nagT:0}); if(!MSH.on) return;
+  // (worked out from the ring alone, so both players online put it in the same place)
+  const D=Math.hypot(TOR.R1,TOR.R2), a=TOR.R1/D, b=TOR.R2/D, F=[0,0,a,b], U=[a,b,0,0], R=[b,-a,0,0], N=[0,0,b,-a];
+  MSH.ring=[TOR.R1,TOR.R2,0,0]; MSH.fr=[F,U,R,N];
+  const cs=gearSp(3), L=cs*(MSH.T-2.6)/1.5;          // (far enough back that you reach the ring at cruising speed)
+  MSH.c=a4(a4(MSH.ring,k4(F,-(L-40))),k4(U,45));
+  const solo=!(LP&&C2)&&!NET.on;
+  if(solo){ MSH.intro=1; for(const m of SQ) m.tgT+=MSH.T; }
+  const fg=SQ.find(m=>m.name==='FAGATRON'), t0=solo?0:1.5;
+  MSH.radio=[[t0+.2,solo?'LAUNCH! THE SQUAD LEAVES THE MOTHER SHIP':'THE SQUAD IS ON THE RING','#a8c8ff',2600,'ping'],
+    [t0+3,`THREE BLACK HOLES MERGE IN ${fmtT(TB.T)} · THEIR FUEL FACILITIES WILL HARVEST IT · DENY THEM 50–60% OF IT, THEN GET BACK TO THE MOTHER SHIP`,'#d0a870',5200],
+    [t0+8.6,'FAGATRON: THEY’VE SEEN US! THREE SQUADS OF THEIR BEST ACES ARE ON THEIR WAY TO THE RING.',fg?fg.col:'#ff3cb4',4200,'buzz'],
+    [t0+13,'YOU: LET’S BLOW THIS THING BEFORE THE THREE BIG BOYS COLLIDE WITH THE POWER OF ALL THE STARS IN THE GALAXY!','#3ecfcf',4800]]; }
+const msPath=(A,B,u)=>a4(A,k4(s4(B,A),(u+u*u)/2));        // a catapult launch: quick off the deck, quicker at the end
+function msPose(o,A,B,u){ o.p=msPath(A,B,u); const d=n4(s4(B,A)), bl=clamp((u-.55)/.45,0,1), F=MSH.fr[0];
+  o.f=n4(a4(k4(d,1-bl),k4(F,bl))); o.U=perp4(MSH.fr[1],o.f); o.N=MSH.fr[3].slice(); }
+function msIntroJet(J){ const d=2.6, u=clamp((fT-d)/(MSH.T-d),0,1);
+  msPose(J,a4(MSH.c,k4(MSH.fr[0],-40)),MSH.ring,u); J.F=J.f; delete J.f; J.R=MSH.fr[2].slice(); J.gv=[0,0,0,0]; J.kick=null; J.inv=60;
+  J.speed=u>0?gearSp(3)*(.35+.65*u):0; J.boost=u>0&&u<.75?1:0; J.pr=J.yr=J.bk=0;
+  if(fT>=MSH.T){ MSH.intro=0; J.p=MSH.ring.slice(); J.F=MSH.fr[0].slice(); J.U=MSH.fr[1].slice(); J.R=MSH.fr[2].slice(); J.N=MSH.fr[3].slice(); J.thr=3; J.orb=false; J.speed=gearSp(3); J.boost=0; J.inv=1.5; } }
+function msIntroSquad(){ SQ.forEach((m,i)=>{ if(m.dead) return; const sd=i%2?1:-1, row=1+Math.floor(i/2), d=.6*i, u=clamp((fT-d)/(MSH.T-d),0,1), [F,,R]=MSH.fr;
+  msPose(m,a4(MSH.c,k4(F,30-15*i)),a4(MSH.ring,a4(k4(R,sd*34*row),k4(F,12+16*row))),u); m.F=m.f; m.speed=gearSp(3); m.inv=3; }); }
+// inside the launch tube?
+function msInTube(p){ const q=s4(p,MSH.c); for(let k=0;k<4;k++) if(Math.abs(d4(q,MSH.fr[k]))>MS_TUBE[k]) return false; return true; }
+function msStep(dt){ if(!MSH.on) return;
+  while(MSH.radio.length&&fT>=MSH.radio[0][0]){ const r=MSH.radio.shift(); banner(r[1],r[2],r[3]); if(r[4]) snd(r[4]); }
+  MSH.pct=msPct(); if(GUEST()||TB.done) return; const l=TB.T-fT, J=FJ;
+  if(!MSH.f50&&MSH.pct>=50){ MSH.f50=1; banner('HALF THE HARVEST DENIED — YOU CAN DOCK ANY TIME · 60% MAKES SURE OF IT','#ffd040',3200); snd('orb'); }
+  else if(!MSH.f60&&MSH.pct>=60){ MSH.f60=1; banner('60% DENIED — THEIR HARVEST WILL FAIL · NOW GET BACK TO THE MOTHER SHIP','#55ff88',3200); snd('orb'); }
+  if(!MSH.f90&&l<90){ MSH.f90=1; banner('90 SECONDS — HEAD FOR THE MOTHER SHIP!','#a8c8ff',2600); snd('ping'); }
+  msDock(J); }
+function msDock(J){ if(!MSH.on||GUEST()||TB.done||MSH.docked||MSH.intro>0||J.dead||!msInTube(J.p)) return;
+  if(MSH.pct<50){ if(fT>MSH.nagT){ MSH.nagT=fT+4; banner(`DENY THEM HALF THE HARVEST BEFORE YOU DOCK — ${MSH.pct}% SO FAR`,'#ff7060',2000); } return; }
+  MSH.docked=1; MSH.dockT=fT; MSH.who=J; J.inv=99; for(const m of SQ) m.inv=99; banner('DOCKED! THE MOTHER SHIP JUMPS CLEAR WITH THE SQUAD','#a8c8ff',3400); snd('orb'); rumble(.4,.5,400); }
+// docked: your jet glides to a stop in the tube, then the ship jumps
+function msDockJet(J,dt){ const T=a4(MSH.c,k4(MSH.fr[0],-20)), k=Math.min(1,dt*1.6); J.p=a4(J.p,k4(s4(T,J.p),k)); J.speed*=Math.exp(-2*dt); J.boost=0; J.gv=[0,0,0,0];
+  J.F=n4(a4(J.F,k4(s4(MSH.fr[0],J.F),k))); J.U=perp4(J.U,J.F); }
+function msDraw(time){ if(!MSH.on||!MSH.c) return; const h=hidF(MSH.c), jump=MSH.docked&&fT-MSH.dockT>2.6;
+  if(jump){ const t=fT-MSH.dockT-2.6; flash(.15); circle(toS(MSH.c),20+160*t,2,MS_COL,Math.max(0,1-t),40); return; }
+  if(Math.abs(h)<40) for(const [o,hs,col] of MS_PARTS){ const c=[0,1,2,3].reduce((p,k)=>a4(p,k4(MSH.fr[k],o[k])),MSH.c); sliceBox4(c,MSH.fr,hs,col,.2,.8); }
+  const [F,U,R]=MSH.fr, mouth=a4(MSH.c,k4(F,70)), hm=hidF(mouth), pu=.6+.4*Math.sin(time*4);
+  if(Math.abs(hm)<22){ // the mouth of the launch tube lit green, and runway lights down its floor
+    for(let i=0;i<24;i++){ const a0=i/24*6.2832, a1=(i+1)/24*6.2832, P=a=>toS(a4(mouth,a4(k4(R,Math.cos(a)*13),k4(U,Math.sin(a)*9))));
+      glow.seg(P(a0),P(a1),MS_LIT,.7*pu); }
+    for(let x=-60;x<=60;x+=12){ const q=toS(a4(a4(MSH.c,k4(F,x)),k4(U,-9))); const w=(((x+time*60)%24)+24)%24<6?1:.3;
+      glow.seg(toS(a4(a4(a4(MSH.c,k4(F,x)),k4(U,-9)),k4(R,-6))),toS(a4(a4(a4(MSH.c,k4(F,x)),k4(U,-9)),k4(R,6))),MS_LIT,w); } }
+  else if(Math.abs(h)<400){ const a=Math.max(.2,1-Math.abs(h)/400); circle(toS(MSH.c),34,2,h>0?COL_W:COL_WB,a,40); circle(toS(MSH.c),40,2,MS_COL,a*.6,40); } }
+// the clock (top right): the merger, each wave of aces, how much of the harvest you've denied, and the way home
+function msClock(){ if(!(TB.on&&mode==='field'&&fKind==='rocks')){ clkEl.style.display='none'; return; } clkEl.style.display='block';
+  const l=Math.max(0,TB.T-fT), pct=MSH.pct; let h=`<span style="color:${l<60?'#ff5060':'#c080ff'}">MERGER <b class="big">${TB.done?'NOW!':fmtT(l)}</b></span>`;
+  for(let k=0;k<3;k++){ const came=fAces.length>3*k, n=fAces.slice(3*k,3*k+3), live=n.filter(a=>!a.dead&&!a.dis).length;
+    h+=`<br>ACE WAVE ${k+1} &nbsp;`+(!came?`<b style="color:#ffb070">${fmtT(Math.max(0,aceAt(3*k)-fT))}</b>`:live?`<b style="color:#ff5050">HERE · ${live} LEFT</b>`:'<b style="color:#3f8a5a">DOWN ✓</b>'); }
+  h+=`<br>HARVEST DENIED <b style="color:${pct>=60?'#55ff88':pct>=50?'#ffd040':'#ff7060'}">${pct}%</b>`;
+  if(MSH.on&&MSH.c) h+=`<br><span style="color:#6a88c0">${pct<50?'DOCK FROM 50%':pct<60?'DOCK · 60% IS SAFE':'DOCK!'} · SHIP</span> <b style="color:#a8c8ff">${Math.round(l4(s4(MSH.c,FJ.p)))}</b>`;
+  setH(clkEl,h); }
+
+// ═══ SHOT-DOWN ACES AND BEES DON'T BLOW UP: their engines die and they tumble into the nearest hole.
+//   Keep shooting a falling one (or hit it with a missile) and it blows apart. ═══
+function aceFall(e,dt){ const H=bhNear(e.p); e.flash-=dt; e.fallT+=dt;
+  let acc=bhAcc(e.p,true); if(H){ const d=s4(H.p,e.p), l=l4(d)||1; acc=a4(acc,k4(d,Math.min(30,4+1.3*e.fallT)/l)); }
+  e.dv=a4(e.dv,k4(acc,dt)); const sp=l4(e.dv); if(sp>130) e.dv=k4(e.dv,130/sp);
+  e.kv=e.kv||[0,0,0,0]; e.p=a4(e.p,k4(a4(e.dv,e.kv),dt)); e.kv=k4(e.kv,Math.exp(-1.2*dt));
+  e.f=n4(a4(e.f,k4(e.tw,dt*2.4))); e.tw=perp4(e.tw,e.f);                            // tumbling end over end
+  if(H&&bhIn(e.p,0)||e.fallT>60){ e.dead=true; e.dis=false; if(fLock===e) fLock=null; banner(`${e.name} FELL INTO THE BLACK HOLE`,'#c080ff',1600); flash(.15); snd('boom',.5); } }
+function beeFall(b,dt){ const H=bhNear(b.p); b.fallT=(b.fallT||0)+dt;
+  let acc=bhAcc(b.p,true); if(H){ const d=s4(H.p,b.p), l=l4(d)||1; acc=a4(acc,k4(d,Math.min(30,5+1.5*b.fallT)/l)); }
+  b.v=a4(b.v,k4(acc,dt)); const sp=l4(b.v); if(sp>120) b.v=k4(b.v,120/sp); b.p=a4(b.p,k4(b.v,dt));
+  if(b.fallT>90) b.dead=true; }
+
 // ═══ LOOP ═══
 // ═══ TWO PLAYERS ONLINE: the rest ═══
 const GUEST=()=>NET.on&&NET.role==='guest'&&mode==='field';
@@ -2921,7 +3026,7 @@ function netHUD(){ const who=NET.role==='host'?'P2':'P1';
   const dist=Math.round(l4(s4(GJ.p,FJ.p))), h=Math.round(hidF(GJ.p));
   return `<br><span style="color:#ffb030">ONLINE · ${who} ${GJ.dead?'<b>DOWN — BACK SOON</b>':'<span class="val" style="color:#ffb030">'+'■'.repeat(Math.max(0,GJ.hull))+'</span>'+' · '+dist+' M'+(Math.abs(h)>ACE_T?' · W '+(h>0?'+':'')+h:'')}</span>`; }
 // ── the host: what the world looks like right now ──
-const BEE_ST=['rest','attack','recoil','tired'];
+const BEE_ST=['rest','attack','recoil','tired','fall'];
 function netSnap(){ const S={t:'s',T:r2(fT),sc:fScore,e:r2(bhE),j:jetPack(FJ),rn:[],r:[],k:[],rk:[],b:[],a:[],eb:[],hb:[],h:[],bm:[],nv:[],ev:NET.ev}, fr=++NET.fr; NET.ev=[];
   for(const a of fAst){ if(a.dead||!a.O) continue; const id=oid(a), fresh=!NET.sent.has(id);
     if(fresh){ NET.sent.add(id); S.rn.push({id,r:r2(a.r),tier:a.tier,m:a.m,spA:a.spA,spB:a.spB,name:a.name,col:a.col||0,st:a.stone?1:0,O:a.O.map(D4),fc:a.facs?a.facs.map(f=>a.O.map(o=>r3(d4(f.u,o)))):0}); }
@@ -2932,7 +3037,7 @@ function netSnap(){ const S={t:'s',T:r2(fT),sc:fScore,e:r2(bhE),j:jetPack(FJ),rn
     S.k.push([id,oid(k.rock),D4(k.u),D4(k.t),D4(k.s),k.fl>0?1:0,r2(Math.max(0,k.kick)),r2(k.cool),k.hp]); }
   for(const r of fRockets) if(!r.dead) S.rk.push([oid(r),P4(r.p),P4(r.v),r2(r.life)]);
   for(const b of fBees) if(!b.dead) S.b.push([oid(b),P4(b.p),P4(b.v),BEE_ST.indexOf(b.st),b.rock?oid(b.rock):0,r2(b.ph||0)]);
-  for(const e of fAces) S.a.push([e.i,P4(e.p),D4(e.f),e.hp,e.flash>0?1:0,e.dead?1:0]);
+  for(const e of fAces) S.a.push([e.i,P4(e.p),D4(e.f),e.hp,e.flash>0?1:0,e.dead?1:0,e.dis?1:0,e.dis?P4(e.dv):0]);
   S.q=SQ.map(m=>[m.i,P4(m.p),D4(m.f),m.hp,m.dead?1:0,m.trouble==='well'?2:m.trouble?1:0,Math.round(m.speed)]);
   for(const b of fEb) S.eb.push([P4(b.p),P4(b.v),r2(b.life),b.col.getHexString()]);
   for(const b of fBolts) if(!b.g) S.hb.push([P4(b.p),P4(b.v),r2(b.life)]);
@@ -2964,7 +3069,7 @@ function netApply(S){ if(mode!=='field') return; const M=NET.m;
   fRockets.forEach((r,i)=>{ const q=S.rk[i]; r.p=q[1]; r.v=q[2]; r.life=q[3]; });
   [fBees,M.be]=keyed(S.b,M.be,q=>({_n:q[0],dead:false,o:[1,0,0,0],o2:[0,1,0,0]}));
   fBees.forEach((b,i)=>{ const q=S.b[i]; b.p=q[1]; b.v=q[2]; b.st=BEE_ST[q[3]]||'attack'; b.rock=M.rk[q[4]]; b.ph=q[5]; });
-  fAces=S.a.map(q=>{ const A=ACES9[q[0]], e=M.ac[q[0]]||(M.ac[q[0]]={...A,i:q[0],c:new THREE.Color(A.col),maxHp:A.hp,kv:[0,0,0,0],flash:0}); e.p=q[1]; e.f=q[2]; e.hp=q[3]; if(q[4]) e.flash=.12; e.dead=!!q[5]; return e; });
+  fAces=S.a.map(q=>{ const A=ACES9[q[0]], e=M.ac[q[0]]||(M.ac[q[0]]={...A,i:q[0],c:new THREE.Color(A.col),maxHp:A.hp,kv:[0,0,0,0],flash:0}); e.p=q[1]; e.f=q[2]; e.hp=q[3]; if(q[4]) e.flash=.12; e.dead=!!q[5]; e.dis=!!q[6]; if(q[7]) e.dv=q[7]; return e; });
   fEb=S.eb.map(q=>({p:q[0],v:q[1],life:q[2],col:colOf(q[3])}));
   fBolts=fBolts.filter(b=>!b.g).concat(S.hb.map(q=>({p:q[0],v:q[1],life:q[2],g:1})));
   [fHeal,M.he]=keyed(S.h,M.he,q=>({_n:q[0],dead:false}));
@@ -2976,7 +3081,7 @@ function netApply(S){ if(mode!=='field') return; const M=NET.m;
   for(const e of S.ev) if(e[0]==='b') banner(e[1],e[2],e[3]); else snd(e[1],e[2]);
   if(fLock&&fLock.dead) fLock=null; }
 // the guest's step: fly your own jet, let the world drift on between the host's updates, and look after your own hits and knocks
-function guestStep(dt){ if(F3) flat3(); fT+=dt; const J=FJ; tbStep(dt); for(const m of SQ) if(!m.dead&&m.trouble!=='well') m.p=a4(m.p,k4(m.f,m.speed*dt));
+function guestStep(dt){ if(F3) flat3(); fT+=dt; const J=FJ; tbStep(dt); msStep(dt); for(const m of SQ) if(!m.dead&&m.trouble!=='well') m.p=a4(m.p,k4(m.f,m.speed*dt));
   if(flyStep(J,dt)) return;
   for(const a of fAst){ a.p=a4(a.p,k4(a.v,dt)); if(a.fl>0) a.fl-=dt;
     if(a.O&&a.spin){ const A=a.O[a.spA].slice(), B=a.O[a.spB].slice(), th=a.spin*dt; a.spT=[A,B,th]; for(let i=0;i<4;i++) a.O[i]=rotIn(a.O[i],A,B,th); if(a.facs) for(const f of a.facs) f.u=rotIn(f.u,A,B,th); } }
@@ -2987,7 +3092,7 @@ function guestStep(dt){ if(F3) flat3(); fT+=dt; const J=FJ; tbStep(dt); for(cons
     if(!J.dead&&J.inv<50&&segHit(r.p,r.v,dt,J.p,2.4)){ fieldHurt(2,'rocket'); r.dead=true; netSend({t:'rk',id:r._n}); fBooms.push({p:r.p.slice(),t:0,T:.75,R:6.5,col:new THREE.Color('#ffa040')}); } }
   fRockets=fRockets.filter(r=>!r.dead);
   for(const b of fBees) b.p=a4(b.p,k4(b.v,dt));
-  for(const e of fAces) if(!e.dead){ e.p=a4(e.p,k4(e.f,e.speed*dt)); e.flash-=dt; }
+  for(const e of fAces) if(!e.dead){ e.p=a4(e.p,k4(e.dis&&e.dv?e.dv:e.f,e.dis&&e.dv?dt:e.speed*dt)); e.flash-=dt; }
   for(const h of fHeal){ h.t+=dt; h.p=a4(h.p,k4(h.v,dt));
     if(!J.dead&&!h.dead&&l4(s4(J.p,h.p))<5.5){ h.dead=true; const was=J.hull; J.hull=Math.min(J.maxHull,J.hull+2); snd('orb'); netSend({t:'heal',id:h._n});
       banner(J.hull>was?'REPAIRED +'+(J.hull-was):'HULL FULL · +100','#55ff88',900); fBooms.push({p:h.p.slice(),t:0,T:.5,R:4,col:HEAL_C}); } }
@@ -3126,7 +3231,7 @@ function adaptRes(gap,busy){ if(gap>250||document.hidden||state==='title'||state
 const PERF={n:0,sim:0,draw:0,hud:0,ren:0,long:0,worst:0,gaps:[],pr:0}; window.__jetPerf=PERF;
 function perfNote(a,b,c,d,e){ const k=PERF.n<60?1/(PERF.n+1):1/60; PERF.n++; if(e-a>30&&PERF.n>30){ (PERF.slow=PERF.slow||[]).push([Math.round(a),+(b-a).toFixed(1),+(c-b).toFixed(1),+(d-c).toFixed(1),+(e-d).toFixed(1),+fT.toFixed(1)]); if(PERF.slow.length>40) PERF.slow.shift(); } PERF.sim+=((b-a)-PERF.sim)*k; PERF.draw+=((c-b)-PERF.draw)*k; PERF.hud+=((d-c)-PERF.hud)*k; PERF.ren+=((e-d)-PERF.ren)*k; }
 requestAnimationFrame(frame);
-window.__jet={set sqLog(v){ window.__sqLog=v; },set sqFreeze(v){ window.__sqFreeze=v; },get TB(){return TB;},get SQ(){return SQ;},get fTv(){return fT;},get fStacks(){return fStacks;},get resHTML(){return resEl.innerHTML;},bhAcc,bhIn,tbFinal,sqThanks,get LP(){return LP;},get C1(){return C1;},get C2(){return C2;},lpSet,lpJoin,lpLoad,get CUR(){return CUR;},lpSplit,get NET(){return NET;},set fT(v){fT=v;},get GJ(){return GJ;},netSnap,netApply,get FJ(){return FJ;},get fAces(){return fAces;},get fBolts(){return fBolts;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},get bhE(){return bhE;},set bhE(v){bhE=v;},setDiff(d){fDiff=d;},get lastTape(){return lastTape;},tapeOpen,tapeAct,get TP(){return TP;},get state(){return state;},novaShove,get fAst(){return fAst;},get fHeal(){return fHeal;},healDrop,set TRAIN(v){TRAIN=v;},get fTanksAll(){return fTanksAll;},get apT(){return apT;},autoPilot,set AUTO(v){AUTO=v;},get AUTO(){return AUTO;},get FSTAT(){return FSTAT;},set TG(v){TG={...TG0,...v};},set AG(v){AG={...AG0,...v};},get TG(){return TG;},get AG(){return AG;},TG0,AG0,applyDiff,get DIFFS(){return DIFFS;},fieldStep,get fT(){return fT;},misFire,misHold,misRelease,get ML(){return ML;},get fMis(){return fMis;},get fStacks(){return fStacks;},get fSecs(){return fSecs;},get fLinks(){return fLinks;},get fBeamPairs(){return fBeamPairs;},get ORB(){return ORB;},orbPredict,orbFrame,orbToggle,gearShift,gearSp,VCirc,stonesLeft,bigLeft,LOOK,aimF,lookOn,lookReset,MOUSE,fieldFire,get fBolts2(){return fBolts;},get PAD(){return PAD;},get keys(){return keys;},thrStep,fClear,netSections,sawNow,pulNow,sawAt,pulAt,get fFed(){return fFed;},set fFed(v){fFed=v;},stackGoal,homeAt,set fBombs(v){fBombs=v;},get fBombs(){return fBombs;},get fScore(){return fScore;},get fBees(){return fBees;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},surf,facBlow,get MODES(){return MODES;},jmGo,set mF(v){mF=v;renderJMenu();},get fKind(){return fKind;},togglePause,toMainMenu,fieldStart,fieldEnd,FJ,get fAces(){return fAces;},get fAst(){return fAst;},get mode(){return mode;},fieldLock,uTurn,rec,findNext,get lockJ(){return lockJ;},get theta(){return theta;},jet,tick,get enemies(){return enemies;},get boxes(){return boxes;},get holes(){return holes;},get state(){return state;},start,findNext,spawnWave,get ebolts(){return ebolts;},
+window.__jet={set sqLog(v){ window.__sqLog=v; },get MSH(){return MSH;},msInTube,aceKill,get HITS(){return HITS;},get fBees(){return fBees;},fieldEnd,set sqFreeze(v){ window.__sqFreeze=v; },get TB(){return TB;},get SQ(){return SQ;},get fTv(){return fT;},get fStacks(){return fStacks;},get resHTML(){return resEl.innerHTML;},bhAcc,bhIn,tbFinal,sqThanks,get LP(){return LP;},get C1(){return C1;},get C2(){return C2;},lpSet,lpJoin,lpLoad,get CUR(){return CUR;},lpSplit,get NET(){return NET;},set fT(v){fT=v;},get GJ(){return GJ;},netSnap,netApply,get FJ(){return FJ;},get fAces(){return fAces;},get fBolts(){return fBolts;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},get bhE(){return bhE;},set bhE(v){bhE=v;},setDiff(d){fDiff=d;},get lastTape(){return lastTape;},tapeOpen,tapeAct,get TP(){return TP;},get state(){return state;},novaShove,get fAst(){return fAst;},get fHeal(){return fHeal;},healDrop,set TRAIN(v){TRAIN=v;},get fTanksAll(){return fTanksAll;},get apT(){return apT;},autoPilot,set AUTO(v){AUTO=v;},get AUTO(){return AUTO;},get FSTAT(){return FSTAT;},set TG(v){TG={...TG0,...v};},set AG(v){AG={...AG0,...v};},get TG(){return TG;},get AG(){return AG;},TG0,AG0,applyDiff,get DIFFS(){return DIFFS;},fieldStep,get fT(){return fT;},misFire,misHold,misRelease,get ML(){return ML;},get fMis(){return fMis;},get fStacks(){return fStacks;},get fSecs(){return fSecs;},get fLinks(){return fLinks;},get fBeamPairs(){return fBeamPairs;},get ORB(){return ORB;},orbPredict,orbFrame,orbToggle,gearShift,gearSp,VCirc,stonesLeft,bigLeft,LOOK,aimF,lookOn,lookReset,MOUSE,fieldFire,get fBolts2(){return fBolts;},get PAD(){return PAD;},get keys(){return keys;},thrStep,fClear,netSections,sawNow,pulNow,sawAt,pulAt,get fFed(){return fFed;},set fFed(v){fFed=v;},stackGoal,homeAt,set fBombs(v){fBombs=v;},get fBombs(){return fBombs;},get fScore(){return fScore;},get fBees(){return fBees;},get fTanks(){return fTanks;},get fRockets(){return fRockets;},surf,facBlow,get MODES(){return MODES;},jmGo,set mF(v){mF=v;renderJMenu();},get fKind(){return fKind;},togglePause,toMainMenu,fieldStart,fieldEnd,FJ,get fAces(){return fAces;},get fAst(){return fAst;},get mode(){return mode;},fieldLock,uTurn,rec,findNext,get lockJ(){return lockJ;},get theta(){return theta;},jet,tick,get enemies(){return enemies;},get boxes(){return boxes;},get holes(){return holes;},get state(){return state;},start,findNext,spawnWave,get ebolts(){return ebolts;},
   get theta(){return theta;}, set theta(v){theta=v;setView();}, keys, PAD};
 </script>
 </body>
