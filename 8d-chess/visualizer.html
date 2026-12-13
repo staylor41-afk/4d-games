@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* Inside the Claude app's browser pane, keep away from the game controller so Chrome and Windows have it to themselves. */
+if(/ Claude\//.test(navigator.userAgent)){try{Object.defineProperty(Navigator.prototype,"getGamepads",{value:function(){return [];},configurable:true});}catch(e){}const _ae=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,...a){if(t==="gamepadconnected"||t==="gamepaddisconnected")return;return _ae.call(this,t,...a);};}</script>
 <script src="engine-web.js"></script>
 <script src="chess-online.js"></script>
 <meta charset="utf-8">

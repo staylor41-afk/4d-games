@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Inside the Claude app's browser pane, keep away from the game controller so Chrome and Windows have it to themselves. */
+if(/ Claude\//.test(navigator.userAgent)){try{Object.defineProperty(Navigator.prototype,"getGamepads",{value:function(){return [];},configurable:true});}catch(e){}const _ae=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,...a){if(t==="gamepadconnected"||t==="gamepaddisconnected")return;return _ae.call(this,t,...a);};}</script>
 <title>4D Jet</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -152,6 +154,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>F</td><td>lock on to the enemy ahead (F again lets go; no enemy: turn to the gate hole)</td></tr>
     <tr><td>U</td><td>fullscreen on / off</td></tr>
     <tr><td>T · V</td><td>reset 4D look · look straight into W</td></tr>
+    <tr><td>Y</td><td>view: Y·X·Z ↔ Y·X·W (in the hallway you always fly along X)</td></tr>
     <tr><td>M · ESC</td><td>4D map on / off · pause</td></tr>
   </table>
   </div>
@@ -182,6 +185,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>W A S D · ARROWS</td><td>pitch and turn</td></tr>
     <tr><td>Q / E</td><td>turn your nose into W</td></tr>
     <tr><td>Z / C · B</td><td>tilt your slice into W · missile (hold to lock on, let go to fire)</td></tr>
+    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
     <tr><td>, / .</td><td>sharp turn left / right (hold)</td></tr>
     <tr><td>MOUSE</td><td>FREE LOOK + GUN PLATFORM: click the game to capture the mouse (Esc lets go). Move it to look round your jet, 360° every way, without changing course — the guns follow your eyes. RIGHT button: main gun · LEFT button: missile (hold to lock, let go to fire) · WHEEL: turn your slice into W · press the WHEEL: look straight ahead. Touch the controller and it all snaps back to straight ahead.</td></tr>
     <tr><td>SHIFT · CTRL</td><td>throttle: hold to open up / close down (smooth, with a notch at cruise)</td></tr>
@@ -490,13 +494,25 @@ function findNext(){
   let bestE=null, bd=1e9; for(const e of enemies){ const dx=e.x-jet.x; if(dx<15||dx>450) continue; if(dx<bd){ bd=dx; bestE=e; } }
   if(bestE&&lookToward(bestE.z,bestE.w)) banner('TURNING TO A DRONE','#ff3050',900);
 }
+// Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden).
+//   In the hallway you always fly along X, so there it swaps between the first two.
+const VIEWS3=[{n:3,name:'Y · X · Z'},{n:2,name:'Y · X · W'},{n:0,name:'Y · Z · W'}], AXN4=['X','Y','Z','W'];
+function viewNext(){
+  if(mode!=='field'){ unlock(); const inW=Math.abs(Math.sin(theta))>.97, inZ=Math.abs(Math.cos(theta))>.97;
+    const toW=inZ?true:inW?false:Math.abs(Math.sin(theta))>=.7;   // straight already: swap; in between: the nearer one
+    thTarget=toW?Math.PI/2:0; banner(toW?'VIEW Y · X · W · Z HIDDEN':'VIEW Y · X · Z · W HIDDEN','#7ff8ff',1100); return; }
+  const J=FJ; if(J.dead) return; const a=J.N.map(Math.abs), m=Math.max(a[0],a[2],a[3]), cur=a.indexOf(m);
+  let i=VIEWS3.findIndex(v=>v.n===cur); if(i<0) i=0; else if(m>.97) i=(i+1)%3;
+  const v=VIEWS3[i], T=[0,0,0,0]; T[v.n]=J.N[v.n]>=0?1:-1; J.viewTo=T;
+  banner('VIEW '+v.name+' · '+AXN4[v.n]+' HIDDEN','#7ff8ff',1100); }
 function doAction(code){
-  if(mode==='field'){ switch(code){ case 'KeyF': fieldLock(); break; case 'KeyV': uTurn(); break; case 'KeyL': loopTheLoop(); break;
+  if(mode==='field'){ switch(code){ case 'KeyY': viewNext(); break; case 'KeyF': fieldLock(); break; case 'KeyV': uTurn(); break; case 'KeyL': loopTheLoop(); break;
       case 'ShiftLeft': case 'ShiftRight': gearShift(1); break; case 'ControlLeft': case 'ControlRight': gearShift(-1); break;
       case 'KeyO': orbToggle(); break; case 'KeyI': orbView(); break;
     case 'KeyM': fRadarM=(fRadarM+1)%3; dialCv.style.display=fRadarM<2?'':'none'; banner(['RADAR: WHOLE FIELD','RADAR: FLAT','RADAR OFF'][fRadarM],'#3a8ad0',700); break; case 'Escape': case 'KeyP': togglePause(); break; } return; }
   switch(code){
     case 'KeyT': unlock(); thTarget=0; break;
+    case 'KeyY': viewNext(); break;
     case 'KeyV': unlock(); thTarget=Math.abs(wrapA(theta-Math.PI/2))<.3?0:Math.PI/2; break;
     case 'KeyF': findNext(); break;
     case 'KeyM': mapOn=!mapOn; dialCv.style.display=mapOn?'':'none'; break;
@@ -1487,6 +1503,11 @@ function flyStep0(J,dt){
         const th=J.sw*dt; J.F=rotIn(J.F,A,B,th); J.U=rotIn(J.U,A,B,th); J.R=rotIn(J.R,A,B,th); J.N=rotIn(J.N,A,B,th); } }
     if(look) [J.F,J.N]=rotP(J.F,J.N,look*1.15*dt);
     if(tilt) [J.R,J.N]=rotP(J.R,J.N,tilt*1.15*dt);
+    if(J.viewTo){ if(look||tilt) J.viewTo=null; else {   // Y: swing the whole frame so the hidden direction N becomes the chosen axis
+      const n=J.N, T=J.viewTo, c=clamp(d4(n,T),-1,1), ang=Math.acos(c);
+      if(ang<2e-3) J.viewTo=null;
+      else { const tp=n4(s4(T,k4(n,c))), th=Math.min(ang,Math.max(.8,ang*6)*dt);
+        J.F=rotIn(J.F,n,tp,th); J.U=rotIn(J.U,n,tp,th); J.R=rotIn(J.R,n,tp,th); J.N=rotIn(J.N,n.slice(),tp,th); } } }
     // locked: tilt the slice around your nose (U and R toward N) until the ace sits in it
     if(J.orb&&!AP&&(Math.abs(sx)>.35||Math.abs(sy)>.35||look||tilt||sharp||J.lt>0||J.ut>0)) orbOff('ORBIT ASSIST OFF — YOU HAVE THE STICK');
     if(!F3&&fLock&&!fLock.dead&&!look&&!tilt&&!J.orb){ const d=s4(fLock.p,J.p), p=s4(d,k4(J.F,d4(d,J.F))), h=d4(p,J.N), q=s4(p,k4(J.N,h)), a=l4(q);

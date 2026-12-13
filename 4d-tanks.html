@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Inside the Claude app's browser pane, keep away from the game controller so Chrome and Windows have it to themselves. */
+if(/ Claude\//.test(navigator.userAgent)){try{Object.defineProperty(Navigator.prototype,"getGamepads",{value:function(){return [];},configurable:true});}catch(e){}const _ae=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,...a){if(t==="gamepadconnected"||t==="gamepaddisconnected")return;return _ae.call(this,t,...a);};}</script>
 <title>4D Tanks</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -119,7 +121,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 <div id="keys" class="hud keys">
 <b>W/S</b> drive along your aim &nbsp; <b>A/D</b> turn &nbsp; <b>↑/↓</b> aim up/down &nbsp; <b>SPACE</b> fire &nbsp; <b>J</b> jump &nbsp; <b>F</b> spray paint &nbsp; <b>U</b> fullscreen &nbsp; <b>SHIFT+WASD</b> pen aim<br>
 <b>Q/E · ←/→</b> scroll your look into ∓4D &nbsp; <b>Z/C</b> step to neighbouring slice<br>
-<b>T</b> reset 4D look &nbsp; <b>V</b> look into W &nbsp; <b>X</b> lock on / let go &nbsp; <b>H</b> add hunter &nbsp; <b>M</b> word mode &nbsp; <b>DRAG</b> free look &nbsp; <b>WHEEL</b> zoom<br>
+<b>T</b> reset 4D look &nbsp; <b>V</b> look into W &nbsp; <b>Y</b> view Y·X·Z / Y·X·W / Y·Z·W &nbsp; <b>X</b> lock on / let go &nbsp; <b>H</b> add hunter &nbsp; <b>M</b> word mode &nbsp; <b>DRAG</b> free look &nbsp; <b>WHEEL</b> zoom<br>
 <b>N</b> camera &nbsp; <b>R</b> radar &nbsp; <b>P</b> sight line &nbsp; <b>H</b> help
 </div>
 <div id="padkeys" class="hud keys" style="display:none">
@@ -168,6 +170,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>O</td><td>4D side view: bands turned 20°, 40°, 60° into W either side</td></tr>
     <tr><td>SPACE · J · F</td><td>fire the laser where you look · jump · spray paint (hold)</td></tr>
     <tr><td>T · V · X</td><td>reset 4D look · look straight into W · add armed hunter</td></tr>
+    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
     <tr><td>M</td><td>word mode on / off</td></tr>
     <tr><td>DRAG · WHEEL</td><td>free look · zoom</td></tr>
     <tr><td>N · R · P · I</td><td>camera · radar · laser sight line · detailed HUD</td></tr>
@@ -976,6 +979,7 @@ function doAction(code){
   switch(code){
     case 'KeyV': unlock(); omTarget = Math.abs(player.om)<Math.PI/4 ? Math.PI/2 : 0; break;
     case 'KeyT': unlock(); omTarget = 0; break;
+    case 'KeyY': viewNext(player); break;
     case 'KeyX': toggleLock(); break;
     case 'KeyO': cyclePeriph(); break;
     case 'KeyH': spawnHunter(); break;
@@ -1259,6 +1263,12 @@ function toggleLock(){
   if(!best){ banner('NOTHING TO LOCK ON','#3a5a8a',800); return; }
   lockT=best; snd('ping'); banner('LOCKED ON · '+(best.label||'TANK'),'#ff3cc8',900); rec.ev('lock',{who:best.label});
 }
+// Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden)
+const VIEWS3=[{n:3,name:'Y · X · Z'},{n:2,name:'Y · X · W'},{n:0,name:'Y · Z · W'}];
+function viewNext(t){ unlock(); omTarget=null; const n=lookN(t), a=n.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
+  let i=VIEWS3.findIndex(v=>v.n===cur); if(m>.985) i=(i+1)%3;
+  const v=VIEWS3[i], T=[0,0,0,0]; T[v.n]=n[v.n]>=0?1:-1; t.viewTo=T;
+  banner('VIEW '+v.name+' · '+AXN[v.n]+' HIDDEN','#7ff8ff',1100); }
 function unlock(msg){ if(!lockT) return; lockT=null; if(msg) banner(msg,'#3a5a8a',700); rec.ev('unlock',{why:msg||''}); }
 function lockStep(t,dt){
   const e=lockT; if(e.dead){ unlock('TARGET DOWN · LOCK RELEASED'); return; }
@@ -1297,6 +1307,12 @@ function updatePlayer(dt){
   if(lockT){ omTarget=null; lockStep(t,dt); }
   if(scroll){ t.om+=scroll*1.1*dt; omTarget=null; }
   else if(omTarget!==null){ let d=omTarget-t.om; t.om+=d*Math.min(1,dt*6); if(Math.abs(d)<.002){ t.om=omTarget; omTarget=null; } }
+  if(t.viewTo){ if(scroll||lockT) t.viewTo=null; else {   // Y: swing the whole frame so the hidden direction becomes the chosen axis
+    const n=norm(lookN(t)), T=t.viewTo, c=clamp(dot(n,T),-1,1), ang=Math.acos(c);
+    if(ang<2e-3) t.viewTo=null;
+    else { const tp=norm(sub(T,scl(n,c))), st=Math.min(ang,Math.max(.8,ang*6)*dt), cs=Math.cos(st)-1, sn=Math.sin(st);
+      const R=x=>{ const xn=dot(x,n), xt=dot(x,tp); return add(x,add(scl(n,xn*cs-xt*sn),scl(tp,xn*sn+xt*cs))); };
+      t.f=R(t.f); t.s=R(t.s); t.a=R(t.a); orthoTank(t); } } }
   t.om=Math.atan2(Math.sin(t.om),Math.cos(t.om));
   // drive along the aimed path — through X, Z and W together
   const drive=drawing?0:cl1(k('KeyW')-k('KeyS')+PAD.drive), slide=cl1(k('KeyC')-k('KeyZ')+PAD.slide);
@@ -1584,10 +1600,10 @@ function updateHUD(){
   const deg=Math.round(player.om*57.2958); gLook.textContent=deg+'°';
   const paintNow=`<span style="color:#${PAINT_COLS[(paintColI+(paintWas?0:1))%PAINT_COLS.length].getHexString()};font-weight:bold">●</span>`;
   if(!hudFull){
-    viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b>`+(PAD.lt?' &nbsp;<span style="color:#f0b030;font-weight:bold">◆ FREE LOOK</span>':'')+
+    viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b>`+(hn.name.length===1&&hn.axis!==1?` &nbsp;·&nbsp; VIEW <b>${VIEWS3.find(v=>v.n===hn.axis).name}</b>`:'')+(PAD.lt?' &nbsp;<span style="color:#f0b030;font-weight:bold">◆ FREE LOOK</span>':'')+
       (paintWas?` &nbsp;${paintNow} SPRAYING`:'')+(player.drawing?' &nbsp;<span style="color:#ffe23c;font-weight:bold">✎ DRAWING</span>':'');
   } else
-  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span class="ax${hn.axis}">${hn.name}</span>`+
+  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span class="ax${hn.axis}">${hn.name}</span>${hn.name.length===1&&hn.axis!==1?' &nbsp;·&nbsp; VIEW <b>'+VIEWS3.find(v=>v.n===hn.axis).name+'</b>':''}`+
     (PAD.lt?' &nbsp;<span style="color:#f0b030;font-weight:bold">◆ FREE LOOK (LB) ◆</span>':'')+
     `<br>CAM ${CAMS[camMode]} &nbsp;·&nbsp; PAINT <span style="color:#${PAINT_COLS[(paintColI+(paintWas?0:1))%PAINT_COLS.length].getHexString()};font-weight:bold">●</span>${paintWas?' <b style="font-size:11px">SPRAYING</b>':''}${player.drawing?' &nbsp;<span style="color:#ffe23c;font-weight:bold">✎ DRAWING MODE</span>':''}`;
   const hp=(k,mx=4)=>'■'.repeat(Math.max(0,k))+'<span style="color:#1e2c44">'+'■'.repeat(Math.max(0,mx-Math.max(0,k)))+'</span>';

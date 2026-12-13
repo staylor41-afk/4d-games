@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Inside the Claude app's browser pane, keep away from the game controller so Chrome and Windows have it to themselves. */
+if(/ Claude\//.test(navigator.userAgent)){try{Object.defineProperty(Navigator.prototype,"getGamepads",{value:function(){return [];},configurable:true});}catch(e){}const _ae=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,...a){if(t==="gamepadconnected"||t==="gamepaddisconnected")return;return _ae.call(this,t,...a);};}</script>
 <title>4D Blast</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -88,6 +90,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>X</td><td>lock on: your view follows that foe through all 4 dimensions · X again lets go</td></tr>
     <tr><td>B · Y</td><td>reset 4D look · look straight into W</td></tr>
     <tr><td>D-PAD ↔ · ↓</td><td>weapon · throw a hyper-grenade</td></tr>
+    <tr><td>D-PAD ↑</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
     <tr><td>VIEW · MENU</td><td>4D map · pause</td></tr>
   </table>
   <table>
@@ -101,6 +104,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>F</td><td>lock on: your view follows that foe through all 4 dimensions · F again lets go</td></tr>
     <tr><td>U</td><td>fullscreen on / off</td></tr>
     <tr><td>T · V</td><td>reset 4D look · look straight into W</td></tr>
+    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
     <tr><td>1 2 3</td><td>weapon</td></tr>
     <tr><td>TAB · K · ESC</td><td>4D map · voice on/off · pause</td></tr>
   </table>
@@ -579,12 +583,19 @@ function drawLock(){ const e=lockFoe; if(!e||state!=='play'){ lockEl.style.displ
   lockEl.style.width=lockEl.style.height=sz+'px'; lockEl.style.margin=(-sz/2)+'px 0 0 '+(-sz/2)+'px';
   lockTx.textContent=`${e.K.name} · ${Math.round(L)} M${lockLost>0?' · HIDDEN':''}${Math.abs(h)>.3?' · W '+(h>0?'+':'')+h.toFixed(1):''}`; }
 function resetLook(){ unlock(); const s=F.N[2]>=0?1:-1; turnTo={which:'N',t:[0,0,s]}; }
+// Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden). Swings your slice to the next one.
+const VIEWS3=[{n:2,name:'Y · X · Z'},{n:1,name:'Y · X · W'},{n:0,name:'Y · Z · W'}];
+function viewNext(){ unlock(); const a=F.N.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
+  let i=VIEWS3.findIndex(v=>v.n===cur); if(m>.95) i=(i+1)%3;
+  const v=VIEWS3[i], t=[0,0,0]; t[v.n]=F.N[v.n]>=0?1:-1; turnTo={which:'N',t};
+  banner('VIEW '+v.name+' · '+['X','Z','W'][v.n]+' HIDDEN','#7ff8ff',1100); }
 function lookW(){ unlock(); if(Math.abs(F.E1[2])>.7){ resetLook(); return; } turnTo={which:'E1',t:[0,0,F.E1[2]>=0?1:-1]}; }
 function setWep(i){ if(i===player.wep) return; player.wep=(i+3)%3; player.cool=Math.max(player.cool,.2); gunEdge.color.setHex(WEPS[player.wep].col); snd('click'); }
 function doAction(code){
   switch(code){
     case 'KeyT': resetLook(); break;
     case 'KeyV': lookW(); break;
+    case 'KeyY': viewNext(); break;
     case 'KeyF': findNext(); break;
     case 'KeyG': { const w=player.wep; player.wep=2; player.cool=0; fireWeapon(); player.wep=w; } break;
     case 'Tab': mapOn=!mapOn; mapCv.style.display=mapOn?'':'none'; break;
@@ -645,6 +656,7 @@ function pollPad(){
     if(edge(2)) doAction('KeyF');
     if(edge(1)) doAction('KeyT');
     if(edge(3)) doAction('KeyV');
+    if(edge(12)) doAction('KeyY');
     if(edge(14)) setWep(player.wep-1);
     if(edge(15)) setWep(player.wep+1);
     if(edge(8)) doAction('Tab');
@@ -670,7 +682,7 @@ function updateHUD(){
   infoEl.innerHTML=`MAZE <span class="val">${level}</span>`+
     ` &nbsp; <span style="color:#55ff88">GOAL <b>${gd} M</b></span>`+(paintWas?` &nbsp; <span style="color:#${PAINT_COLS[paintColI].getHexString()};font-weight:bold">● SPRAYING</span>`:'');
   const deg=Math.round(Math.asin(clamp(F.E1[2],-1,1))*180/Math.PI), hn=hiddenName();
-  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span style="color:${hn==='W'?'#f0b030':hn==='MIXED'?'#c080ff':'#3ecfcf'};font-weight:bold">${hn}</span>`;
+  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span style="color:${hn==='W'?'#f0b030':hn==='MIXED'?'#c080ff':'#3ecfcf'};font-weight:bold">${hn}</span>${hn==='MIXED'?'':' &nbsp;·&nbsp; VIEW <b>'+VIEWS3.find(v=>['X','Z','W'][v.n]===hn).name+'</b>'} <span style="opacity:.6">(Y)</span>`;
   const hp=Math.max(0,Math.ceil(player.hp)); hpEl.innerHTML=`HEALTH <b style="color:${hp>50?'#5f8':hp>25?'#f0b030':'#ff3050'}">${hp}</b>`;
   ammoEl.innerHTML=WEPS.map((w,i)=>`<div class="${i===player.wep?'on':''}">${i+1} ${w.name} ${i===0?'∞':player.ammo[i]}</div>`).join('')+
     `<div>PAINT <span style="color:#${PAINT_COLS[(paintColI+(paintWas?0:1))%PAINT_COLS.length].getHexString()};font-size:16px">●</span></div>`;
