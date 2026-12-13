@@ -165,7 +165,8 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>A / D</td><td>turn to face any direction in 3D</td></tr>
     <tr><td>Q / E · ← / →</td><td>scroll where you look into the 4th dimension</td></tr>
     <tr><td>↑ / ↓</td><td>aim up / down</td></tr>
-    <tr><td>W / S</td><td>drive along your aim — through X, Z and W at once</td></tr>
+    <tr><td>W / S</td><td>ride your motorcycle along your aim — through X, Z and W at once</td></tr>
+    <tr><td>K</td><td>trail wall on / off (it lays a wall behind your bike; anything that drives into it is wrecked)</td></tr>
     <tr><td>Z / C</td><td>step sideways into neighbouring slices</td></tr>
     <tr><td>O</td><td>4D side view: bands turned 20°, 40°, 60° into W either side</td></tr>
     <tr><td>SPACE · J · F</td><td>fire the laser where you look · jump · spray paint (hold)</td></tr>
@@ -195,7 +196,8 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>MENU, then Y</td><td>word mode on / off</td></tr>
   </table>
   </div>
-  <div class="idea">You always see a 3D slice through your own tank, laid out along where you are looking.
+  <div class="idea">Your tank is now a fast <b style="color:#7ff8ff">motorcycle</b> that lays a glowing <b style="color:#7ff8ff">trail wall</b> behind it (K turns it off). <span style="color:#ff9a30">Chasers</span> come straight for you and ram — lead them across your wall.<br>
+  You always see a 3D slice through your own tank, laid out along where you are looking.
   Face a wall, then scroll your look into the 4th dimension: the view swings through W in that direction, showing what lies
   ahead in other slices. Your gun fires along that 4D direction, and driving forward carries you along it through every dimension.
   The gauge on the right shows where you and the targets sit along the hidden direction.<br>
@@ -593,12 +595,15 @@ function mkTank(isPlayer,spawn,col){
 }
 // PRACTICE MODE: a few slow, unarmed targets wander the field. `enemy` is whichever live one is nearest you.
 // Plus N_STILL stationary, tank-sized targets (S1…) that never move — for practising finding & shooting.
-const PRACTICE=true, N_FOES=3, N_STILL=5;
+const PRACTICE=true, N_FOES=6, N_STILL=5, N_CHASE=6;
 const COL_STILL=new THREE.Color('#ffd040');
 let player=mkTank(true,SPAWNS[0],COL_YOU); player.label='P1'; player.pname='PLAYER 1';
 const foes=[]; for(let i=0;i<N_FOES;i++){ const f=mkTank(false,SPAWNS[1],COL_FOE); f.unarmed=PRACTICE; f.label='T'+(i+1); foes.push(f); }
 const PRACTICE_HP=2, REGEN_S=15;   // practice targets go down in 2 laser hits
 for(let i=0;i<N_STILL;i++){ const f=mkTank(false,SPAWNS[1],COL_STILL); f.unarmed=true; f.still=true; f.label='S'+(i+1); foes.push(f); }
+// CHASERS: unarmed, but they come straight for you and ram you (one hit, and they're gone). Lead them across your trail wall.
+const COL_CHASE=new THREE.Color('#ff9a30');
+for(let i=0;i<N_CHASE;i++){ const f=mkTank(false,SPAWNS[1],COL_CHASE); f.chaser=true; f.label='C'+(i+1); foes.push(f); }
 if(PRACTICE) for(const f of foes){ f.maxHp=f.hp=PRACTICE_HP; }
 player.maxHp=player.hp=5;   // your tank takes 5 hits
 let enemy=foes[0];
@@ -905,6 +910,7 @@ function pickWp(e){
 }
 function aiUpdate(e,dt){
   if(e.dead) return;
+  if(e.chaser) return chaserUpdate(e,dt);
   if(e.unarmed) return practiceUpdate(e,dt);
   const P=player;
   e.think-=dt; e.modeT-=dt; e.cool-=dt;
@@ -937,6 +943,74 @@ function aiUpdate(e,dt){
   if(!e.blocked&&err<.035&&e.cool<=0&&dist<125){ fire(e); e.cool=e.hunter?RR(3.2,4.8):RR(2.1,3.4); }
 }
 
+// chaser: heads for the nearest rider, a bit slower than the bike; rams for one point of damage and is wrecked doing it
+function chaserUpdate(e,dt){
+  let P=null, bd=1e9; for(const t of tanks) if(t.isPlayer&&!t.dead){ const d=len(gnd(sub(t.pos,e.pos))); if(d<bd){ bd=d; P=t; } }
+  if(e.mode==='evade'&&(e.modeT-=dt)<=0) e.mode='hunt';
+  const goal=P&&e.mode!=='evade'?add(P.pos,scl(gnd(P.vel),.35)):e.wp;
+  if(!P&&len(gnd(sub(e.wp,e.pos)))<4) e.wp=[RR(-F+8,F-8),0,RR(-F+8,F-8),RR(-F+8,F-8)];
+  const u=norm(gnd(sub(goal,e.pos)));
+  turnToward(e.f,u,1.6*dt,[e.s,e.a]); orthoTank(e);
+  e.pos=add(e.pos,scl(e.f,(e.mode==='evade'?10:14)*Math.max(.2,dot(e.f,u))*dt));
+  if(collideTank(e)){ e.stuck+=dt; if(e.stuck>.8){ e.mode='evade'; e.modeT=1.2; e.wp=add(e.pos,scl(randGround(),20)); e.stuck=0; } }
+  else e.stuck=Math.max(0,e.stuck-dt);
+  e.aim=e.f.slice();
+  if(P&&bd<TANK_R*1.6&&Math.abs(P.pos[1]-e.pos[1])<H*1.6){ lastShooter=null; damage(P,P.pos); e.hp=1; damage(e,e.pos);
+    if(!twoP) banner(`CHASER ${e.label} RAMMED YOU`,'#ff9a30',1200); }
+}
+// TRAIL WALL: every rider lays a glowing wall behind the bike (K turns it off). It has a little thickness in the 4th
+//   direction, like paint, so you see it in (and near) the slice you laid it from. Anything else that drives into it is wrecked.
+const WALL_H=3.2, WALL_R4=1.1, WALL_LIFE=22, WALL_FADE=4, WALL_STEP=1.3;
+let wallOn=true;
+function trailLay(t){
+  if(!t.trail) t.trail=[];
+  const now=performance.now()/1000; while(t.trail.length&&now-t.trail[0].t>WALL_LIFE) t.trail.shift();
+  if(!wallOn||t.dead){ t.trailCut=true; return; }
+  const g=[t.pos[0],t.pos[1]-H,t.pos[2],t.pos[3]], L=t.trail[t.trail.length-1];
+  if(t.trailCut||!L){ t.trail.push({p:g,t:now,gap:true}); t.trailCut=false; return; }
+  const d=Math.hypot(g[0]-L.p[0],g[2]-L.p[2],g[3]-L.p[3]);
+  if(d>40){ t.trail.push({p:g,t:now,gap:true}); return; }                        // respawned or warped: start a new wall
+  if(d>=WALL_STEP) t.trail.push({p:g,t:now});
+}
+function segDist(p,a,b){ const ab=[b[0]-a[0],b[2]-a[2],b[3]-a[3]], ap=[p[0]-a[0],p[2]-a[2],p[3]-a[3]], L=ab[0]*ab[0]+ab[1]*ab[1]+ab[2]*ab[2];
+  const u=L>1e-9?clamp((ap[0]*ab[0]+ap[1]*ab[1]+ap[2]*ab[2])/L,0,1):0; return [Math.hypot(ap[0]-u*ab[0],ap[1]-u*ab[1],ap[2]-u*ab[2]),u]; }
+function wallCheck(e){
+  if(e.dead||e.still) return;
+  for(const r of tanks){ if(!r.isPlayer||!r.trail) continue; const T=r.trail;
+    for(let i=1;i<T.length;i++){ if(T[i].gap) continue; const a=T[i-1].p, b=T[i].p;
+      if(Math.abs(e.pos[0]-a[0])>12||Math.abs(e.pos[2]-a[2])>12||Math.abs(e.pos[3]-a[3])>12) continue;
+      const [d,u]=segDist(e.pos,a,b), base=a[1]+(b[1]-a[1])*u;
+      if(d<TANK_R*.8&&e.pos[1]-H<base+WALL_H&&e.pos[1]+H>base){
+        e.hp=1; lastShooter=r; damage(e,e.pos); lastShooter=null;
+        banner(`${e.chaser?'CHASER':e.hunter?'HUNTER':'TARGET'} ${e.label} HIT ${twoP?r.pname+"'S":'YOUR'} WALL`,'#7ff8ff',1300); return; } } }
+}
+function drawWalls(){
+  const now=performance.now()/1000;
+  for(const r of tanks){ if(!r.isPlayer||!r.trail) continue; const T=r.trail, col=r.col;
+    for(let i=1;i<T.length;i++){ if(T[i].gap) continue; const A=T[i-1], B=T[i], da=hid(A.p), db=hid(B.p);
+      if(da>WALL_R4&&db>WALL_R4||da<-WALL_R4&&db<-WALL_R4) continue;
+      let t0=0,t1=1; if(da!==db){ const lo=(-WALL_R4-da)/(db-da), hi=(WALL_R4-da)/(db-da); t0=Math.max(0,Math.min(lo,hi)); t1=Math.min(1,Math.max(lo,hi)); if(t0>=t1) continue; }
+      const P=k=>A.p.map((x,j)=>x+(B.p[j]-x)*k), p0=P(t0), p1=P(t1), dm=Math.abs(hid(P((t0+t1)/2)));
+      const age=now-B.t, fade=Math.min(1,(WALL_LIFE-age)/WALL_FADE)*(1-.7*dm/WALL_R4); if(fade<=0) continue;
+      const a=P3(p0), b=P3(p1), a2=[a[0],a[1]+WALL_H,a[2]], b2=[b[0],b[1]+WALL_H,b[2]];
+      faces.tri(a,b,b2,col,.32*fade); faces.tri(a,b2,a2,col,.32*fade);
+      solid.seg(a2,b2,col,fade); solid.seg(a,b,col,.6*fade); } }
+}
+// THE MOTORCYCLE: a long, low 4D frame, a seat and a rider, and two wheels (discs in the forward × up plane, a little thick sideways and in W)
+function drawBike(t,col,fm){
+  const G=norm(lookG(t)), N=norm(lookN(t)), S=t.s, y0=t.pos[1]-H, at=(f,y)=>[t.pos[0]+G[0]*f,y0+y,t.pos[2]+G[2]*f,t.pos[3]+G[3]*f];
+  const box=(c,l,h,w)=>sliceTess(c,[scl(G,l),scl(YH,h),scl(S,w),scl(N,w)],1,col,1,1,fm);
+  let any=box(at(0,1.45),2.3,.42,.38);                               // frame
+  any=box(at(.3,2.05),.85,.28,.48)||any;                             // tank & seat
+  any=box(at(-.55,2.85),.35,.62,.42)||any;                           // rider
+  box(at(-.25,3.75),.26,.26,.3);                                     // helmet
+  for(const f of [2.35,-2.35]){ const c=at(f,1.1), d=hid(c); if(Math.abs(d)>=.42) continue;
+    const C=P3(c), g3=dir3(G), R=1.1, K=18, gl=Math.hypot(g3[0],g3[2])||1, gx=g3[0]/gl, gz=g3[2]/gl;
+    const pt=k=>{ const a=k/K*6.2832; return [C[0]+gx*Math.cos(a)*R,C[1]+Math.sin(a)*R,C[2]+gz*Math.cos(a)*R]; };
+    for(let k=0;k<K;k++){ solid.seg(pt(k),pt(k+1),col,1); if(k%3===0) solid.seg(C,pt(k),col,.45); }
+    any=true; }
+  return any;
+}
 // practice target: slow, unarmed, wanders the whole field (through W too), scoots away for a few seconds when hit
 function practiceUpdate(e,dt){
   if(e.still){ e.aim=e.f.slice(); return; }       // stationary target: sits where it spawned
@@ -980,6 +1054,7 @@ function doAction(code){
     case 'KeyV': unlock(); omTarget = Math.abs(player.om)<Math.PI/4 ? Math.PI/2 : 0; break;
     case 'KeyT': unlock(); omTarget = 0; break;
     case 'KeyY': viewNext(player); break;
+    case 'KeyK': wallOn=!wallOn; banner(wallOn?'TRAIL WALL ON':'TRAIL WALL OFF','#7ff8ff',900); break;
     case 'KeyX': toggleLock(); break;
     case 'KeyO': cyclePeriph(); break;
     case 'KeyH': spawnHunter(); break;
@@ -1300,7 +1375,7 @@ function updatePlayer(dt){
     t.el=clamp(t.el+ay*.35*dt,-.75,1.1);
   } else if(t.ay){ t.ay*=Math.exp(-6*dt); if(Math.abs(t.ay)<.002) t.ay=0; }
   const turn=drawing||lockT?0:cl1(k('KeyD')-k('KeyA')+PAD.turn);
-  if(turn){ const g=lookG(t); rotInPlane(norm(g),t.s.slice(),turn*1.7*dt,t.f,t.s,t.a); }
+  if(turn){ const g=lookG(t); rotInPlane(norm(g),t.s.slice(),turn*2.3*dt,t.f,t.s,t.a); }
   orthoTank(t);
   // left stick ↔ / Q-E: scroll where you look into the 4th dimension
   const scroll=lockT?0:cl1(k('KeyE')-k('KeyQ')+k('ArrowRight')-k('ArrowLeft')+PAD.look);
@@ -1317,8 +1392,8 @@ function updatePlayer(dt){
   // drive along the aimed path — through X, Z and W together
   const drive=drawing?0:cl1(k('KeyW')-k('KeyS')+PAD.drive), slide=cl1(k('KeyC')-k('KeyZ')+PAD.slide);
   const g=norm(lookG(t)), n=norm(lookN(t));
-  t.pos=add(t.pos,scl(g,drive*(drive>0?16:9)*dt));
-  t.pos=add(t.pos,scl(n,slide*8*dt));                   // step into neighbouring slices
+  t.pos=add(t.pos,scl(g,drive*(drive>0?30:9)*dt));      // the bike: nearly twice the old tank's speed
+  t.pos=add(t.pos,scl(n,slide*11*dt));                   // step into neighbouring slices
   collideTank(t);
   // ── jump: A / J.  Gravity arc; you can land on hills or on top of blocks ──
   if(!t.air && (PAD.jump||keys['KeyJ']) && !t.jumpHeld){ t.air=true; t.vy=14.3; snd('thud',.6); }
@@ -1334,6 +1409,7 @@ function updatePlayer(dt){
   t.cool-=dt;
   if((keys['Space']||PAD.fire)&&t.cool<=0){ fireLaser(t); rumble(.2,.45,70); }
   sprayPaint(t,dt);
+  trailLay(t);
 }
 function updateLook(dt){
   camDist=clamp(camDist*Math.pow(1.8,PAD.zoom*dt),6,90);
@@ -1413,7 +1489,7 @@ function drawWorld(time){
     const skipSelf=t===player&&(camMode===3||inBand);   // (the side bands leave your own tank out)
     let inSlice=false;
     const drawCol = t.flashT>0 ? WHITE.clone().lerp(t.col,1-t.flashT/.22) : t.col;
-    if(!skipSelf) inSlice=sliceTess(t.pos,cols,H,drawCol,1,1,t.flashT>0?.9:.3);
+    if(!skipSelf) inSlice=t.isPlayer?drawBike(t,drawCol,t.flashT>0?.9:.3):sliceTess(t.pos,cols,H,drawCol,1,1,t.flashT>0?.9:.3);
     const tip=add(t.pos,scl(t.aim,H*2.4)), c=P3(t.pos), m=P3(tip);
     if(inSlice){ solid.seg(c,m,t.col,1); continue; }
     if(skipSelf) continue;
@@ -1470,6 +1546,7 @@ function drawWorld(time){
     for(let k=0;k<K;k++) paintBuf.tri(c,pt(k),pt(k+1),sp.col,a);
   }
   paintBuf.commit();
+  drawWalls();
   faces.commit(); solid.commit(); ghost.commit();
   updateMountains(); mtn.position.set(camera.position.x,0,camera.position.z);
   starGrp.position.copy(camera.position); starGrp.rotation.y=Math.atan2(VIEW.e1[2],VIEW.e1[0]);
@@ -1492,7 +1569,7 @@ for(const f of foes) makeFoeUi(f);
 
 // ─── armed hunters: each double-press of Y (or V) adds one, up to MAX_HUNTERS at once.
 //     Slow, 2 HP, lob shells. Destroyed hunters don't respawn — their slot frees up for the next double-press. ───
-const COL_HUNT=new THREE.Color('#ff3050'), MAX_HUNTERS=5;
+const COL_HUNT=new THREE.Color('#ff3050'), MAX_HUNTERS=8;
 const hunters=[];
 const huntersAlive=()=>hunters.filter(h=>!h.dead).length;
 function spawnHunter(quiet){
@@ -1729,7 +1806,7 @@ function twoFrame(dt,time){
   if(started&&!paused){
     for(const t of tanks) t.prev=t.pos.slice();
     for(const c of [C1,C2]){ loadCtx(c); const kb=keys; if(c===C2) keys=NOKEYS; updatePlayer(dt); updateLook(dt); keys=kb; saveCtx(c); }
-    for(const f of foes){ if(f.dead) continue; const c=nearestCtx(f); loadCtx(c); aiUpdate(f,dt); saveCtx(c); }
+    for(const f of foes){ if(f.dead) continue; const c=nearestCtx(f); loadCtx(c); aiUpdate(f,dt); wallCheck(f); saveCtx(c); }
     loadCtx(C1);
     separateTanks();
     for(const t of tanks) t.vel=scl(sub(t.pos,t.prev),1/Math.max(dt,1e-3));
@@ -1762,7 +1839,7 @@ function singleFrame(dt,time){
   if(started&&!paused){
     for(const t of tanks) t.prev=t.pos.slice();
     updatePlayer(dt);
-    for(const f of foes) aiUpdate(f,dt);
+    for(const f of foes){ aiUpdate(f,dt); wallCheck(f); }
     separateTanks();
     for(const t of tanks) t.vel=scl(sub(t.pos,t.prev),1/Math.max(dt,1e-3));
     updateShells(dt);
