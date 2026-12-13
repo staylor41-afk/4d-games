@@ -148,6 +148,13 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 
 <div id="lblFoe" class="lbl"></div>
 <div id="banner"></div>
+<div id="pausePanel" style="display:none;position:fixed;top:47%;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;white-space:nowrap;z-index:30;text-align:center;font:13px 'Courier New',monospace;letter-spacing:2px;color:#8fa6c8;background:rgba(2,6,16,.82);border:1px solid #2a3a6a;padding:14px 22px;">
+  <div style="margin-bottom:9px;color:#c080ff">RIDE</div>
+  <button class="rideBtn" data-ride="bike">MOTORCYCLE</button> <button class="rideBtn" data-ride="tank">TANK</button>
+  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">B switches (pad: MENU then B) · ESC / MENU resumes<br>MENU then X: add a hunter · MENU then Y: word mode</div>
+</div>
+<style>.rideBtn{font:bold 13px 'Courier New',monospace;letter-spacing:2px;padding:7px 14px;margin:0 4px;cursor:pointer;background:#081226;color:#5a7ab0;border:1px solid #2a3a6a}
+.rideBtn.on{background:#0d3a4a;color:#7ff8ff;border-color:#7ff8ff;box-shadow:0 0 10px #3ecfcf88}</style>
 <div id="flash"></div>
 <div id="hitmk"></div>
 <div id="riddle"></div>
@@ -166,7 +173,8 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>Q / E · ← / →</td><td>scroll where you look into the 4th dimension</td></tr>
     <tr><td>↑ / ↓</td><td>aim up / down</td></tr>
     <tr><td>W / S</td><td>ride your motorcycle along your aim — through X, Z and W at once</td></tr>
-    <tr><td>K</td><td>trail wall on / off (it lays a wall behind your bike; anything that drives into it is wrecked)</td></tr>
+    <tr><td>ESC, then B</td><td>pause, then switch between the motorcycle and the tank (or click your pick)</td></tr>
+    <tr><td>K</td><td>trail wall on / off (it lays a wall behind your bike; foes that drive into it are wrecked, and ramming any wall yourself stops you and costs a point of hull)</td></tr>
     <tr><td>Z / C</td><td>step sideways into neighbouring slices</td></tr>
     <tr><td>O</td><td>4D side view: bands turned 20°, 40°, 60° into W either side</td></tr>
     <tr><td>SPACE · J · F</td><td>fire the laser where you look · jump · spray paint (hold)</td></tr>
@@ -191,12 +199,13 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>A</td><td>jump (land on hills or on top of letters)</td></tr>
     <tr><td>B · Y</td><td>reset 4D look · look straight into W</td></tr>
     <tr><td>X</td><td>lock on: your look follows the tank nearest your aim through all 4 dimensions, so it stays in your slice · X again lets go</td></tr>
+    <tr><td>MENU then B</td><td>switch between the motorcycle and the tank · keyboard ESC then B, or click it in the pause panel</td></tr>
     <tr><td>MENU then X</td><td>add an armed hunter — slow, 2 hits, lobs shells (up to 5) · keyboard H</td></tr>
     <tr><td>VIEW · MENU · L3 · R3</td><td>HUD detail / radar (cycles) · pause · sight line · camera</td></tr>
     <tr><td>MENU, then Y</td><td>word mode on / off</td></tr>
   </table>
   </div>
-  <div class="idea">Your tank is now a fast <b style="color:#7ff8ff">motorcycle</b> that lays a glowing <b style="color:#7ff8ff">trail wall</b> behind it (K turns it off). <span style="color:#ff9a30">Chasers</span> come straight for you and ram — lead them across your wall.<br>
+  <div class="idea">You ride a fast <b style="color:#7ff8ff">motorcycle</b> that lays a glowing <b style="color:#7ff8ff">trail wall</b> behind it (K turns it off) — or pause (ESC / MENU) and pick the slower <b>tank</b> instead. <span style="color:#ff9a30">Chasers</span> come straight for you and ram — lead them across your wall.<br>
   You always see a 3D slice through your own tank, laid out along where you are looking.
   Face a wall, then scroll your look into the 4th dimension: the view swings through W in that direction, showing what lies
   ahead in other slices. Your gun fires along that 4D direction, and driving forward carries you along it through every dimension.
@@ -962,10 +971,19 @@ function chaserUpdate(e,dt){
 //   direction, like paint, so you see it in (and near) the slice you laid it from. Anything else that drives into it is wrecked.
 const WALL_H=3.2, WALL_R4=1.1, WALL_LIFE=22, WALL_FADE=4, WALL_STEP=1.3;
 let wallOn=true;
+// RIDE: each rider picks the MOTORCYCLE (fast, lays the trail wall) or the old TANK (slower, no wall) from the pause panel
+const isBike=t=>t.ride!=='tank';
+function setRide(t,r){ t.ride=r; t.trailCut=true; banner(r==='tank'?'TANK':'MOTORCYCLE','#7ff8ff',900); showPause(); }
+function switchRide(t){ setRide(t,isBike(t)?'tank':'bike'); }
+const pausePanel=document.getElementById('pausePanel');
+function showPause(){ const on=started&&paused&&document.getElementById('title').style.display==='none';
+  pausePanel.style.display=on?'':'none'; if(on) for(const b of pausePanel.querySelectorAll('.rideBtn')) b.classList.toggle('on',(b.dataset.ride==='tank')===!isBike(player)); }
+pausePanel.addEventListener('click',e=>{ const b=e.target.closest('.rideBtn'); if(b) setRide(player,b.dataset.ride); e.stopPropagation(); });
+requestAnimationFrame(function pauseLoop(){ showPause(); requestAnimationFrame(pauseLoop); });   // (first run after the script has finished loading)
 function trailLay(t){
   if(!t.trail) t.trail=[];
   const now=performance.now()/1000; while(t.trail.length&&now-t.trail[0].t>WALL_LIFE) t.trail.shift();
-  if(!wallOn||t.dead){ t.trailCut=true; return; }
+  if(!wallOn||t.dead||!isBike(t)){ t.trailCut=true; return; }
   const g=[t.pos[0],t.pos[1]-H,t.pos[2],t.pos[3]], L=t.trail[t.trail.length-1];
   if(t.trailCut||!L){ t.trail.push({p:g,t:now,gap:true}); t.trailCut=false; return; }
   const d=Math.hypot(g[0]-L.p[0],g[2]-L.p[2],g[3]-L.p[3]);
@@ -983,6 +1001,21 @@ function wallCheck(e){
       if(d<TANK_R*.8&&e.pos[1]-H<base+WALL_H&&e.pos[1]+H>base){
         e.hp=1; lastShooter=r; damage(e,e.pos); lastShooter=null;
         banner(`${e.chaser?'CHASER':e.hunter?'HUNTER':'TARGET'} ${e.label} HIT ${twoP?r.pname+"'S":'YOUR'} WALL`,'#7ff8ff',1300); return; } } }
+}
+// riders can't pass a wall either — yours or another rider's. Ramming one stops you dead and costs a point of hull
+//   (at most once a second). The last ~0.8 s of your own wall, still right behind you, doesn't count.
+function riderWall(t){
+  if(t.dead) return; const now=performance.now()/1000;
+  for(const r of tanks){ if(!r.isPlayer||!r.trail) continue; const T=r.trail;
+    for(let i=1;i<T.length;i++){ if(T[i].gap) continue; if(r===t&&now-T[i].t<.8) break;
+      const a=T[i-1].p, b=T[i].p;
+      if(Math.abs(t.pos[0]-a[0])>12||Math.abs(t.pos[2]-a[2])>12||Math.abs(t.pos[3]-a[3])>12) continue;
+      const [d,u]=segDist(t.pos,a,b), base=a[1]+(b[1]-a[1])*u;
+      if(d<TANK_R*.7&&t.pos[1]-H<base+WALL_H&&t.pos[1]+H>base){
+        t.pos[0]=t.prev[0]; t.pos[2]=t.prev[2]; t.pos[3]=t.prev[3];                // can't get through
+        if(!(now-(t.wallHitAt||0)<1)){ t.wallHitAt=now; lastShooter=r!==t?r:null; damage(t,t.pos); lastShooter=null;
+          if(!t.dead) banner(r===t?'YOU RAMMED YOUR OWN WALL':twoP?`${t.pname} RAMMED ${r.pname}'S WALL`:'YOU RAMMED A WALL','#ff8c40',1100); }
+        return; } } }
 }
 function drawWalls(){
   const now=performance.now()/1000;
@@ -1054,6 +1087,7 @@ function doAction(code){
     case 'KeyV': unlock(); omTarget = Math.abs(player.om)<Math.PI/4 ? Math.PI/2 : 0; break;
     case 'KeyT': unlock(); omTarget = 0; break;
     case 'KeyY': viewNext(player); break;
+    case 'KeyB': if(paused) switchRide(player); break;
     case 'KeyK': wallOn=!wallOn; banner(wallOn?'TRAIL WALL ON':'TRAIL WALL OFF','#7ff8ff',900); break;
     case 'KeyX': toggleLock(); break;
     case 'KeyO': cyclePeriph(); break;
@@ -1131,6 +1165,7 @@ function pollPad(){
   PAD.jump=padJumpArmed&&pressed(0);
   if(twoP&&CUR===C2&&(!started||titleEl.style.display!=='none')){ if(edge(0)||edge(9)) start(); }
   else if(!started||titleEl.style.display!=='none'){ if(edge(0)||edge(9)) start(); else if(edge(3)){ start(); riddleToggle(); } else if(edge(2)) location.href='4d-jet.html'; else if(edge(5)) location.href='4d-blast.html'; else if(edge(4)) location.href='4d-viewer.html'; else if(edge(7)) location.href='4d-viewer.html#live'; }
+  else if(paused&&edge(1)) switchRide(player);   // MENU then B: motorcycle ↔ tank (stays paused so you see it)
   else if(paused&&edge(2)){ paused=false; banner('','#c080ff',1); spawnHunter(); }   // MENU then X: add a hunter
   else if(paused&&edge(3)){ paused=false; banner('','#c080ff',1); riddleToggle(); }   // MENU then Y: word mode on/off
   else {
@@ -1375,7 +1410,7 @@ function updatePlayer(dt){
     t.el=clamp(t.el+ay*.35*dt,-.75,1.1);
   } else if(t.ay){ t.ay*=Math.exp(-6*dt); if(Math.abs(t.ay)<.002) t.ay=0; }
   const turn=drawing||lockT?0:cl1(k('KeyD')-k('KeyA')+PAD.turn);
-  if(turn){ const g=lookG(t); rotInPlane(norm(g),t.s.slice(),turn*2.3*dt,t.f,t.s,t.a); }
+  if(turn){ const g=lookG(t); rotInPlane(norm(g),t.s.slice(),turn*(isBike(t)?2.3:1.7)*dt,t.f,t.s,t.a); }
   orthoTank(t);
   // left stick ↔ / Q-E: scroll where you look into the 4th dimension
   const scroll=lockT?0:cl1(k('KeyE')-k('KeyQ')+k('ArrowRight')-k('ArrowLeft')+PAD.look);
@@ -1392,9 +1427,10 @@ function updatePlayer(dt){
   // drive along the aimed path — through X, Z and W together
   const drive=drawing?0:cl1(k('KeyW')-k('KeyS')+PAD.drive), slide=cl1(k('KeyC')-k('KeyZ')+PAD.slide);
   const g=norm(lookG(t)), n=norm(lookN(t));
-  t.pos=add(t.pos,scl(g,drive*(drive>0?30:9)*dt));      // the bike: nearly twice the old tank's speed
-  t.pos=add(t.pos,scl(n,slide*11*dt));                   // step into neighbouring slices
+  t.pos=add(t.pos,scl(g,drive*(drive>0?(isBike(t)?30:16):9)*dt));      // the bike: nearly twice the tank's speed
+  t.pos=add(t.pos,scl(n,slide*(isBike(t)?11:8)*dt));                   // step into neighbouring slices
   collideTank(t);
+  riderWall(t);
   // ── jump: A / J.  Gravity arc; you can land on hills or on top of blocks ──
   if(!t.air && (PAD.jump||keys['KeyJ']) && !t.jumpHeld){ t.air=true; t.vy=14.3; snd('thud',.6); }
   t.jumpHeld=!!(PAD.jump||keys['KeyJ']);
@@ -1489,7 +1525,7 @@ function drawWorld(time){
     const skipSelf=t===player&&(camMode===3||inBand);   // (the side bands leave your own tank out)
     let inSlice=false;
     const drawCol = t.flashT>0 ? WHITE.clone().lerp(t.col,1-t.flashT/.22) : t.col;
-    if(!skipSelf) inSlice=t.isPlayer?drawBike(t,drawCol,t.flashT>0?.9:.3):sliceTess(t.pos,cols,H,drawCol,1,1,t.flashT>0?.9:.3);
+    if(!skipSelf) inSlice=t.isPlayer&&isBike(t)?drawBike(t,drawCol,t.flashT>0?.9:.3):sliceTess(t.pos,cols,H,drawCol,1,1,t.flashT>0?.9:.3);
     const tip=add(t.pos,scl(t.aim,H*2.4)), c=P3(t.pos), m=P3(tip);
     if(inSlice){ solid.seg(c,m,t.col,1); continue; }
     if(skipSelf) continue;
