@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4D / 5D Life</title>
+<script>/* Inside the Claude app's browser pane, keep away from the game controller so Chrome and Windows have it to themselves. */
+if(/ Claude\//.test(navigator.userAgent)){try{Object.defineProperty(Navigator.prototype,"getGamepads",{value:function(){return [];},configurable:true});}catch(e){}const _ae=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,...a){if(t==="gamepadconnected"||t==="gamepaddisconnected")return;return _ae.call(this,t,...a);};}</script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { height:100%; overflow:hidden; background:#01030a; color:#8fb0d8; font-family:'Courier New',monospace; }
+canvas#gl { position:fixed; inset:0; width:100%; height:100%; display:block; }
+.panel { position:fixed; background:#06101ecc; border:1px solid #1e3060; padding:10px 12px; font-size:12px; line-height:1.6; }
+#stats { left:10px; top:10px; min-width:230px; }
+#stats .t { font-size:18px; letter-spacing:.25em; color:#0df; text-shadow:0 0 12px #0df8; }
+#stats b { color:#dff; font-weight:normal; }
+#ctl { right:10px; top:10px; width:290px; max-height:calc(100% - 20px); overflow-y:auto; }
+#ctl h3 { font-size:11px; letter-spacing:.2em; color:#7a6090; font-weight:normal; margin:8px 0 3px; }
+#ctl h3:first-child { margin-top:0; }
+button, select, input { font-family:inherit; font-size:12px; background:#0c1e36; color:#dff; border:1px solid #1e3060; padding:2px 6px; }
+button:hover { border-color:#3ecfcf; }
+button.on { border-color:#ffb030; color:#ffb030; }
+input[type=number] { width:46px; }
+input[type=range] { width:120px; vertical-align:middle; padding:0; }
+.row { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:3px 0; }
+#finds { max-height:150px; overflow-y:auto; margin-top:4px; }
+#finds div { cursor:pointer; padding:1px 4px; border:1px solid transparent; }
+#finds div:hover { border-color:#3ecfcf; }
+#help { left:10px; bottom:10px; font-size:11px; color:#6f8cb8; max-width:calc(100% - 330px); }
+#help b { color:#bde; font-weight:normal; }
+.lbl { position:fixed; font-size:14px; font-weight:bold; pointer-events:none; text-shadow:0 0 6px #000; transform:translate(-50%,-50%); }
+.hide .panel { display:none; }
+a.home { color:#3ecfcf; text-decoration:none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div class="panel" id="stats">
+  <div class="t" id="title">4D LIFE</div>
+  <div id="st"></div>
+</div>
+<div class="panel" id="ctl">
+  <h3>DIMENSIONS</h3>
+  <div class="row"><button id="d4">4D</button><button id="d5">5D</button>
+    size <select id="size"></select> <span id="cells"></span></div>
+  <h3>RULE</h3>
+  <div class="row"><select id="preset" style="width:100%"></select></div>
+  <div class="row">born with <input type="number" id="b0" min="0" max="242"> to <input type="number" id="b1" min="0" max="242"></div>
+  <div class="row">survives <input type="number" id="s0" min="0" max="242"> to <input type="number" id="s1" min="0" max="242"></div>
+  <div class="row" id="nbtxt"></div>
+  <div class="row" id="rdesc" style="color:#bde"></div>
+  <h3>START</h3>
+  <div class="row"><button id="soup">Soup (R)</button> block <input type="number" id="frac" min="5" max="100" value="50">% fill <input type="number" id="dens" min="1" max="100" value="30">%</div>
+  <div class="row"><button id="glid">Gliders (G)</button> how many <input type="number" id="gcount" min="1" max="200" value="12"> <button id="clear">Clear (C)</button></div>
+  <h3>RUN</h3>
+  <div class="row"><button id="play">Play (Space)</button><button id="stepb">Step (N)</button></div>
+  <div class="row">speed <input type="range" id="speed" min="1" max="31" value="12"> <span id="spd"></span></div>
+  <h3>VIEW</h3>
+  <div class="row"><button id="viewb">view (Y)</button><button id="modeb">Slice (P)</button><button id="rotb">Spin (O)</button></div>
+  <div id="sliders"></div>
+  <h3>GLIDER HUNT</h3>
+  <div class="row"><button id="hunt">Hunt for gliders</button> <span id="hprog"></span></div>
+  <div id="finds"></div>
+  <div class="row" style="margin-top:6px"><a class="home" href="index.html">← 4D games</a></div>
+</div>
+<div class="panel" id="help"></div>
+
+<script id="wsrc" type="text/plain">
+// ---------- simulation worker (also runs the glider hunt) ----------
+let D=4,n=32,N=0,a,age,sm,tmp,gen=0,pop=0;
+let rule={b0:6,b1:6,s0:9,s1:12}; const lut=new Uint8Array(512);
+function setLut(){ for(let c=0;c<256;c++){ lut[c]=(c>=rule.b0&&c<=rule.b1)?1:0; const m=c-1; lut[256+c]=(m>=rule.s0&&m<=rule.s1)?1:0; } }
+function init(d,s){ D=d; n=s; N=n**D; a=new Uint8Array(N); age=new Uint8Array(N); sm=new Uint8Array(N); tmp=new Uint8Array(N); gen=0; pop=0; }
+// sum over the 3^D block around every cell (self included), one axis at a time, wrapping at the edges
+function boxSum(){
+  let cur=a; const bufs=[sm,tmp];
+  for(let k=0;k<D;k++){
+    const o=bufs[(D-1-k)%2], s=n**k, blk=s*n;
+    if(s===1){
+      for(let b=0;b<N;b+=n){ o[b]=cur[b+n-1]+cur[b]+cur[b+1]; for(let j=1;j<n-1;j++) o[b+j]=cur[b+j-1]+cur[b+j]+cur[b+j+1]; o[b+n-1]=cur[b+n-2]+cur[b+n-1]+cur[b]; }
+    } else {
+      for(let ob=0;ob<N;ob+=blk) for(let j=0;j<n;j++){
+        const r=ob+j*s, rm=ob+(j?j-1:n-1)*s, rp=ob+(j<n-1?j+1:0)*s;
+        for(let i=0;i<s;i++) o[r+i]=cur[rm+i]+cur[r+i]+cur[rp+i];
+      }
+    }
+    cur=o;
+  }
+  return cur;
+}
+function step(){
+  const sum=boxSum(); let p=0;
+  for(let i=0;i<N;i++){ const v=lut[(a[i]<<8)|sum[i]]; a[i]=v; if(v){ p++; const g=age[i]; age[i]=g<255?g+1:255; } else age[i]=0; }
+  pop=p; gen++;
+}
+function rnd(){ return Math.random(); }
+function idx(c){ let i=0,m=1; for(let k=0;k<D;k++){ i+=(((c[k]%n)+n)%n)*m; m*=n; } return i; }
+function count(){ let p=0; for(let i=0;i<N;i++) p+=a[i]; pop=p; }
+function soup(frac,dens){
+  a.fill(0); age.fill(0); gen=0;
+  const side=Math.max(1,Math.round(n*frac)), lo=Math.floor((n-side)/2), c=new Array(D);
+  const tot=side**D;
+  for(let t=0;t<tot;t++){ let x=t; for(let k=0;k<D;k++){ c[k]=lo+x%side; x=(x-x%side)/side; } if(rnd()<dens){ const i=idx(c); a[i]=1; age[i]=1; } }
+  count();
+}
+function gliders(cells,cnt){
+  a.fill(0); age.fill(0); gen=0; const placed=[];
+  for(let g=0;g<cnt;g++){
+    // a random symmetry of the hypercube (swap and flip axes) points each glider a different way
+    const perm=[...Array(D).keys()]; for(let i=D-1;i>0;i--){ const j=(rnd()*(i+1))|0; [perm[i],perm[j]]=[perm[j],perm[i]]; }
+    const flip=perm.map(()=>rnd()<.5?-1:1);
+    // keep each glider clear of the others at the start
+    let at=null;
+    for(let tries=0;tries<200&&!at;tries++){ const c=perm.map(()=>(rnd()*n)|0);
+      if(placed.every(p=>p.some((v,k)=>{ const dd=Math.abs(v-c[k]); return Math.min(dd,n-dd)>6; }))) at=c; }
+    if(!at) break; placed.push(at);
+    for(const c of cells){ const q=new Array(D); for(let k=0;k<D;k++) q[k]=at[k]+flip[k]*c[perm[k]]; const i=idx(q); a[i]=1; age[i]=1; }
+  }
+  count();
+}
+// ---- what the camera sees: a 3D slice, or every hidden layer squashed together ----
+function view(v){
+  const [x,y,z]=v.shown, sx=n**x, sy=n**y, sz=n**z;
+  const pos=[], col=[];
+  if(v.mode===0){
+    let base=0; v.hidden.forEach((h,j)=>base+=v.pos[j]*n**h);
+    for(let k=0;k<n;k++) for(let j=0;j<n;j++){ const r=base+k*sz+j*sy; for(let i=0;i<n;i++){ const q=r+i*sx; if(a[q]){ pos.push(i,j,k); col.push(age[q],255); } } }
+  } else {
+    const offs=[], val=[], h0=v.hidden[0], hn=n**v.hidden.length;
+    for(let t=0;t<hn;t++){ let x2=t,o=0,first=0; v.hidden.forEach((h,j)=>{ const c=x2%n; x2=(x2-c)/n; o+=c*n**h; if(j===0) first=c; }); offs.push(o); val.push(first); }
+    for(let k=0;k<n;k++) for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+      const r=i*sx+j*sy+k*sz; let c=0,s=0;
+      for(let t=0;t<hn;t++) if(a[r+offs[t]]){ c++; s+=val[t]; }
+      if(c){ pos.push(i,j,k); col.push(Math.round(255*s/c/(n-1)), Math.max(1,Math.round(255*Math.min(1,c/Math.max(2,hn*.25))))); }
+    }
+  }
+  const P=new Uint8Array(pos), C=new Uint8Array(col);
+  postMessage({type:'frame',gen,pop,P,C,m:P.length/3},[P.buffer,C.buffer]);
+}
+// ---- glider hunt: tiny random blobs on an endless grid, looking for shapes that repeat somewhere else ----
+async function hunt(d){
+  const B=1024,OFF=512,MUL=[]; for(let k=0;k<d;k++) MUL.push(B**k);
+  const NB=[]; for(let t=0;t<3**d;t++){ let o=0,x=t,z=true; for(let k=0;k<d;k++){ const v=x%3-1; x=(x-x%3)/3; if(v) z=false; o+=v*MUL[k]; } if(!z) NB.push(o); }
+  const dec=key=>{ const c=[]; for(let k=0;k<d;k++){ c.push(key%B); key=(key-key%B)/B; } return c; };
+  const canon=live=>{ const cs=[...live].map(dec), mn=new Array(d).fill(1e9); for(const c of cs) for(let k=0;k<d;k++) if(c[k]<mn[k]) mn[k]=c[k];
+    const keys=cs.map(c=>c.reduce((s,v,k)=>s+(v-mn[k])*MUL[k],0)).sort((p,q)=>p-q); return [keys.join(','),mn,cs.map(c=>c.map((v,k)=>v-mn[k]))]; };
+  const rules=[], bmax=d===4?20:34, smax=d===4?22:36, TR=d===4?24:14;
+  for(let b0=2;b0<=bmax;b0++) for(const bw of [0,1,2]) for(let s0=0;s0<=smax;s0++) for(const sw of [0,1,2,3,5,8]) rules.push({b0,b1:b0+bw,s0,s1:s0+sw});
+  for(let i=rules.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [rules[i],rules[j]]=[rules[j],rules[i]]; }
+  let tried=0;
+  for(const r of rules){
+    let gl=null;
+    for(let t=0;t<TR&&!gl;t++){
+      const box=3+(t%2), dens=.3+.3*Math.random(); let live=new Set();
+      for(let i=0;i<box**d;i++){ let x=i,key=0; for(let k=0;k<d;k++){ key+=(OFF+x%box)*MUL[k]; x=(x-x%box)/box; } if(Math.random()<dens) live.add(key); }
+      const seen=new Map();
+      for(let g=0;g<160;g++){
+        const cnt=new Map(); for(const k of live) for(const o of NB){ const q=k+o; cnt.set(q,(cnt.get(q)||0)+1); }
+        const nx=new Set(); for(const [q,c] of cnt){ if(live.has(q)?(c>=r.s0&&c<=r.s1):(c>=r.b0&&c<=r.b1)) nx.add(q); }
+        live=nx; if(!live.size||live.size>400) break;
+        const [s,mn,cells]=canon(live), pr=seen.get(s);
+        if(pr){ const disp=mn.map((v,k)=>v-pr.mn[k]); if(disp.some(v=>v)) gl={period:g-pr.g,disp,cells}; break; }
+        seen.set(s,{g,mn});
+      }
+    }
+    tried++;
+    if(gl) postMessage({type:'found',d,rule:r,...gl});
+    if(tried%4===0){ postMessage({type:'hprog',tried,total:rules.length}); await new Promise(res=>setTimeout(res,0)); }
+  }
+  postMessage({type:'hprog',tried,total:rules.length,done:true});
+}
+onmessage=e=>{
+  const m=e.data;
+  if(m.type==='init'){ init(m.D,m.n); }
+  else if(m.type==='rule'){ rule=m.rule; setLut(); }
+  else if(m.type==='soup') soup(m.frac,m.dens);
+  else if(m.type==='gliders') gliders(m.cells,m.count);
+  else if(m.type==='clear'){ a.fill(0); age.fill(0); gen=0; pop=0; }
+  else if(m.type==='step'){ for(let i=0;i<m.k;i++) step(); }
+  else if(m.type==='hunt'){ hunt(m.D); return; }
+  if(m.view) view(m.view);
+};
+setLut();
+</script>
+
+<script>
+'use strict';
+// ================= setup =================
+const AX=['X','Y','Z','W','V'];
+const AXCOL=['#ff6060','#60ff80','#60a0ff','#ffd040','#e070ff'];
+const SIZES={4:[16,24,32,40,48],5:[10,12,16,20,24]};
+const DEF_SIZE={4:32,5:16};
+// gliders found by the hunt (cells relative to their corner)
+const GLIDER={
+  4:{rule:{b0:6,b1:6,s0:9,s1:12},period:3,disp:[0,1,1,1],cells:[[0,0,2,0],[1,0,2,0],[0,1,2,0],[1,1,2,0],[0,1,0,1],[1,1,0,1],[0,1,1,1],[1,1,1,1]]},
+  5:null,
+};
+const PRESETS={
+  4:[
+    {name:'Fast gliders: B8 / S12-14',rule:{b0:8,b1:8,s0:12,s1:14},seed:'gliders',glider:{rule:{b0:8,b1:8,s0:12,s1:14},period:1,disp:[0,0,1,0],cells:[[3,0,1,0],[3,1,1,0],[3,0,1,1],[3,1,1,1],[0,0,0,0],[0,1,0,0],[0,0,0,1],[0,1,0,1],[1,0,2,0],[2,0,2,0],[1,1,2,0],[2,1,2,0],[1,0,2,1],[2,0,2,1],[1,1,2,1],[2,1,2,1]]},desc:'A 16-cell glider moves one cell every generation, straight along one direction: as fast as anything can go. When gliders crash they usually wipe each other out.'},
+    {name:'Gliders: B6 / S9-12',rule:{b0:6,b1:6,s0:9,s1:12},seed:'gliders',desc:'An 8-cell glider moves one step diagonally every 3 generations. When gliders crash they boil into a spreading gas.'},
+    {name:'Amoeba: B18-20 / S7-18',rule:{b0:18,b1:20,s0:7,s1:18},seed:'soup',desc:'A blob that keeps churning but holds its size.'},
+    {name:'Slow growth: B18-21 / S6-17',rule:{b0:18,b1:21,s0:6,s1:17},seed:'soup',desc:'Churns and creeps outward slowly.'},
+    {name:'Crystals: B12 / S5-12',rule:{b0:12,b1:12,s0:5,s1:12},seed:'soup',desc:'Settles within about 100 generations into still shapes.'},
+    {name:'Boil: B9 / S3-7',rule:{b0:9,b1:9,s0:3,s1:7},seed:'soup',desc:'Explodes until it fills the space with chaos.'},
+  ],
+  5:[
+    {name:'Amoeba: B48-54 / S16-48',rule:{b0:48,b1:54,s0:16,s1:48},seed:'soup',desc:'A 5D blob that keeps churning but holds its size.'},
+    {name:'Slow growth: B42-48 / S14-42',rule:{b0:42,b1:48,s0:14,s1:42},seed:'soup',desc:'Churns and creeps outward slowly.'},
+    {name:'Fading: B45-50 / S20-50',rule:{b0:45,b1:50,s0:20,s1:50},seed:'soup',desc:'Churns while slowly wearing itself away.'},
+    {name:'Strobe: B40-46 / S20-50',rule:{b0:40,b1:46,s0:20,s1:50},seed:'soup',desc:'Fills the space and flashes back and forth between full and thin.'},
+    {name:'Boil: B30-34 / S12-30',rule:{b0:30,b1:34,s0:12,s1:30},seed:'soup',desc:'Explodes until it fills the space with chaos.'},
+  ],
+};
+const S={ cut:999, D:4, n:32, playing:false, mode:0, viewI:0, pos:[], speed:12, spin:true, busy:false, last:0, pending:false, glider:null };
+const wsrc=document.getElementById('wsrc').textContent;
+const wurl=URL.createObjectURL(new Blob([wsrc],{type:'text/javascript'}));
+let W=new Worker(wurl), HW=null;
+W.onmessage=onFrame;
+const $=id=>document.getElementById(id);
+
+// views keep Y upright; the other two shown axes cycle through the rest
+function viewsFor(D){ const others=[0,2,3,4].slice(0,D-1), v=[];
+  for(let i=0;i<others.length;i++) for(let j=i+1;j<others.length;j++) v.push([others[i],1,others[j]]);
+  // start with Y·X·Z, then the views with W
+  return v; }
+function curView(){ const shown=viewsFor(S.D)[S.viewI]; const hidden=[...Array(S.D).keys()].filter(k=>!shown.includes(k)); return {shown,hidden}; }
+function viewMsg(){ const {shown,hidden}=curView(); return {shown,hidden,pos:S.pos.slice(0,hidden.length),mode:S.mode}; }
+function send(m){ m.view=viewMsg(); S.busy=true; W.postMessage(m); }
+function refresh(){ if(!S.busy) send({type:'noop'}); else S.pending=true; }
+
+function setDim(D,n){
+  S.D=D; S.n=n||DEF_SIZE[D]; S.cut=999; S.viewI=0; S.pos=[0,0].map(()=>Math.floor(S.n/2));
+  if(S.busy){ W.terminate(); W=new Worker(wurl); W.onmessage=onFrame; S.busy=false; }
+  W.postMessage({type:'init',D:S.D,n:S.n});
+  $('d4').classList.toggle('on',D===4); $('d5').classList.toggle('on',D===5);
+  $('size').innerHTML=SIZES[D].map(s=>`<option ${s===S.n?'selected':''}>${s}</option>`).join('');
+  $('cells').textContent=(S.n**D/1e6).toFixed(2)+' M cells';
+  $('title').textContent=D+'D LIFE';
+  const ps=PRESETS[D];
+  $('preset').innerHTML=ps.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('')+'<option value="-1">custom</option>';
+  $('nbtxt').textContent=`each cell has ${3**D-1} neighbours`;
+  S.glider=GLIDER[D];
+  $('glid').disabled=!S.glider;
+  buildSliders(); showFinds();
+  if(ps.length) usePreset(0); else { setRule({b0:Math.round(3**D*.08),b1:Math.round(3**D*.09),s0:Math.round(3**D*.05),s1:Math.round(3**D*.1)}); seedSoup(); }
+  camReset();
+}
+function setRule(r){ S.rule=r; ['b0','b1','s0','s1'].forEach(k=>$(k).value=r[k]); W.postMessage({type:'rule',rule:r}); }
+function usePreset(i){
+  const p=PRESETS[S.D][i]; if(!p){ return; }
+  $('preset').value=i; setRule(p.rule); $('rdesc').textContent=p.desc||'';
+  S.glider=p.glider||GLIDER[S.D]; $('glid').disabled=!S.glider;
+  setMode(p.seed==='gliders'?1:0);
+  if(p.seed==='gliders'&&S.glider) seedGliders(); else seedSoup();
+}
+function ruleFromInputs(){ const r={}; ['b0','b1','s0','s1'].forEach(k=>r[k]=Math.max(0,Math.min(3**S.D,+$(k).value||0))); $('preset').value=-1; $('rdesc').textContent=''; setRule(r); }
+function seedSoup(){ send({type:'soup',frac:Math.min(1,Math.max(.05,+$('frac').value/100)),dens:Math.min(1,Math.max(.01,+$('dens').value/100))}); }
+function seedGliders(){ if(!S.glider) return; send({type:'gliders',cells:S.glider.cells,count:Math.max(1,+$('gcount').value|0)}); }
+function clearAll(){ send({type:'clear'}); }
+
+// ================= sliders for the hidden directions =================
+function buildSliders(){
+  const {hidden}=curView(); const box=$('sliders'); box.innerHTML='';
+  hidden.forEach((h,j)=>{
+    const keys=j===0?'[ ]':'- =';
+    const d=document.createElement('div'); d.className='row';
+    d.innerHTML=`<span style="color:${AXCOL[h]}">${AX[h]}</span> <input type="range" min="0" max="${S.n-1}" value="${S.pos[j]}"> <span>${S.pos[j]}</span> <span style="color:#6f8cb8">(${keys})</span>`;
+    const inp=d.querySelector('input'), sp=d.querySelectorAll('span')[1];
+    inp.oninput=()=>{ S.pos[j]=+inp.value; sp.textContent=inp.value; refresh(); };
+    box.appendChild(d);
+  });
+  { const {shown}=curView(), z=shown[2], d=document.createElement('div'); d.className='row'; if(S.cut>S.n-1) S.cut=S.n-1;
+    d.innerHTML=`cut away <span style="color:${AXCOL[z]}">${AX[z]}</span> past <input type="range" min="0" max="${S.n-1}" value="${S.cut}"> <span>${S.cut}</span> <span style="color:#6f8cb8">(, .)</span>`;
+    const inp=d.querySelector('input'), sp=d.querySelectorAll('span')[1]; inp.oninput=()=>{ S.cut=+inp.value; sp.textContent=inp.value; };
+    box.appendChild(d); }
+  if(S.mode===1){ const d=document.createElement('div'); d.className='row'; d.style.color='#6f8cb8'; d.textContent='projection: every '+hidden.map(h=>AX[h]).join(',')+' layer at once; colour = where along '+AX[hidden[0]]+', size = how many'; box.appendChild(d); }
+}
+function nudge(j,dv){ const {hidden}=curView(); if(j>=hidden.length) return; S.pos[j]=(S.pos[j]+dv+S.n)%S.n; buildSliders(); refresh(); }
+function nextView(){ S.viewI=(S.viewI+1)%viewsFor(S.D).length; buildSliders(); refresh(); }
+function setMode(m){ S.mode=m; $('modeb').textContent=S.mode?'Projection (P)':'Slice (P)'; buildSliders(); refresh(); }
+function toggleMode(){ setMode(S.mode^1); }
+
+// ================= frames from the worker =================
+let inst={m:0}, gen=0, pop=0;
+function onFrame(e){
+  const m=e.data;
+  if(m.type!=='frame') return;
+  S.busy=false; gen=m.gen; pop=m.pop; uploadInst(m.P,m.C,m.m);
+  if(S.pending){ S.pending=false; send({type:'noop'}); }
+}
+function speedInfo(){ const v=+$('speed').value; if(v>=31) return {gps:Infinity,txt:'as fast as it can'}; const gps=Math.round(Math.pow(1.17,v)*10)/10; return {gps,txt:gps+' gen/s'}; }
+
+// ================= WebGL2 =================
+const cv=$('gl'), gl=cv.getContext('webgl2',{antialias:true});
+function sh(type,src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+function prog(vs,fs){ const p=gl.createProgram(); gl.attachShader(p,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; }
+const P1=prog(`#version 300 es
+layout(location=0) in vec3 aV; layout(location=1) in vec3 aN; layout(location=2) in vec3 aP; layout(location=3) in vec2 aC;
+uniform mat4 uVP; uniform float uHalf; uniform int uMode; uniform float uCut;
+out vec3 vCol; out vec3 vN; out vec3 vW;
+vec3 hue(float t){ return clamp(abs(mod(t*6.0+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); }
+void main(){
+  float s = uMode==1 ? mix(.3,.9,aC.y) : .86;
+  vec3 p = aP - uHalf + .5 + aV*s;
+  vW=p; gl_Position=uVP*vec4(p,1.); vN=aN;
+  if(aP.z>uCut+.5) gl_Position=vec4(2.,2.,2.,1.);
+  if(uMode==0){ float t=clamp((aC.x*255.-1.)/40.,0.,1.);
+    vCol = t<.15 ? mix(vec3(1.,1.,.75),vec3(1.,.6,.15),t/.15) : mix(vec3(1.,.6,.15),vec3(.15,.5,1.),(t-.15)/.85); }
+  else vCol = mix(vec3(.35),hue(aC.x*.8),.85);
+}`,`#version 300 es
+precision mediump float; in vec3 vCol; in vec3 vN; in vec3 vW; uniform vec3 uEye; uniform float uFog; out vec4 o;
+void main(){ vec3 L=normalize(vec3(.4,.9,.3)); float d=max(dot(vN,L),0.)*.65+.35+max(dot(vN,normalize(vec3(-.5,-.2,-.8))),0.)*.15;
+  float f=clamp((length(vW-uEye)-uFog*.5)/(uFog*1.5),0.,.6); o=vec4(mix(vCol*d,vec3(.004,.012,.04),f),1.); }`);
+const P2=prog(`#version 300 es
+layout(location=0) in vec3 aV; layout(location=1) in vec3 aC; uniform mat4 uVP; out vec3 vC; void main(){ gl_Position=uVP*vec4(aV,1.); vC=aC; }`,
+`#version 300 es
+precision mediump float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`);
+// cube
+const cubeV=[], F=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+for(const n of F){ const u=n[0]?[0,1,0]:[1,0,0], w=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
+  const q=(a,b)=>[0,1,2].map(k=>.5*n[k]+a*.5*u[k]+b*.5*w[k]);
+  for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) cubeV.push(...q(a,b),...n); }
+const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+const cb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,cb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cubeV),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
+const pb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,pb); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,3,gl.UNSIGNED_BYTE,false,3,0); gl.vertexAttribDivisor(2,1);
+const colb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,colb); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3,2,gl.UNSIGNED_BYTE,true,2,0); gl.vertexAttribDivisor(3,1);
+gl.bindVertexArray(null);
+function uploadInst(P,C,m){ gl.bindBuffer(gl.ARRAY_BUFFER,pb); gl.bufferData(gl.ARRAY_BUFFER,P,gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER,colb); gl.bufferData(gl.ARRAY_BUFFER,C,gl.DYNAMIC_DRAW); inst.m=m; inst.mode=S.mode; }
+// frame box lines
+const lvao=gl.createVertexArray(), lb=gl.createBuffer(); let lcount=0;
+gl.bindVertexArray(lvao); gl.bindBuffer(gl.ARRAY_BUFFER,lb);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12); gl.bindVertexArray(null);
+function hex(c){ return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255); }
+function buildBox(){
+  const h=S.n/2, v=[], dim=[.12,.2,.35]; const {shown}=curView();
+  const C=[[-h,-h,-h],[h,-h,-h],[h,h,-h],[-h,h,-h],[-h,-h,h],[h,-h,h],[h,h,h],[-h,h,h]];
+  const E=[[0,1,0],[1,2,-1],[2,3,-1],[3,0,1],[4,5,-1],[5,6,-1],[6,7,-1],[7,4,-1],[0,4,2],[1,5,-1],[2,6,-1],[3,7,-1]];
+  for(const [i,j,ax] of E){ const c=ax<0?dim:hex(AXCOL[shown[ax]]); v.push(...C[i],...c,...C[j],...c); }
+  gl.bindBuffer(gl.ARRAY_BUFFER,lb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.DYNAMIC_DRAW); lcount=v.length/6;
+}
+// ================= camera =================
+const cam={yaw:.7,pitch:.45,dist:60};
+function camReset(){ cam.dist=S.n*2.1; }
+function persp(f,a,n,fa){ const t=1/Math.tan(f/2); return [t/a,0,0,0, 0,t,0,0, 0,0,(fa+n)/(n-fa),-1, 0,0,2*fa*n/(n-fa),0]; }
+function mul(A,B){ const o=new Array(16).fill(0); for(let c=0;c<4;c++) for(let r=0;r<4;r++) for(let k=0;k<4;k++) o[c*4+r]+=A[k*4+r]*B[c*4+k]; return o; }
+function lookAt(e){ const z=norm(e), x=norm(cross([0,1,0],z)), y=cross(z,x);
+  return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,e),-dot(y,e),-dot(z,e),1]; }
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], norm=a=>{ const l=Math.hypot(...a)||1; return a.map(v=>v/l); };
+let drag=null;
+cv.addEventListener('pointerdown',e=>{ drag={x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove',e=>{ if(!drag) return; cam.yaw-=(e.clientX-drag.x)*.008; cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch+(e.clientY-drag.y)*.008)); drag={x:e.clientX,y:e.clientY}; });
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{ cam.dist=Math.max(S.n*.6,Math.min(S.n*5,cam.dist*Math.exp(e.deltaY*.001))); e.preventDefault(); },{passive:false});
+
+// ================= labels & HUD =================
+const lab=$('labels');
+function project(VP,p){ const x=VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12], y=VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13], w=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];
+  return w>0?[(x/w*.5+.5)*innerWidth,(1-(y/w*.5+.5))*innerHeight]:null; }
+function drawLabels(VP){
+  const h=S.n/2+2, {shown}=curView(), ends=[[h,-S.n/2,-S.n/2],[-S.n/2,h,-S.n/2],[-S.n/2,-S.n/2,h]];
+  let html=''; shown.forEach((ax,i)=>{ const p=project(VP,ends[i]); if(p) html+=`<div class="lbl" style="left:${p[0]}px;top:${p[1]}px;color:${AXCOL[ax]}">${AX[ax]}</div>`; });
+  lab.innerHTML=html;
+}
+function hud(){
+  const {shown,hidden}=curView(), r=S.rule, sp=speedInfo();
+  const vn=shown.map(a=>AX[a]); const vname=`${vn[1]} · ${vn[0]} · ${vn[2]}`;
+  const where=hidden.map((h,j)=>`<span style="color:${AXCOL[h]}">${AX[h]}</span> ${S.mode? 'all' : S.pos[j]+' / '+S.n}`).join(' &nbsp; ');
+  $('st').innerHTML=`grid <b>${S.n}<sup>${S.D}</sup></b> = ${(S.n**S.D).toLocaleString()} cells, edges wrap<br>
+rule <b>B${r.b0}${r.b1!==r.b0?'-'+r.b1:''} / S${r.s0}${r.s1!==r.s0?'-'+r.s1:''}</b><br>
+generation <b>${gen}</b> &nbsp; alive <b>${pop.toLocaleString()}</b><br>
+view <b>${vname}</b> (Y) &nbsp; ${S.mode?'<b>projection</b>':'<b>slice</b>'}<br>
+${where}<br>${S.playing?'<b style="color:#7f7">running</b>':'<b style="color:#fb3">paused</b>'} · ${sp.txt}`;
+  $('spd').textContent=sp.txt; $('play').textContent=S.playing?'Pause (Space)':'Play (Space)'; $('play').classList.toggle('on',S.playing);
+  $('rotb').classList.toggle('on',S.spin);
+}
+$('help').innerHTML=`<b>Space</b> play/pause · <b>N</b> one step · <b>R</b> soup · <b>G</b> gliders · <b>C</b> clear · <b>Y</b> next view · <b>P</b> slice / projection · <b>[ ]</b> move along the first hidden direction · <b>- =</b> the second (5D) · <b>, .</b> cut away the near layers to see inside · <b>4 / 5</b> dimensions · <b>O</b> spin · <b>H</b> hide panels · drag to turn, wheel to zoom.
+Slice colours: white-yellow = just born, then orange, then blue as cells age. Controller: A play, Y view, B projection, X soup, D-pad moves through the hidden directions, right stick turns.`;
+
+// ================= controls =================
+$('d4').onclick=()=>setDim(4); $('d5').onclick=()=>setDim(5);
+$('size').onchange=()=>{ const r=S.rule, p=+$('preset').value, g=S.glider, txt=$('rdesc').textContent; setDim(S.D,+$('size').value);
+  if(p>=0) usePreset(p); else { S.glider=g; $('glid').disabled=!g; setRule(r); $('preset').value=-1; $('rdesc').textContent=txt; seedSoup(); } };
+$('preset').onchange=()=>usePreset(+$('preset').value);
+['b0','b1','s0','s1'].forEach(k=>$(k).onchange=ruleFromInputs);
+$('soup').onclick=seedSoup; $('glid').onclick=seedGliders; $('clear').onclick=clearAll;
+$('play').onclick=()=>{ S.playing=!S.playing; };
+$('stepb').onclick=()=>{ S.playing=false; if(!S.busy) send({type:'step',k:1}); };
+$('viewb').onclick=nextView; $('modeb').onclick=toggleMode; $('rotb').onclick=()=>S.spin=!S.spin;
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT') return;
+  const k=e.key;
+  if(k===' '){ S.playing=!S.playing; e.preventDefault(); }
+  else if(k==='n'||k==='N'){ S.playing=false; if(!S.busy) send({type:'step',k:1}); }
+  else if(k==='r'||k==='R') seedSoup();
+  else if(k==='g'||k==='G') seedGliders();
+  else if(k==='c'||k==='C') clearAll();
+  else if(k==='y'||k==='Y') nextView();
+  else if(k==='p'||k==='P') toggleMode();
+  else if(k==='[') nudge(0,-1); else if(k===']') nudge(0,1);
+  else if(k==='-') nudge(1,-1); else if(k==='='||k==='+') nudge(1,1);
+  else if(k===','){ S.cut=Math.max(0,S.cut-1); buildSliders(); } else if(k==='.'){ S.cut=Math.min(S.n-1,S.cut+1); buildSliders(); }
+  else if(k==='4') setDim(4); else if(k==='5') setDim(5);
+  else if(k==='o'||k==='O') S.spin=!S.spin;
+  else if(k==='h'||k==='H') document.body.classList.toggle('hide');
+});
+
+// ================= glider hunt =================
+const finds={4:[],5:[]};
+function showFinds(){
+  $('finds').innerHTML=finds[S.D].map((f,i)=>{ const r=f.rule, sp=Math.max(...f.disp.map(Math.abs));
+    return `<div data-i="${i}">B${r.b0}${r.b1!==r.b0?'-'+r.b1:''} / S${r.s0}${r.s1!==r.s0?'-'+r.s1:''} · ${f.cells.length} cells · every ${f.period} gens moves (${f.disp.join(',')})${sp?'':''}</div>`; }).join('')||'<span style="color:#6f8cb8">none yet</span>';
+  $('finds').querySelectorAll('div').forEach(d=>d.onclick=()=>{ const f=finds[S.D][+d.dataset.i]; S.glider=f; $('glid').disabled=false; setRule(f.rule); $('preset').value=-1; $('rdesc').textContent=`Found by the hunt: ${f.cells.length} cells, repeats every ${f.period} generations.`; setMode(1); seedGliders(); });
+}
+$('hunt').onclick=()=>{
+  if(HW){ HW.terminate(); HW=null; $('hunt').textContent='Hunt for gliders'; $('hunt').classList.remove('on'); return; }
+  const d=S.D; HW=new Worker(wurl); $('hunt').textContent='Stop hunt'; $('hunt').classList.add('on'); $('hprog').textContent='starting…';
+  HW.onmessage=e=>{ const m=e.data;
+    if(m.type==='found'){ const key=JSON.stringify(m.rule); if(!finds[m.d].some(f=>JSON.stringify(f.rule)===key)) finds[m.d].push(m); if(m.d===S.D) showFinds(); }
+    if(m.type==='hprog'){ $('hprog').textContent=`${m.d||d}D: ${m.tried} / ${m.total} rules`+(m.done?' (done)':''); if(m.done){ HW=null; $('hunt').textContent='Hunt for gliders'; $('hunt').classList.remove('on'); } }
+  };
+  HW.postMessage({type:'hunt',D:d});
+};
+
+// ================= gamepad (not inside the Claude app) =================
+let padPrev=[];
+function pad(dt){
+  let gp=null; try{ for(const p of navigator.getGamepads?navigator.getGamepads():[]) if(p){ gp=p; break; } }catch(e){}
+  if(!gp) return; const b=gp.buttons.map(x=>x.pressed), ed=i=>b[i]&&!padPrev[i];
+  if(ed(0)) S.playing=!S.playing; if(ed(1)) toggleMode(); if(ed(2)) seedSoup(); if(ed(3)) nextView();
+  if(ed(14)) nudge(0,-1); if(ed(15)) nudge(0,1); if(ed(13)) nudge(1,-1); if(ed(12)) nudge(1,1);
+  const rx=gp.axes[2]||0, ry=gp.axes[3]||0;
+  if(Math.abs(rx)>.15) cam.yaw-=rx*dt*2; if(Math.abs(ry)>.15) cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch+ry*dt*2));
+  if(b[4]) cam.dist=Math.min(S.n*5,cam.dist*(1+dt)); if(b[5]) cam.dist=Math.max(S.n*.6,cam.dist*(1-dt));
+  padPrev=b;
+}
+
+// ================= main loop =================
+let tPrev=performance.now(), boxKey='';
+function frame(t){
+  const dt=Math.min(.1,(t-tPrev)/1000); tPrev=t;
+  pad(dt);
+  if(S.spin&&!drag) cam.yaw+=dt*.12;
+  if(S.playing&&!S.busy){ const sp=speedInfo(); if(sp.gps===Infinity||t-S.last>=1000/sp.gps){ S.last=t; send({type:'step',k:1}); } }
+  const dpr=Math.min(2,devicePixelRatio||1), w=Math.round(innerWidth*dpr), h=Math.round(innerHeight*dpr);
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
+  const key=S.n+'|'+S.D+'|'+S.viewI; if(key!==boxKey){ boxKey=key; buildBox(); }
+  gl.viewport(0,0,w,h); gl.clearColor(.004,.012,.04,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  const eye=[cam.dist*Math.cos(cam.pitch)*Math.sin(cam.yaw),cam.dist*Math.sin(cam.pitch),cam.dist*Math.cos(cam.pitch)*Math.cos(cam.yaw)];
+  const VP=mul(persp(.9,w/h,.5,cam.dist*4),lookAt(eye));
+  gl.useProgram(P2); gl.uniformMatrix4fv(gl.getUniformLocation(P2,'uVP'),false,VP); gl.bindVertexArray(lvao); gl.drawArrays(gl.LINES,0,lcount);
+  if(inst.m){ gl.useProgram(P1); gl.uniformMatrix4fv(gl.getUniformLocation(P1,'uVP'),false,VP); gl.uniform1f(gl.getUniformLocation(P1,'uHalf'),S.n/2);
+    gl.uniform1i(gl.getUniformLocation(P1,'uMode'),inst.mode); gl.uniform3fv(gl.getUniformLocation(P1,'uEye'),eye); gl.uniform1f(gl.getUniformLocation(P1,'uFog'),cam.dist); gl.uniform1f(gl.getUniformLocation(P1,'uCut'),S.cut);
+    gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES,0,36,inst.m); }
+  gl.bindVertexArray(null);
+  drawLabels(VP); hud();
+  requestAnimationFrame(frame);
+}
+setDim(4);
+requestAnimationFrame(frame);
+window.__life={S,finds,showFinds,setDim,usePreset,send,curView,GLIDER,PRESETS};
+</script>
+</body>
+</html>
