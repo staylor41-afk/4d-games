@@ -37,6 +37,8 @@ canvas { display:block; }
 #phud   { position:fixed; left:50%; bottom:58px; transform:translateX(-50%); display:none; text-align:center; font-size:12px; color:#9cf; text-shadow:0 0 4px #000; pointer-events:none; line-height:1.8; }
 #phud b { color:#fff; font-weight:normal; } #phud .rd{ color:#7ff8ff; } #phud .wt{ color:#5a6a88; }
 /* CROSSROADS: two players, split screen */
+body.playing #empty, body.playing #legend, body.playing #keys { display:none !important; }
+body.playing #info { font-size:11px; line-height:1.5; opacity:.85; }
 body.xroads #empty, body.xroads #info, body.xroads #legend, body.xroads #keys, body.xroads #bar, body.xroads #phud, body.xroads #reticle { display:none !important; }
 #xdiv   { position:fixed; top:0; bottom:0; left:50%; width:2px; margin-left:-1px; background:#1e3a70; display:none; pointer-events:none; }
 .xh     { position:fixed; bottom:14px; width:46%; text-align:center; font-size:12px; color:#9cf; text-shadow:0 0 4px #000,0 0 2px #000; pointer-events:none; line-height:1.75; display:none; }
@@ -162,10 +164,10 @@ function adapt(run){
 
 // battle frames: every unit of both teams; there's no "you" unless you follow one (N)
 const ROLES=window.Battle4D?Battle4D.ROLES:{tank:{},ant:{}};
-const PCOL=['#40d8ff','#ff5ad8'];
+const PCOL=['#40d8ff','#ff5ad8',,'#7ff8ff'];
 function adaptBattle(t,f){ return {t,you:null,lock:null,score:f.score,kills:f.kills,killPts:f.killPts,flags:f.flags,pts:f.pts,
   foes:f.units.map(a=>{ const kind=a[2]==='t'?'tank':'ant', R=(ROLES[kind]||{})[a[3]]||{};
-    return {id:a[0],team:a[1],kind,role:a[3],label:R.name||(a[1]>=2?'PLAYER '+(a[1]-1):a[3]),col:R.col||(a[1]>=2?PCOL[a[1]-2]:undefined),p:[a[4],a[5],a[6],a[7]],hp:a[8],dead:!!a[9],carry:!!a[10],f:[a[11],a[12],a[13]],goal:a[14]}; })}; }
+    return {id:a[0],team:a[1],kind,role:a[3],label:a[1]===4?'YOU · NO SIDE':R.name||(a[1]>=2?'PLAYER '+(a[1]-1):a[3]),col:a[1]===4?PCOL[3]:R.col||(a[1]>=2?PCOL[a[1]-2]:undefined),p:[a[4],a[5],a[6],a[7]],hp:a[8],dead:!!a[9],carry:!!a[10],f:[a[11],a[12],a[13]],goal:a[14]}; })}; }
 
 // ═══ STATE ═══
 let XS=null, live=null, followId=null, run=null, F=[], T=0, playing=false, speed=1, follow=true, NL=10, trails=true, links=true, B=null, labels={};
@@ -299,7 +301,7 @@ function labelAt(key,p,text,col,cam=camera){ if(NOLBL) return; if(cam===camera&&
 function sweepLabels(){ for(const k in labels) if(!usedL.has(k)){ labels[k].remove(); delete labels[k]; } usedL.clear(); }
 
 // ═══ BATTLE ═══
-const TEAM_COL=[new THREE.Color('#c8f040'),new THREE.Color('#ff4a20'),new THREE.Color('#40d8ff'),new THREE.Color('#ff5ad8')], TEAM_NAME=['TANKS','FIRE ANTS','PLAYER 1','PLAYER 2'];
+const TEAM_COL=[new THREE.Color('#c8f040'),new THREE.Color('#ff4a20'),new THREE.Color('#40d8ff'),new THREE.Color('#ff5ad8'),new THREE.Color('#7ff8ff')], TEAM_NAME=['TANKS','FIRE ANTS','PLAYER 1','PLAYER 2','YOU · ON NO SIDE'];
 const BASE_NAME=['TANK BASE','ANT NEST','PLAYER 1 START','PLAYER 2 START'], BASE_LC=['#c8f040','#ff7a50','#40d8ff','#ff5ad8'], C_GOLD=new THREE.Color('#ffd24a');
 const homesOf=()=>(runMap()&&runMap().homes)||[[-Battle4D.BASE_X,0,0],[Battle4D.BASE_X,0,0]];
 const carryCol=e=>e.team<2?TEAM_COL[1-e.team]:C_GOLD;
@@ -328,7 +330,7 @@ function drawBattle(){
   drawTrails(st.i);
   const n=[0,0,0,0], lab=e=>e.carry||e.id===followId;
   for(const e of st.foes){ if(e.dead) continue; n[e.team]++;
-    const col=new THREE.Color(e.col||(e.team?'#ff4a20':'#c8f040'));
+    const col=new THREE.Color(e.team===4?'#7ff8ff':e.col||(e.team?'#ff4a20':'#c8f040'));
     drawBody(e.p,col,R4,e.kind==='tank'?2.2:1.3,e.id===followId?1.5:1,you&&(heli||e.team!==fu.team)?you:null,false,
       lab(e)?{id:e.id,name:`${e.label}${e.carry?' ⚑':''}${e.id===followId?' · '+e.goal.toUpperCase():''}`}:null,e.kind);
     if(e.carry) circle(S4(e.p),3.6,carryCol(e),1.2,20);
@@ -348,7 +350,11 @@ function drawBattle(){
   if(fu){ const g=live?live.M.units.find(u=>u.id===fu.id):null;
     fol=`<br>FOLLOWING <b style="color:${fu.col}">${TEAM_NAME[fu.team]} · ${fu.label}</b> · health <b>${fu.hp}</b> · doing <b>${(fu.goal||'').toUpperCase()}</b>${fu.dead?' · <span style="color:#ff5060">DOWN</span>':''} — the cyan sheet is its view slice`+
       (g?'<br>genes: '+Battle4D.GENES.map(k=>`${k} <b>${(g.genes[k]??.5).toFixed(2)}</b>`).join(' · ')+`<br>this match: kills <b>${g.stats.kills}</b> · deaths <b>${g.stats.deaths}</b> · flag grabs <b>${g.stats.picks}</b> · captures <b>${g.stats.caps}</b>`:''); }
-  infoEl.innerHTML=`<b>4D BATTLE</b> · ${live?'LIVE':run.name} · ${m.teams||(m.bredGen?'BRED GEN '+m.bredGen:'')} · ${T.toFixed(0)} / ${(m.timeLimit||300)} s<br>`+
+  document.body.classList.toggle('playing',!!(live&&player&&!XS));
+  if(live&&player&&!XS){ const nm=TEAM_NAME;
+    infoEl.innerHTML=`<b>4D BATTLE</b> · ${T.toFixed(0)} / ${(m.timeLimit||300)} s<br><span style="color:#c8f040">TANKS</span> captures <b>${sc[0]}</b> · kills <b>${kl[0]}</b> · <b>${n[0]}</b> on the field<br><span style="color:#ff6a40">FIRE ANTS</span> captures <b>${sc[1]}</b> · kills <b>${kl[1]}</b> · <b>${n[1]}</b> on the field`+
+      (over?`<br><b style="color:#ffd24a">MATCH OVER — ${over.winner<0?'DRAW':nm[over.winner]+' WIN'}</b> · B for a new battle`:'')+`<br><span style="color:#5a7098">MENU / ESC: battle menu · Y: view</span>`; }
+  else infoEl.innerHTML=`<b>4D BATTLE</b> · ${live?'LIVE':run.name} · ${m.teams||(m.bredGen?'BRED GEN '+m.bredGen:'')} · ${T.toFixed(0)} / ${(m.timeLimit||300)} s<br>`+
     `<span style="color:#c8f040">TANKS</span> captures <b>${sc[0]}</b> · kills <b>${kl[0]}</b> · on the field <b>${n[0]}</b> &nbsp;&nbsp; `+
     `<span style="color:#ff6a40">FIRE ANTS</span> captures <b>${sc[1]}</b> · kills <b>${kl[1]}</b> · on the field <b>${n[1]}</b><br>`+
     `kill points (tank 3, ant 1): tanks <b>${kp[0]}</b> · ants <b>${kp[1]}</b> — breaks a tie in captures when time runs out`+
@@ -357,7 +363,7 @@ function drawBattle(){
     (viewMode==='stack'&&xwzFrom?`<br><b style="color:#7ff8ff">VIEW X · W · Z</b> — Y hidden: the whole battle in X, Z and W, with W up · Y goes back to the helicopter`:'')+
     (fu&&viewMode!=='stack'?`<br><b style="color:#7ff8ff">SEEING AS THIS ${fu.kind==='tank'?'TANK':'ANT'} — ${viewMode==='fps'?'FIRST PERSON':'OVER THE SHOULDER'}</b> · what's drawn solid is in its 3D slice · faint rings are things off its slice (amber W+, blue W−) · small window: the whole stack`:'');
   if(XS){ renderCross(st,fr); return; }
-  if(heli) renderPOV(st,null,fr); else if(fu&&viewMode!=='stack') renderPOVB(st,fu,fr,null,vperiph,'s'); else { renderer.setViewport(0,0,innerWidth,innerHeight); renderer.render(scene,camera); }
+  if(heli) renderPOV(st,null,fr); else if(fu&&live&&player&&!XS&&+BS.screens>1) renderMultiB(st,fu,fr); else if(fu&&viewMode!=='stack') renderPOVB(st,fu,fr,null,vperiph,'s'); else { renderer.setViewport(0,0,innerWidth,innerHeight); renderer.render(scene,camera); }
   document.getElementById('reticle').style.display=fu&&viewMode==='fps'&&!fu.dead?'block':'none';
 }
 // ═══ MAP IN THE STACK: ridge and hills as height contours on each W layer, rocks and bunkers as 4D boxes, debris ═══
@@ -634,6 +640,20 @@ function bandMark(key,x,y,w,h,txt){ bUsed.add(key); let el=bEls[key];
   if(!el){ el=bEls[key]=document.createElement('div'); el.className='bandm'; el.innerHTML='<span></span>'; document.body.appendChild(el); }
   el.style.display='block'; el.style.left=x+'px'; el.style.top=y+'px'; el.style.width=w+'px'; el.style.height=h+'px'; const sp=el.firstChild; if(sp.textContent!==txt) sp.textContent=txt; }
 function bandSweep(){ for(const k in bEls) if(!bUsed.has(k)) bEls[k].style.display='none'; bUsed.clear(); }
+// SCREENS (battle menu): 2-4 bars side by side, each your unit in a different straight view. Y·X·Z / Y·X·W / Y·Z·W are your
+//   slice turned so W, Z or X is the hidden direction; X·W·Z (Y hidden) is the whole 4D cube of the battle, following you.
+const MVB={2:[0,3],3:[0,1,3],4:[0,1,2,3]}, VNMB=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHIDB=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN · 4D CUBE'];
+function rot3To(V,k){ const n=V.N, T=[0,0,0]; T[k]=n[k]>=0?1:-1; const c=clamp(dot3(n,T),-1,1); if(c>.99999) return {...V};
+  let tp=T.map((x,i)=>x-c*n[i]); const l=Math.hypot(...tp); tp=tp.map(x=>x/l); const a=Math.acos(c), cs=Math.cos(a)-1, sn=Math.sin(a);
+  const Rt=x=>{ const xn=dot3(x,n), xt=dot3(x,tp); return x.map((q,i)=>q+n[i]*(xn*cs-xt*sn)+tp[i]*(xn*sn+xt*cs)); };
+  return {O:V.O,E1:norm3(Rt(V.E1)),E2:norm3(Rt(V.E2)),N:T}; }
+function renderMultiB(st,fu,fr){ const ids=MVB[+BS.screens], n=ids.length, W=innerWidth, Hh=innerHeight, pw=Math.floor(W/n), V0=povFrame(fu);
+  ids.forEach((vi,i)=>{ const rect={x:i*pw,y:0,w:pw,h:Hh};
+    if(vi===3){ const gy=0; renderer.setScissorTest(true); renderer.setScissor(rect.x,gy,pw,Hh); renderer.setViewport(rect.x,gy,pw,Hh);
+      camera.aspect=pw/Hh; camera.updateProjectionMatrix(); renderer.render(scene,camera); camera.aspect=W/Hh; camera.updateProjectionMatrix(); renderer.setScissorTest(false); }
+    else { NOLBL=i>0; renderPOV(st,fu,fr,rect,0,rot3To(V0,[2,1,0][vi])); NOLBL=false; }
+    bandMark('mv'+i,rect.x,84,pw,Hh-84,VNMB[vi]+' · '+VHIDB[vi]); });
+  renderer.setViewport(0,0,W,Hh); }
 function renderPOVB(st,fu,fr,rect,nb,tag){
   if(!nb||!fu||fu.dead) return renderPOV(st,fu,fr,rect);
   const R=rect||{x:0,y:0,w:innerWidth,h:innerHeight}, cw=Math.round(R.w*(nb===2?.46:.4)), bw=Math.floor((R.w-cw)/(2*nb)), cx=R.x+Math.floor((R.w-cw)/2);
@@ -713,7 +733,7 @@ function renderPOV(st,fu,fr,rect,rot=0,Vin=null){
     PC_.render(); renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight); return; }
   renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight); povComposer.render();
   // the whole stack in a small window, bottom right
-  const w=Math.round(innerWidth*.3), h=Math.round(innerHeight*.32), x=innerWidth-w-14, y=62;
+  const pl=live&&player&&!XS, w=Math.round(innerWidth*(pl?.18:.3)), h=Math.round(innerHeight*(pl?.2:.32)), x=innerWidth-w-14, y=pl?96:62;
   renderer.setScissorTest(true); renderer.setScissor(x,y,w,h); renderer.setViewport(x,y,w,h);
   camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.render(scene,camera);
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight);
@@ -727,7 +747,7 @@ function cycleView(){ setView(VIEWS[(VIEWS.indexOf(viewMode)+1)%VIEWS.length]); 
 // the unit list
 const unitSel=document.getElementById('unitSel');
 function refreshUnits(){ const isB=run&&run.meta.game==='battle'; unitSel.style.display=isB?'':'none'; document.getElementById('viewB').style.display=isB?'':'none'; if(!isB||!F.length) return;
-  const us=F[F.length-1].foes; const html='<option value="">— FOLLOW A UNIT —</option>'+us.map(e=>`<option value="${e.id}">${e.team?'ANT':'TANK'} ${e.id} · ${e.label}</option>`).join('');
+  const us=F[F.length-1].foes; const html='<option value="">— FOLLOW A UNIT —</option>'+us.map(e=>`<option value="${e.id}">${e.team===4?'':e.team?'ANT ':'TANK '}${e.team===4?'':e.id+' · '}${e.label}</option>`).join('');
   if(unitSel.dataset.sig!==run.name+us.length){ unitSel.innerHTML=html; unitSel.dataset.sig=run.name+us.length; }
   unitSel.value=followId==null?'':String(followId); }
 unitSel.onchange=()=>{ followId=unitSel.value===''?null:+unitSel.value; if(followId!=null){ follow=true; folB.classList.add('on'); } unitSel.blur(); };
@@ -747,15 +767,16 @@ function followNext(dir=1){ const st=stateAt(T); if(!st) return; const ids=st.fo
 // ── live battle: the simulation runs here and records itself as it goes ──
 // teams for a live battle: the newest bred pools (F:\4d-tanks\breed\champions.json) — the best scorers, or a random pick — or the starting presets
 // ═══ BATTLE MENU SETTINGS (kept in this browser) ═══
-const BS_DEF={mode:'ctf',pts:50,xtime:600,play:'watch',view:'shoulder',teams:'best',tanks:'auto',ants:24,rein:5,cap:96,climb:'on',caps:3,time:300};
+const BS_DEF={screens:'1',mode:'ctf',pts:50,xtime:600,play:'watch',view:'shoulder',teams:'best',tanks:'auto',ants:24,rein:5,cap:96,climb:'on',caps:3,time:300};
 let BS={...BS_DEF}; try{ Object.assign(BS,JSON.parse(localStorage.getItem('battle4d.settings')||'{}')); }catch(e){}
 const saveBS=()=>{ try{ localStorage.setItem('battle4d.settings',JSON.stringify(BS)); }catch(e){} };
 const MOPTS=[
   {k:'mode', l:'GAME', v:[['ctf','TANKS v ANTS'],['cross','FOUR CORNERS · 2 PLAYERS']]},
   {k:'pts',  l:'POINTS TO WIN', only:'cross', v:[30,50,100].map(n=>[n,String(n)])},
   {k:'xtime',l:'TIME LIMIT', only:'cross', v:[300,600,900].map(n=>[n,n/60+' MIN'])},
-  {k:'play', l:'PLAY AS', only:'ctf', v:[['watch','JUST WATCH'],['tank','A TANK'],['ant','A FIRE ANT']]},
+  {k:'play', l:'PLAY AS', only:'ctf', v:[['free','YOUR OWN TANK — ON NO SIDE'],['watch','JUST WATCH'],['tank','A TANK ON THE TANK TEAM'],['ant','A FIRE ANT']]},
   {k:'view', l:'YOUR VIEW', v:[['shoulder','OVER THE SHOULDER'],['fps','FIRST PERSON'],['xwz','X·W·Z — Y HIDDEN (THE 4D CUBE)']]},
+  {k:'screens', l:'SCREENS', only:'ctf', v:[['1','1'],['2','2 — Y·X·Z | X·W·Z'],['3','3 — Y·X·Z | Y·X·W | X·W·Z'],['4','4 — Y·X·Z | Y·X·W | Y·Z·W | X·W·Z']]},
   {k:'foes', l:'ENEMIES', only:'ctf', v:[['on','ON'],['off','OFF — ONLY YOUR OWN TEAM']]},
   {k:'teams',l:'TEAMS', v:[['best','BRED · BEST'],['pick','BRED · RANDOM PICK'],['start','STARTING TEAMS']]},
   {k:'tanks',l:'TANKS', v:[['auto','AUTO (EVEN FIGHT)'],...[1,2,3,4,5,6,8,10,12].map(n=>[n,String(n)])]},
@@ -778,16 +799,16 @@ function renderMenu(){ const it=mItems(); mFocus=clamp(mFocus,0,it.length-1);
     'CONTROLLERS: the first is PLAYER 1, the second PLAYER 2 (without a second one, PLAYER 2 can use the arrow keys). Same layout as the tank: <b>LS ↕ / RS ↕</b> drive · <b>LS ↔</b> look into W · <b>RS ↔</b> turn · <b>RT</b> laser · <b>LT</b> flamethrower · <b>RB</b> fire wall · <b>X</b> lock on · <b>Y</b> view (first person · shoulder · X·W·Z cube) · <b>D-PAD ◀</b> side W view (bands 20° apart) · <b>MENU</b> this menu<br>'+
     'KEYS: P1 <b>W/S A/D Q/E</b> · <b>SPACE</b> laser · <b>F</b> flame · <b>R</b> fire wall · <b>X</b> lock · <b>V</b> view · <b>O</b> side W view &nbsp; P2 <b>arrows</b> · <b>[ ]</b> look into W · <b>ENTER</b> laser · <b>RIGHT SHIFT</b> flame · <b>\\</b> fire wall · <b>/</b> lock · <b>.</b> view · <b>&#39;</b> side W view'; return; }
   mhelp.innerHTML=P==='watch'?'You watch the battle: <b>N</b> follow a unit · <b>V</b> views · <b>H</b> helicopter · <b>C</b> 4D cube.':
-    (P==='tank'?'<b>TANK</b>: 3 health. Laser for range, flamethrower up close, a wall of fire against a rush.<br>':'<b>FIRE ANT</b>: 1 health, fast. Climb over rocks and walls, bite tanks, steal their flag and bring it to your nest.<br>')+
-    `KEYS: <b>W/S</b> drive · <b>A/D</b> turn · <b>Q/E</b> look into W · <b>SPACE</b> ${P==='tank'?'laser · <b>F</b> flamethrower · <b>R</b> fire wall':'bite'} · <b>X</b> lock on · <b>V</b> view (first person · shoulder · X·W·Z cube) · <b>ESC</b> menu<br>`+
-    `CONTROLLER: <b>LS ↕</b> or <b>RS ↕</b> drive · <b>LS ↔</b> look into W · <b>RS ↔</b> turn · <b>RT</b> ${P==='tank'?'laser · <b>LT</b> flamethrower · <b>RB</b> fire wall':'bite'} · <b>X</b> lock on · <b>Y</b> view (first person · shoulder · X·W·Z cube) · <b>D-PAD ◀</b> side W view · <b>MENU</b> this menu<br>`+
+    (P==='free'?'<b>YOUR OWN TANK</b>: 5 health, on neither side. The tanks and the ants leave you alone — until you hit one of them; then that whole side hunts you until you are wrecked (you come back in peace).<br>':P==='tank'?'<b>TANK</b>: 3 health. Laser for range, flamethrower up close, a wall of fire against a rush.<br>':'<b>FIRE ANT</b>: 1 health, fast. Climb over rocks and walls, bite tanks, steal their flag and bring it to your nest.<br>')+
+    `KEYS: <b>W/S</b> drive · <b>A/D</b> turn · <b>Q/E</b> look into W · <b>SPACE</b> ${P!=='ant'?'laser · <b>F</b> flamethrower · <b>R</b> fire wall':'bite'} · <b>X</b> lock on · <b>V</b> view (first person · shoulder · X·W·Z cube) · <b>ESC</b> menu<br>`+
+    `CONTROLLER: <b>LS ↕</b> or <b>RS ↕</b> drive · <b>LS ↔</b> look into W · <b>RS ↔</b> turn · <b>RT</b> ${P!=='ant'?'laser · <b>LT</b> flamethrower · <b>RB</b> fire wall':'bite'} · <b>X</b> lock on · <b>Y</b> view (first person · shoulder · X·W·Z cube) · <b>D-PAD ◀</b> side W view · <b>MENU</b> this menu<br>`+
     'Flags: touch the enemy flag to grab it, and bring it to your own base while your flag is at home.'; }
 function mChange(d){ const x=mItems()[mFocus]; if(!x||x.btn) return; const o=x.o, i=o.v.findIndex(v=>String(v[0])===String(BS[o.k])); BS[o.k]=o.v[((i<0?0:i)+d+o.v.length)%o.v.length][0]; saveBS(); renderMenu(); }
 function mActivate(){ const x=mItems()[mFocus]; if(!x) return; if(x.btn==='start'){ closeMenu(false); startLive(); } else if(x.btn==='resume') closeMenu(true); else mChange(1); }
 function openMenu(){ if(menuOpen) return; menuOpen=true; mWasPlaying=playing; if(live) setPlay(false); mFocus=mItems().length-(live&&!live.M.over?1:2)-(live&&!live.M.over?1:0); renderMenu(); menuEl.classList.add('on'); }
 // ENEMIES OFF (battle menu, when you play a tank or an ant): the other team leaves the field and stays gone; ON brings them back
 function applyFoes(){ if(!live||!player||XS) return; const foe=1-player.team;
-  for(const u of live.M.units) if(u.team===foe){ if(BS.foes==='off'){ u.dead=true; u.respawnT=1e9; u.gone=true; } else if(u.gone){ u.gone=false; u.respawnT=.1; } } }
+  for(const u of live.M.units) if(player.indep?u.team<2:u.team===foe){ if(BS.foes==='off'){ u.dead=true; u.respawnT=1e9; u.gone=true; } else if(u.gone){ u.gone=false; u.respawnT=.1; } } }
 const playView=()=>BS.view==='xwz'?'stack':BS.view==='fps'?'fps':'shoulder';
 function closeMenu(resume){ menuOpen=false; menuEl.classList.remove('on'); applyFoes(); if(live&&player&&!XS&&!live.M.over) setView(playView()); if(live&&(resume??true)&&mWasPlaying) setPlay(true); }
 mrows.addEventListener('click',e=>{ const r=e.target.closest('.mrow'); if(!r) return; mFocus=+r.dataset.i; const x=mItems()[mFocus];
@@ -815,11 +836,12 @@ let player=null, padInfo=''; const padPrev={};
 async function startLive(){
   const TM=await liveTeams();
   const cross=BS.mode==='cross', seed=(Math.random()*2**31)>>>0, Mm=Battle4D.makeMatch({seed,tanks:TM.tanks,ants:TM.ants,reinforce:+BS.rein,antCap:+BS.cap,climb:BS.climb==='on',caps:+BS.caps,
-    timeLimit:cross?+BS.xtime:+BS.time,square:cross,winPts:+BS.pts});
+    timeLimit:cross?+BS.xtime:+BS.time,square:cross,winPts:+BS.pts,indep:!cross&&BS.play==='free'});
   player=null; PC.lock=null; XS=null; document.body.classList.toggle('xroads',cross);
   if(cross){ const mk=()=>({drive:0,turn:0,wlook:0,fire:false,flame:false,line:false,lock:null});
     XS={pl:Mm.players,pc:[mk(),mk()],view:[BS.view==='fps'?'fps':'shoulder',BS.view==='fps'?'fps':'shoulder'],periph:[0,0],prev:{},pad:['','']};
     Mm.players.forEach((u,i)=>{ u.pc=XS.pc[i]; u.isPlayer=true; }); player=Mm.players[0]; }
+  else if(BS.play==='free'&&Mm.indep){ player=Mm.indep; player.pc=PC; player.isPlayer=true; }
   else if(BS.play!=='watch'){ const team=BS.play==='tank'?0:1, mine=Mm.units.filter(u=>u.team===team);
     player=mine.find(u=>u.role===(team?'raider':'flanker'))||mine[0]; player.pc=PC; player.isPlayer=true; }
   run={name:'LIVE BATTLE',meta:{game:'battle',map:Mm.map,teams:(cross?'FOUR CORNERS · ':'')+TM.label+(player&&!cross?' · YOU ARE '+(player.kind==='tank'?'A TANK':'AN ANT'):''),bredGen:TM.gen??null,started:new Date().toISOString(),seed,hz:10,timeLimit:Mm.timeLimit,field:Battle4D.FIELD,
@@ -915,8 +937,9 @@ function drawPHud(){ if(XS&&live){ drawXHud(); return; } const el=document.getEl
   const L=PC.lock!=null?live.M.units.find(o=>o.id===PC.lock):null;
   const hp='■'.repeat(Math.max(0,u.hp))+'<span class="wt">'+'□'.repeat(Math.max(0,K.hp-Math.max(0,u.hp)))+'</span>';
   const flag=u.carry?' · <b style="color:#ffd24a">YOU HAVE THEIR FLAG · GET IT HOME</b>':'';
+  const side=u.indep?'<br>'+[['TANKS',0,'#c8f040'],['FIRE ANTS',1,'#ff6a40']].map(([n,t,c])=>`<span style="color:${c}">${n}</span> ${u.angry[t]?'<b style="color:#ff5060">HUNTING YOU</b>':'<span class="wt">leave you alone</span>'}`).join(' · '):'';
   el.innerHTML=u.dead?`<b style="color:#ff5060">YOU WERE DESTROYED</b> · back in ${Math.max(0,u.respawnT).toFixed(1)} s`:
-    `<b>YOU · ${u.kind==='tank'?'TANK':'FIRE ANT'}</b> · health ${hp}${flag}<br>`+
+    `<b>YOU · ${u.indep?'YOUR OWN TANK':u.kind==='tank'?'TANK':'FIRE ANT'}</b> · health ${hp}${flag}${side}<br>`+
     (u.kind==='tank'?`${bar(u.cool,'LASER')} · ${bar(u.flameCool||0,'FLAME')} · ${bar(u.lineCool||0,'FIRE WALL')}`:`${bar(u.cool,'BITE')}${u.climbing?' · <b>CLIMBING</b>':''}`)+
     (padInfo?`<br><span class="wt">controller: ${padInfo}</span>`:'')+(L?` · <span style="color:#ff3cc8">LOCKED ON ${L.kind==='tank'?'TANK':'ANT'} ${L.id} · ${Math.round(Math.hypot(L.g[0]-u.g[0],L.g[1]-u.g[1],L.g[2]-u.g[2]))}</span>`:''); }
 function pushLive(){ const fr=[+live.M.t.toFixed(2),live.M.snapshot()]; run.frames.push(fr); F.push(adaptBattle(fr[0],fr[1])); }

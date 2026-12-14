@@ -126,9 +126,11 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 <div id="pausePanel" style="display:none;position:fixed;top:56%;left:50%;transform:translateX(-50%);z-index:30;text-align:center;font:13px 'Courier New',monospace;letter-spacing:2px;color:#8fa6c8;background:rgba(2,6,16,.85);border:1px solid #2a3a6a;padding:14px 22px;white-space:nowrap">
   <div style="margin-bottom:7px;color:#c080ff">VIEW</div>
   <button class="pBtn" data-v="0">Y·X·Z</button><button class="pBtn" data-v="1">Y·X·W</button><button class="pBtn" data-v="2">Y·Z·W</button><button class="pBtn" data-v="3">X·W·Z</button>
+  <div style="margin:12px 0 7px;color:#c080ff">SCREENS</div>
+  <button class="pBtn" data-m="0">1</button><button class="pBtn" data-m="2">2</button><button class="pBtn" data-m="3">3</button><button class="pBtn" data-m="4">4</button>
   <div style="margin:12px 0 7px;color:#c080ff">GUARDS</div>
   <button class="pBtn" id="foeBtn"></button>
-  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">pad: D-PAD ←/→ view · D-PAD ↓ guards · MENU or A resumes · keyboard: Y next view, E guards, ESC resumes</div>
+  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">pad: D-PAD ←/→ view · D-PAD ↑ screens · D-PAD ↓ guards · MENU or A resumes · keyboard: Y next view, L screens, E guards, ESC resumes</div>
 </div>
 <style>.pBtn{font:bold 13px 'Courier New',monospace;letter-spacing:2px;padding:7px 12px;margin:0 3px;cursor:pointer;background:#081226;color:#5a7ab0;border:1px solid #2a3a6a}
 .pBtn.on{background:#0d3a4a;color:#7ff8ff;border-color:#7ff8ff;box-shadow:0 0 10px #3ecfcf88}</style>
@@ -170,7 +172,7 @@ const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.7,.4,.22));
 composer.addPass(new OutputPass());
-addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); composer._w=innerWidth; composer._h=innerHeight; });
 
 class DynBuf{
   constructor(max,kind,mat){
@@ -617,12 +619,33 @@ function setViewIdx(i){ unlock(); const t=[0,0,0];
   const v=VIEWS3[i]; XW=false; t[v.n]=F.N[v.n]>=0?1:-1; turnTo={which:'N',t}; viewI=i;
   banner('VIEW '+v.name+' · '+['X','Z','W'][v.n]+' HIDDEN','#7ff8ff',1100); }
 function viewNext(d=1){ setViewIdx((viewIdx()+d+4)%4); }
+// SCREENS (multi-view): 2, 3 or 4 bars side by side, each the same maze from where you stand in a different straight view
+let multiN=+(localStorage.getItem('4db_screens')||0);
+const MV={2:[0,3],3:[0,1,3],4:[0,1,2,3]}, VNM=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHID=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN'], VN3=[2,1,0,2];
+function multiStep(d=1){ const L=[0,2,3,4]; multiN=L[(L.indexOf(multiN)+d+L.length)%L.length]; localStorage.setItem('4db_screens',multiN);
+  if(state!=='title') banner(multiN?multiN+' SCREENS':'ONE SCREEN','#7ff8ff',1100); try{ renderTMenu(); showPause(); }catch(e){} }
+function rot3N(k){ const n=F.N.slice(), T=[0,0,0]; T[k]=n[k]>=0?1:-1; const c=clamp(dot3(n,T),-1,1); if(c>.99999) return;
+  let tp=T.map((x,i)=>x-c*n[i]); const l=len3(tp); tp=tp.map(x=>x/l); const a=Math.acos(c), cs=Math.cos(a)-1, sn=Math.sin(a);
+  for(const key of ['E1','E2','N']){ const x=F[key], xn=dot3(x,n), xt=dot3(x,tp); F[key]=x.map((q,i)=>q+n[i]*(xn*cs-xt*sn)+tp[i]*(xn*sn+xt*cs)); } }
+function fitC(w,h){ if(composer._w!==w||composer._h!==h){ composer.setSize(w,h); composer._w=w; composer._h=h; } }
+const mvEls=[];
+function mvLabels(list){ for(let i=0;i<4;i++){ let el=mvEls[i]; if(!el){ el=mvEls[i]=document.createElement('div');
+    el.style.cssText="position:fixed;top:44px;z-index:6;pointer-events:none;font:bold 13px 'Courier New',monospace;letter-spacing:3px;color:#7ff8ff;text-shadow:0 0 6px #000;padding:3px 8px;background:rgba(2,6,16,.6);border-left:2px solid #7ff8ff";
+    document.body.appendChild(el); }
+  const L=list&&list[i]; el.style.display=L?'block':'none'; if(L){ el.style.left=(L.x+10)+'px'; el.innerHTML=`${L.name} <span style="color:#5a7ab0;font-size:10px">${L.hid}</span>`; } } }
+function renderMulti(time){ const ids=MV[multiN], n=ids.length, W=innerWidth, H=innerHeight, pw=Math.floor(W/n), labs=[];
+  const save={E1:F.E1.slice(),E2:F.E2.slice(),N:F.N.slice()}, xw=XW; fitC(pw,H); renderer.setScissorTest(true);
+  ids.forEach((vi,i)=>{ F.E1=save.E1.slice(); F.E2=save.E2.slice(); F.N=save.N.slice(); XW=vi===3; rot3N(VN3[vi]);
+    drawWorld(time); camera.aspect=pw/H; camera.updateProjectionMatrix();
+    renderer.setViewport(i*pw,0,pw,H); renderer.setScissor(i*pw,0,pw,H); composer.render(); labs.push({x:i*pw,name:VNM[vi],hid:VHID[vi]}); });
+  F.E1=save.E1; F.E2=save.E2; F.N=save.N; XW=xw; renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); camera.aspect=W/H; camera.updateProjectionMatrix(); mvLabels(labs); }
 const pausePanel=document.getElementById('pausePanel');
 function showPause(){ const on=state==='paused'; pausePanel.style.display=on?'':'none'; if(!on) return; const vi=viewIdx();
   for(const b of pausePanel.querySelectorAll('[data-v]')) b.classList.toggle('on',+b.dataset.v===vi);
+  for(const b of pausePanel.querySelectorAll('[data-m]')) b.classList.toggle('on',+b.dataset.m===multiN);
   const fb=document.getElementById('foeBtn'); fb.textContent=enemiesOn?'ON':'OFF'; fb.classList.toggle('on',enemiesOn); }
 pausePanel.addEventListener('mousedown',e=>e.stopPropagation());
-pausePanel.addEventListener('click',e=>{ e.stopPropagation(); const b=e.target.closest('.pBtn'); if(!b) return; if(b.dataset.v) setViewIdx(+b.dataset.v); else toggleEnemies(); showPause(); });
+pausePanel.addEventListener('click',e=>{ e.stopPropagation(); const b=e.target.closest('.pBtn'); if(!b) return; if(b.dataset.v) setViewIdx(+b.dataset.v); else if(b.dataset.m){ multiN=+b.dataset.m; multiStep(0); } else toggleEnemies(); showPause(); });
 function lookW(){ unlock(); if(Math.abs(F.E1[2])>.7){ resetLook(); return; } turnTo={which:'E1',t:[0,0,F.E1[2]>=0?1:-1]}; }
 function setWep(i){ if(i===player.wep) return; player.wep=(i+3)%3; player.cool=Math.max(player.cool,.2); gunEdge.color.setHex(WEPS[player.wep].col); snd('click'); }
 function doAction(code){
@@ -630,6 +653,7 @@ function doAction(code){
     case 'KeyT': resetLook(); break;
     case 'KeyV': lookW(); break;
     case 'KeyY': viewNext(); break;
+    case 'KeyL': multiStep(1); break;
     case 'KeyF': findNext(); break;
     case 'KeyG': { const w=player.wep; player.wep=2; player.cool=0; fireWeapon(); player.wep=w; } break;
     case 'Tab': mapOn=!mapOn; mapCv.style.display=mapOn?'':'none'; break;
@@ -643,7 +667,7 @@ addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','Backspace'].includes(e.code)) e.preventDefault();
   if(state==='title'){ if(e.code==='KeyE') toggleEnemies(); else if(e.code==='Enter'){ e.preventDefault(); tmGo(); } else if(e.code==='Space') start(); else if(e.code==='ArrowUp'){ e.preventDefault(); tmMove(-1); } else if(e.code==='ArrowDown'){ e.preventDefault(); tmMove(1); } else if(e.code==='ArrowLeft') tmChange(-1); else if(e.code==='ArrowRight') tmChange(1); else if(e.code==='KeyN') start(true); else if(e.code==='Backspace'||e.code==='KeyB') toTanks(); return; }
   if(state==='paused'&&(e.code==='Enter'||e.code==='Escape'||e.code==='KeyP')){ togglePause(); return; }
-  if(state==='paused'){ if(e.code==='KeyY') viewNext(); else if(e.code==='KeyE') toggleEnemies(); showPause(); return; }
+  if(state==='paused'){ if(e.code==='KeyY') viewNext(); else if(e.code==='KeyE') toggleEnemies(); else if(e.code==='KeyL') multiStep(1); showPause(); return; }
   if(e.code==='Escape'&&state==='play'&&!locked){ togglePause(); return; }
   keys[e.code]=true; if(!e.repeat&&state==='play') doAction(e.code);
 });
@@ -659,6 +683,7 @@ const TMENU=[
   {t:()=>savedMaze?`▶  CONTINUE MAZE ${savedMaze.level} (${savedMaze.paint.length} PAINT MARKS)`:'▶  PLAY',go:()=>start()},
   {t:()=>'NEW MAZE FROM MAZE 1 (THE SAVED ONE IS REPLACED)',show:()=>!!savedMaze,go:()=>start(true)},
   {t:()=>'GUARDS: '+(enemiesOn?'ON':'OFF — AN EMPTY MAZE TO EXPLORE'),go:()=>toggleEnemies(),ch:()=>toggleEnemies()},
+  {t:()=>'SCREENS: '+(multiN?multiN+' VIEWS SIDE BY SIDE ('+MV[multiN].map(i=>VNM[i].replace(/ /g,'')).join(' | ')+')':'1'),go:()=>multiStep(1),ch:d=>multiStep(d)},
   {t:()=>'BACK TO 4D TANKS',go:()=>toTanks()}];
 let tmF=0; const tmEl=document.getElementById('tmenu'), tmList=()=>TMENU.filter(m=>!m.show||m.show());
 function renderTMenu(){ const L=tmList(); tmF=(tmF+L.length)%L.length; tmEl.innerHTML=L.map((m,i)=>`<div class="tm${i===tmF?' f':''}" data-i="${i}">${m.ch?'◀ ':''}${m.t()}${m.ch?' ▶':''}</div>`).join(''); }
@@ -704,7 +729,7 @@ function pollPad(){
     if((ud||lr)&&now>(PAD.navT||0)){ PAD.navT=now+(PAD.navHeld?150:330); PAD.navHeld=true; if(ud) tmMove(ud); else tmChange(lr); }
     if(!ud&&!lr){ PAD.navHeld=false; PAD.navT=0; }
     if(edge(0)){ tmGo(); padArmed=false; } else if(edge(9)){ start(); padArmed=false; } else if(edge(3)){ start(true); padArmed=false; } else if(edge(1)) toTanks(); }
-  else if(state==='paused'){ if(edge(9)||edge(0)) togglePause(); else if(edge(14)) viewNext(-1); else if(edge(15)) viewNext(1); else if(edge(13)) toggleEnemies(); showPause(); }
+  else if(state==='paused'){ if(edge(9)||edge(0)) togglePause(); else if(edge(14)) viewNext(-1); else if(edge(15)) viewNext(1); else if(edge(13)) toggleEnemies(); else if(edge(12)) multiStep(1); showPause(); }
   else {
     if(edge(0)&&padArmed) doAction('Space');
     if(edge(13)) doAction('KeyG');
@@ -955,7 +980,7 @@ function tick(dt,time){
   if(quipT>0){ quipT-=dt; if(quipT<=0) quipEl.style.opacity=0; }
   if(muzzleT>0) muzzleT-=dt; if(hitT>0) hitT-=dt;
   flashV*=Math.exp(-5*dt); flashEl.style.opacity=flashV*.35; shake*=Math.exp(-6*dt);
-  composer.render();
+  if(multiN&&state!=='title') renderMulti(time); else { mvLabels(null); fitC(innerWidth,innerHeight); composer.render(); }
 }
 requestAnimationFrame(frame);
 window.__fps={player,F,tick,start,findNext,keys,PAD,yaw,look4,genLevel,fireWeapon,throwNade,doAction,

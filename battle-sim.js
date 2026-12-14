@@ -177,6 +177,13 @@ function makeMatch(opts={}){
   if(duel&&opts.players!==0) for(const team of [2,3]){ const g={}; for(const k of GENES) g[k]=ROLES.tank.flanker[k];
     const u=addUnit(team,'tank',{role:team===2?'P1':'P2',genes:g},-1);
     u.K={...KIND.tank,hp:5,speed:21,range:165,cool:1.5,flameCool:.6,respawn:5}; u.hp=u.K.hp; u.y=u.K.y+groundH(map,u.g); u.player=team-2; M.players.push(u); }
+  // AN INDEPENDENT TANK (opts.indep): the player's own tank on no side, starting in the open middle. Neither side
+  //   targets it until it hits one of them; then that side hunts it (until it is wrecked and comes back).
+  const indepSpawn=()=>[RR(-12,12),RR(-50,50),RR(-50,50)];
+  M.indep=null;
+  if(opts.indep&&!duel){ const g={}; for(const k of GENES) g[k]=ROLES.tank.flanker[k];
+    const u=addUnit(0,'tank',{role:'free',genes:g},-1,indepSpawn()); u.team=4; u.indep=true; u.angry={};
+    u.K={...KIND.tank,hp:5,speed:21,range:165,cool:1.5,flameCool:.6,respawn:5}; u.hp=u.K.hp; u.y=u.K.y+groundH(map,u.g); M.indep=u; }
   const PTS={player:10,tank:2,ant:1,flag:10};
   function addPts(u,n,why,who){ if(!M.pts||u.player==null) return; M.pts[u.player]+=n; u.stats.pts=(u.stats.pts||0)+n; ev('points',{p:u.player,n,why,who});
     if(!M.over&&M.pts[u.player]>=M.winPts){ M.over=true; M.winner=u.team; M.why=M.winPts+' points'; } }
@@ -189,12 +196,13 @@ function makeMatch(opts={}){
   for(const team of [0,1]) M.flags.push({team,p:home[team].slice(),home:home[team],atHome:true,carrier:null,dropT:0});
 
   const alive=u=>!u.dead;
+  const peace=(u,o)=>(o.indep&&!o.angry[u.team])||(u.indep&&!u.angry[o.team]&&!u.pc);   // true: u leaves o alone
   function flame(u,at,r,life,pw,kind){ const F={g:at,y:groundH(map,at),r,life,age:0,tick:0,team:u.team,by:u}; M.fires.push(F);
     ev('fire',{by:u.id,kind,p:[at[0],F.y,at[1],at[2]],from:[u.g[0],u.y+.7,u.g[1],u.g[2]],r:+r.toFixed(2),life:+life.toFixed(2),pw:+pw.toFixed(2)}); }
   // FIRE LINE: when a pack of ants is rushing in, a tank lays a burning wall across their path. On a 3D ground (x, z, w)
   //   a wall has to be a SHEET — a line alone could be walked around through the other direction — so it's a 5 × 3 grid of fires.
   function fireLine(u,dt){ u.lineCool=(u.lineCool??RR(0,2))-dt; if(u.lineCool>0) return;
-    const th=M.units.filter(o=>{ if(o.dead||o.team===u.team) return false; const r=sub(u.g,o.g), dl=len(r); return dl>15&&dl<70&&dot(o.v,r)>dl*4; });   // closing in at > 4 /s
+    const th=M.units.filter(o=>{ if(o.dead||o.team===u.team||peace(u,o)) return false; const r=sub(u.g,o.g), dl=len(r); return dl>15&&dl<70&&dot(o.v,r)>dl*4; });   // closing in at > 4 /s
     const myFlag=M.flags[u.team], guard=myFlag.atHome&&len(sub(u.g,home[u.team]))<80;
     if(th.length<(guard?2:3)){ u.lineCool=.4; return; }
     const c=scl(th.reduce((a,o)=>add(a,o.g),[0,0,0]),1/th.length), d=sub(c,u.g), dl=len(d), dir=norm(d);
@@ -203,12 +211,14 @@ function makeMatch(opts={}){
     for(let i=-2;i<=2;i++) for(let j=-1;j<=1;j++){ const at=add(mid,add(scl(s1,i*6.5),scl(s2,j*6.5)));
       clampField(map,at); flame(u,at,4.6,2,.9,'line'); }
     u.stats.lines++; u.lineCool=4+R()*1.5; }
-  function damage(src,u,n){ if(u.dead) return; u.hp-=n; u.stats.taken+=n; src.stats.dmg+=n;
+  function damage(src,u,n){ if(u.dead) return;
+    if(src.indep&&!u.indep&&!src.angry[u.team]){ src.angry[u.team]=true; ev('provoke',{by:src.id,team:u.team}); }   // you hit them first: now that side hunts you
+    u.hp-=n; u.stats.taken+=n; src.stats.dmg+=n;
     if(u.hp<=0){
       // defending credit: stopping a carrier of your own flag, or killing an enemy close to your flag's home
       if(u.carry&&u.carry.team===src.team) src.stats.carrierKills++;
       else if(len(sub(u.g,home[src.team]))<90) src.stats.defKills++;
-      u.dead=true; u.respawnT=u.K.respawn; u.stats.deaths++; src.stats.kills++; src.stats.killPts+=u.K.hp; M.kills[src.team]++; M.killPts[src.team]+=u.K.hp;
+      u.dead=true; u.respawnT=u.K.respawn; u.stats.deaths++; src.stats.kills++; src.stats.killPts+=u.K.hp; if(!src.indep){ M.kills[src.team]++; M.killPts[src.team]+=u.K.hp; }
       ev('kill',{by:src.id,who:u.id,p:[u.g[0],u.y,u.g[1],u.g[2]]});
       if(src.player!=null) addPts(src,u.player!=null?PTS.player:PTS[u.kind],u.player!=null?'player':u.kind,u.id);
       if(u.kind==='tank'&&src.kind==='ant') reinforce(src);
@@ -220,7 +230,7 @@ function makeMatch(opts={}){
   function sees(u,e){ const d=sub(e.g,u.g); if(len(d)<NEAR) return true; return Math.abs(dot(d,frameOf(u.f).n))<SLAB+e.K.r; }
   function known(u,e){ u.mem=u.mem||{}; if(sees(u,e)){ u.mem[e.id]=M.t; return true; } const t=u.mem[e.id]; return t!=null&&M.t-t<3; }
   function choose(u){
-    const G=u.genes, me=u.g, allFoes=M.units.filter(e=>e.team!==u.team&&alive(e)), foes=allFoes.filter(e=>known(u,e)), mates=M.units.filter(e=>e.team===u.team&&e!==u&&alive(e));
+    const G=u.genes, me=u.g, allFoes=M.units.filter(e=>e.team!==u.team&&alive(e)&&!peace(u,e)), foes=allFoes.filter(e=>known(u,e)), mates=M.units.filter(e=>e.team===u.team&&e!==u&&alive(e));
     const myFlag=M.flags[u.team], theirFlag=M.flags[1-u.team];
     let near=null, nd=1e9; for(const e of foes){ const d=len(sub(e.g,me)); if(d<nd){ nd=d; near=e; } }
     u.target=null;
@@ -306,7 +316,7 @@ function makeMatch(opts={}){
     const acc=u.kind==='ant'?10:4; u.v=add(u.v,scl(sub(want,u.v),Math.min(1,acc*dt)));
     moveBody(u,u.f,dt);
     u.cool-=dt; u.flameCool=(u.flameCool||0)-dt; u.lineCool=(u.lineCool??0)-dt;
-    const foes=M.units.filter(o=>!o.dead&&o.team!==u.team);
+    const foes=M.units.filter(o=>!o.dead&&o.team!==u.team&&!(o.indep&&!o.angry[u.team]&&!u.indep));
     const ahead=(maxD,cone)=>{ let best=null, bd=1e9; for(const o of foes){ const d=sub(o.g,u.g), dl=len(d); if(dl>maxD||dl<1e-3) continue;
       const a=Math.acos(clamp(dot(u.f,scl(d,1/dl)),-1,1)); if(a<cone(dl,o)&&dl<bd){ bd=dl; best=o; } } return best; };
     const mz=[u.g[0],u.y+.7,u.g[1],u.g[2]];
@@ -331,7 +341,7 @@ function makeMatch(opts={}){
   function step(dt){
     if(M.over) return; M.t+=dt;
     for(const u of M.units){
-      if(u.dead){ u.respawnT-=dt; if(u.respawnT<=0){ u.dead=false; u.hp=u.K.hp; u.g=spawnPos(u.team); u.cy=null; u.y=u.K.y+groundH(map,u.g); u.v=[0,0,0]; u.cool=1; ev('respawn',{who:u.id}); } continue; }
+      if(u.dead){ u.respawnT-=dt; if(u.respawnT<=0){ u.dead=false; u.hp=u.K.hp; u.g=u.indep?indepSpawn():spawnPos(u.team); if(u.indep) u.angry={}; u.cy=null; u.y=u.K.y+groundH(map,u.g); u.v=[0,0,0]; u.cool=1; ev('respawn',{who:u.id}); } continue; }
       if(u.pc){ playerStep(u,dt); continue; }
       u.think-=dt; if(u.think<=0){ u.think=.3+R()*.15; choose(u); }
       const G=u.genes, K=u.K, myFlag=M.flags[u.team], theirFlag=M.flags[1-u.team];
@@ -386,7 +396,7 @@ function makeMatch(opts={}){
         if(dl<6&&dl>1e-3) sep=add(sep,scl(d,(6-dl)/(6*dl))); if(dl<70){ cen=add(cen,o.g); nc++; } }
       // on an errand (flag run, carrying home, retreat): steer around enemies — careful units give them a wide berth
       if(u.goal==='flag'||u.goal==='home'||u.goal==='retreat'){ let away=[0,0,0];
-        for(const o of M.units){ if(o.dead||o.team===u.team) continue; const d=sub(u.g,o.g), dl=len(d); if(dl<40&&dl>1e-3) away=add(away,scl(d,(40-dl)/(40*dl))); }
+        for(const o of M.units){ if(o.dead||o.team===u.team||peace(u,o)) continue; const d=sub(u.g,o.g), dl=len(d); if(dl<40&&dl>1e-3) away=add(away,scl(d,(40-dl)/(40*dl))); }
         const commit=goal?clamp((len(sub(goal,u.g))-25)/110,0,1):1;   // close to the flag: stop dodging and grab it
         v=add(v,scl(away,(.2+G.caution*.9)*commit)); }
       v=add(v,scl(sep,1.4)); if(nc&&u.goal!=='home'){ const c=sub(scl(cen,1/nc),u.g); if(len(c)>8) v=add(v,scl(norm(c),G.coh*.45)); }
@@ -413,7 +423,7 @@ function makeMatch(opts={}){
         if(u.kind==='tank'&&dl<K.flame&&fa<.6&&!blocked(map,[u.g[0],u.y+.7,u.g[1],u.g[2]],[T.g[0],T.y,T.g[1],T.g[2]])){
           // POUR: find the tightest bunch of enemies in reach and drench its middle; the bigger the bunch, the bigger and longer the fire
           let best=[T], bc=T.g;
-          for(const e of M.units){ if(e.dead||e.team===u.team||len(sub(e.g,u.g))>K.flame+4) continue;
+          for(const e of M.units){ if(e.dead||e.team===u.team||peace(u,e)||len(sub(e.g,u.g))>K.flame+4) continue;
             const grp=M.units.filter(o=>!o.dead&&o.team===e.team&&len(sub(o.g,e.g))<7); if(grp.length>best.length){ best=grp; } }
           if(best.length>1) bc=scl(best.reduce((a,o)=>add(a,o.g),[0,0,0]),1/best.length);
           const n=best.length, pw=clamp(.2+.16*n+.25*R(),0,1);
@@ -436,13 +446,13 @@ function makeMatch(opts={}){
     // fires burn: every 0.3 s each enemy inside one takes a hit
     for(const F of M.fires){ F.age+=dt; F.tick-=dt; if(F.tick>0) continue; F.tick=.3;
       const r=F.r*Math.min(1,F.age/.15);
-      for(const o of M.units) if(!o.dead&&o.team!==F.team&&len(sub(o.g,F.g))<r+o.K.r*.5){ if(o.hp<=1) F.by.stats.burns++; damage(F.by,o,1); } }
+      for(const o of M.units) if(!o.dead&&o.team!==F.team&&!(o.indep&&!o.angry[F.team])&&len(sub(o.g,F.g))<r+o.K.r*.5){ if(o.hp<=1) F.by.stats.burns++; damage(F.by,o,1); } }
     M.fires=M.fires.filter(F=>F.age<F.life);
     // flags
     for(const fl of M.flags){
       if(fl.carrier){ if(fl.carrier.dead){ fl.carrier=null; } else { fl.p=fl.carrier.g.slice(); continue; } }
       if(!fl.atHome){ fl.dropT-=dt; if(fl.dropT<=0){ fl.p=fl.home.slice(); fl.atHome=true; ev('flag_return',{team:fl.team,by:null}); continue; } }
-      for(const u of M.units){ if(u.dead||len(sub(u.g,fl.p))>FLAG_R+u.K.r) continue;
+      for(const u of M.units){ if(u.dead||u.indep||len(sub(u.g,fl.p))>FLAG_R+u.K.r) continue;
         if(u.team===fl.team){ if(!fl.atHome){ fl.p=fl.home.slice(); fl.atHome=true; u.stats.returns++; ev('flag_return',{team:fl.team,by:u.id}); break; } }
         else if(!u.carry){ fl.carrier=u; fl.atHome=false; u.carry=fl; u.stats.picks++; ev('flag_take',{team:fl.team,by:u.id}); break; } }
     }
