@@ -43,6 +43,9 @@ canvas#gl { display:block; }
 #title td:first-child { color:#c080ff; text-align:right; white-space:nowrap; }
 #title th { color:#50c878; font-weight:normal; letter-spacing:.2em; padding-bottom:8px; text-align:left; }
 #title .idea { margin-top:20px; font-size:11px; color:#3a4a6a; max-width:780px; text-align:center; line-height:1.7; }
+#tmenu { margin-top:18px; }
+#tmenu .tm { width:max-content; margin:3px auto; padding:5px 16px; font-size:13px; letter-spacing:.25em; color:#5a7ab0; cursor:pointer; border:1px solid transparent; }
+#tmenu .tm.f { color:#7ff8ff; background:#0d3a4a; border-color:#7ff8ff; box-shadow:0 0 10px #3ecfcf66; }
 #title .go { margin-top:22px; font-size:13px; color:#3ecfcf; letter-spacing:.3em; animation:pulse 1.6s infinite; }
 #title .back { margin-top:12px; font-size:11px; color:#7a6090; letter-spacing:.25em; }
 @keyframes pulse { 50% { opacity:.35; } }
@@ -115,11 +118,9 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   <b style="color:#ff3cc8">Spray paint</b> the walls and floors to mark where you've been — paint sits in the slice you sprayed it from, so you see it again when you come back that way.
   The map only shows rooms you've explored; <span style="color:#55ff88">GOAL</span> on the HUD says how far away it is in a straight 4D line.
   A few <span style="color:#ff3050">guards</span> roam the maze — they only see you, and you them, while your slice passes through them.</div>
-  <div class="go" id="enemyLine" style="color:#ff8c40;animation:none;cursor:pointer;margin-bottom:10px"></div>
-  <div class="go" id="goLine">CLICK · ENTER · OR PRESS A TO PLAY</div>
-  <div class="back" id="newLine" style="display:none">N · OR Y — START A NEW MAZE FROM MAZE 1 (THE SAVED ONE IS REPLACED)</div>
+  <div id="tmenu"></div>
+  <div class="back" style="margin-top:8px">STICK ↕ OR D-PAD: CHOOSE · A: SELECT · ◀ ▶: CHANGE A SETTING · OR CLICK · KEYBOARD: ↑ ↓ ENTER ← →</div>
   <div class="back" id="recLine">YOUR RUNS ARE RECORDED TO F:\4d-tanks\runs</div>
-  <div class="back">B · BACKSPACE — BACK TO 4D TANKS</div>
 </div>
 
 <div id="pausePanel" style="display:none;position:fixed;top:56%;left:50%;transform:translateX(-50%);z-index:30;text-align:center;font:13px 'Courier New',monospace;letter-spacing:2px;color:#8fa6c8;background:rgba(2,6,16,.85);border:1px solid #2a3a6a;padding:14px 22px;white-space:nowrap">
@@ -560,9 +561,7 @@ function loadPaint(sv){ splats.length=0; paintIdx=0;
 function saveMaze(){ if(state==='title') return; const d=mazeData(); savedMaze=d; saveDirty=false; saveT=0;
   try{ localStorage.setItem('4db_maze',JSON.stringify(d)); }catch(e){}
   Rec4D.saveFile('maze','blast-maze.json',d); }
-function showSaved(){ const g=document.getElementById('goLine'), n=document.getElementById('newLine');
-  if(savedMaze){ g.textContent=`CLICK · ENTER · OR PRESS A TO CONTINUE MAZE ${savedMaze.level} (${savedMaze.paint.length} PAINT MARKS)`; n.style.display=''; }
-  else { g.textContent='CLICK · ENTER · OR PRESS A TO PLAY'; n.style.display='none'; } }
+function showSaved(){ try{ renderTMenu(); }catch(e){} }
 (async()=>{ let d=await Rec4D.loadFile('saves','blast-maze.json');
   if(!d){ try{ d=JSON.parse(localStorage.getItem('4db_maze')); }catch(e){} }
   if(d&&d.v===1) savedMaze=d; showSaved(); })();
@@ -642,7 +641,7 @@ function doAction(code){
 }
 addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','Backspace'].includes(e.code)) e.preventDefault();
-  if(state==='title'){ if(e.code==='KeyE') toggleEnemies(); else if(e.code==='Enter'||e.code==='Space') start(); else if(e.code==='KeyN') start(true); else if(e.code==='Backspace'||e.code==='KeyB') toTanks(); return; }
+  if(state==='title'){ if(e.code==='KeyE') toggleEnemies(); else if(e.code==='Enter'){ e.preventDefault(); tmGo(); } else if(e.code==='Space') start(); else if(e.code==='ArrowUp'){ e.preventDefault(); tmMove(-1); } else if(e.code==='ArrowDown'){ e.preventDefault(); tmMove(1); } else if(e.code==='ArrowLeft') tmChange(-1); else if(e.code==='ArrowRight') tmChange(1); else if(e.code==='KeyN') start(true); else if(e.code==='Backspace'||e.code==='KeyB') toTanks(); return; }
   if(state==='paused'&&(e.code==='Enter'||e.code==='Escape'||e.code==='KeyP')){ togglePause(); return; }
   if(state==='paused'){ if(e.code==='KeyY') viewNext(); else if(e.code==='KeyE') toggleEnemies(); showPause(); return; }
   if(e.code==='Escape'&&state==='play'&&!locked){ togglePause(); return; }
@@ -652,10 +651,22 @@ addEventListener('keyup',e=>{ keys[e.code]=false; });
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; mouseDown=false; mouseRight=false; });
 // ENEMIES ON / OFF (start screen: E, D-pad ↓ or click the line): off leaves the mazes empty of guards. Remembered.
 let enemiesOn=localStorage.getItem('4db_enemies')!=='off';
-function showEnemies(){ document.getElementById('enemyLine').innerHTML=`GUARDS: <b style="color:${enemiesOn?'#ff8c40':'#7ff8ff'}">${enemiesOn?'ON':'OFF — AN EMPTY MAZE TO EXPLORE'}</b> &nbsp;·&nbsp; PRESS E (OR D-PAD ↓) OR CLICK HERE TO SWITCH`; }
+function showEnemies(){ try{ renderTMenu(); }catch(e){} }
 function toggleEnemies(){ enemiesOn=!enemiesOn; localStorage.setItem('4db_enemies',enemiesOn?'on':'off'); showEnemies(); if(state==='paused'&&enemiesOn) banner('GUARDS ON — THEY COME BACK IN THE NEXT MAZE','#ff8c40',1e9); }
 showEnemies();
-titleEl.addEventListener('click',e=>{ if(e.target.closest('#enemyLine')){ toggleEnemies(); return; } start(); });
+// START MENU: move with the stick / D-pad (or ↑ ↓), A or ENTER picks, ◀ ▶ changes a setting
+const TMENU=[
+  {t:()=>savedMaze?`▶  CONTINUE MAZE ${savedMaze.level} (${savedMaze.paint.length} PAINT MARKS)`:'▶  PLAY',go:()=>start()},
+  {t:()=>'NEW MAZE FROM MAZE 1 (THE SAVED ONE IS REPLACED)',show:()=>!!savedMaze,go:()=>start(true)},
+  {t:()=>'GUARDS: '+(enemiesOn?'ON':'OFF — AN EMPTY MAZE TO EXPLORE'),go:()=>toggleEnemies(),ch:()=>toggleEnemies()},
+  {t:()=>'BACK TO 4D TANKS',go:()=>toTanks()}];
+let tmF=0; const tmEl=document.getElementById('tmenu'), tmList=()=>TMENU.filter(m=>!m.show||m.show());
+function renderTMenu(){ const L=tmList(); tmF=(tmF+L.length)%L.length; tmEl.innerHTML=L.map((m,i)=>`<div class="tm${i===tmF?' f':''}" data-i="${i}">${m.ch?'◀ ':''}${m.t()}${m.ch?' ▶':''}</div>`).join(''); }
+function tmMove(d){ tmF+=d; renderTMenu(); }
+function tmGo(){ tmList()[tmF].go(); }
+function tmChange(d){ const m=tmList()[tmF]; if(m.ch) m.ch(d); }
+renderTMenu();
+titleEl.addEventListener('click',e=>{ const r=e.target.closest('.tm'); if(r){ tmF=+r.dataset.i; renderTMenu(); tmGo(); return; } start(); });
 let mouseDown=false, mouseRight=false;
 renderer.domElement.addEventListener('mousedown',e=>{ if(state==='paused'){ togglePause(); return; } if(state!=='play') return;
   if(!locked){ lockMouse(); return; } if(e.button===0) mouseDown=true; else if(e.button===2) mouseRight=true; });
@@ -689,7 +700,10 @@ function pollPad(){
   PAD.mx=(pressed(5)?1:0)-(pressed(4)?1:0);
   PAD.fire=b(7)>.4; PAD.paint=b(6)>.4;
   if(!pressed(0)) padArmed=true;
-  if(state==='title'){ if(edge(13)) toggleEnemies(); else if(edge(0)||edge(9)){ start(); padArmed=false; } else if(edge(3)){ start(true); padArmed=false; } else if(edge(1)) toTanks(); }
+  if(state==='title'){ const now=performance.now(), ud=(pressed(12)?-1:0)+(pressed(13)?1:0)+(Math.abs(ly)>.55?Math.sign(ly):0), lr=(pressed(14)?-1:0)+(pressed(15)?1:0)+(Math.abs(lx)>.55?Math.sign(lx):0);
+    if((ud||lr)&&now>(PAD.navT||0)){ PAD.navT=now+(PAD.navHeld?150:330); PAD.navHeld=true; if(ud) tmMove(ud); else tmChange(lr); }
+    if(!ud&&!lr){ PAD.navHeld=false; PAD.navT=0; }
+    if(edge(0)){ tmGo(); padArmed=false; } else if(edge(9)){ start(); padArmed=false; } else if(edge(3)){ start(true); padArmed=false; } else if(edge(1)) toTanks(); }
   else if(state==='paused'){ if(edge(9)||edge(0)) togglePause(); else if(edge(14)) viewNext(-1); else if(edge(15)) viewNext(1); else if(edge(13)) toggleEnemies(); showPause(); }
   else {
     if(edge(0)&&padArmed) doAction('Space');
