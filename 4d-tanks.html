@@ -279,9 +279,9 @@ function palW(w){ const t=clamp((w+F)/(2*F),0,1)*3, i=Math.min(2,Math.floor(t));
 const VIEW={O:[0,0,0,0], e1:[1,0,0,0], eu:[0,1,0,0], e2:[0,0,1,0], n:[0,0,0,1], xw:false};
 // SCREENS (multi-view): 2, 3 or 4 bars side by side, each the same rider seen in a different straight view. VOVR = the panel being drawn.
 let VOVR=null, multiN=+(localStorage.getItem('4dtanks.screens')||0);
-const MV={2:[0,3],3:[0,1,3],4:[0,1,2,3]}, VNM=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHID=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN'];
+const MV={2:[-1,3],3:[-1,1,3],4:[-1,1,2,3]}, VNM=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHID=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN'];   // -1: your own view, steered as always
 function multiStep(d=1){ const L=[0,2,3,4]; multiN=L[(L.indexOf(multiN)+d+L.length)%L.length]; localStorage.setItem('4dtanks.screens',multiN);
-  if(started) banner(multiN?`${multiN} SCREENS · ${MV[multiN].map(i=>VNM[i]).join('  |  ')}`:'ONE SCREEN','#7ff8ff',1400); try{ renderTMenu(); }catch(e){} }
+  if(started) banner(multiN?`${multiN} SCREENS · YOUR VIEW  |  ${MV[multiN].slice(1).map(i=>VNM[i]).join('  |  ')}`:'ONE SCREEN','#7ff8ff',1400); try{ renderTMenu(); }catch(e){} }
 let omTarget=null;     // animated snap for the 4D look angle (reset / flip)
 function P3(p){ const d=[p[0]-VIEW.O[0],p[1]-VIEW.O[1],p[2]-VIEW.O[2],p[3]-VIEW.O[3]];
   return [dot(d,VIEW.e1), dot(d,VIEW.eu), dot(d,VIEW.e2)]; }
@@ -1128,7 +1128,7 @@ const TMENU=[
   {t:()=>'▶  PLAY',go:()=>start()},
   {t:()=>'WORD MODE — SPELL A WORD BY SHOOTING THE GIANT LETTERS',go:()=>{ start(); riddleToggle(); }},
   {t:()=>'ENEMIES: '+(enemiesOn?'ON':'OFF — JUST YOU AND THE 4D FIELD'),go:()=>toggleEnemies(),ch:()=>toggleEnemies()},
-  {t:()=>'SCREENS: '+(multiN?multiN+' VIEWS SIDE BY SIDE ('+MV[multiN].map(i=>VNM[i].replace(/ /g,'')).join(' | ')+')':'1'),go:()=>multiStep(1),ch:d=>multiStep(d)},
+  {t:()=>'SCREENS: '+(multiN?multiN+' SIDE BY SIDE (YOURS | '+MV[multiN].slice(1).map(i=>VNM[i].replace(/ /g,'')).join(' | ')+')':'1'),go:()=>multiStep(1),ch:d=>multiStep(d)},
   {t:()=>'TWO PLAYERS — SPLIT SCREEN (OR A ON A SECOND CONTROLLER)',go:()=>{ if(!started) start(); if(!twoP) joinP2(); }},
   {t:()=>'4D JET — A RUN DOWN A 4D CITY',go:()=>location.href='4d-jet.html'},
   {t:()=>'4D BLAST — A 4D FIRST-PERSON MAZE',go:()=>location.href='4d-blast.html'},
@@ -1974,10 +1974,10 @@ function mvLabels(list){ for(let i=0;i<4;i++){ let el=mvEls[i]; if(!el){ el=mvEl
     document.body.appendChild(el); }
   const L=list&&list[i]; el.style.display=L?'block':'none'; if(L){ el.style.left=(L.x+10)+'px'; el.innerHTML=`${L.name} <span style="color:#5a7ab0;font-size:10px">${L.hid}</span>`; } } }
 function renderMulti(dt,time){ const ids=MV[multiN], n=ids.length, pw=Math.floor(innerWidth/n), h=innerHeight, labs=[];
-  ids.forEach((vi,i)=>{ VOVR=vi; updateView(); camera.aspect=pw/h; camera.updateProjectionMatrix();
+  ids.forEach((vi,i)=>{ VOVR=vi<0?null:vi; updateView(); camera.aspect=pw/h; camera.updateProjectionMatrix();
     if(i===0) SX={x:0,w:pw};
     updateCamera(i?0:dt); drawWorld(time); drawPlume(); if(i===0){ updateHUD(); drawLock(); }
-    setVP(i*pw,pw,h); fitComp(composer,pw,h); composer.render(); labs.push({x:i*pw,name:VNM[vi],hid:VHID[vi]}); });
+    setVP(i*pw,pw,h); fitComp(composer,pw,h); composer.render(); labs.push(vi<0?{x:i*pw,name:'YOUR VIEW',hid:viewIdx(player)>=0?VNM[viewIdx(player)]:'TURNED INTO 4D'}:{x:i*pw,name:VNM[vi],hid:VHID[vi]}); });
   renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight); VOVR=null; updateView(); mvLabels(labs); }
 function frame(now){
   requestAnimationFrame(frame);

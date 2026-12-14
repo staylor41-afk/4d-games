@@ -642,7 +642,7 @@ function bandMark(key,x,y,w,h,txt){ bUsed.add(key); let el=bEls[key];
 function bandSweep(){ for(const k in bEls) if(!bUsed.has(k)) bEls[k].style.display='none'; bUsed.clear(); }
 // SCREENS (battle menu): 2-4 bars side by side, each your unit in a different straight view. Y·X·Z / Y·X·W / Y·Z·W are your
 //   slice turned so W, Z or X is the hidden direction; X·W·Z (Y hidden) is the whole 4D cube of the battle, following you.
-const MVB={2:[0,3],3:[0,1,3],4:[0,1,2,3]}, VNMB=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHIDB=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN · 4D CUBE'];
+const MVB={2:[-1,3],3:[-1,1,3],4:[-1,1,2,3]}, VNMB=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHIDB=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN · 4D CUBE'];
 function rot3To(V,k){ const n=V.N, T=[0,0,0]; T[k]=n[k]>=0?1:-1; const c=clamp(dot3(n,T),-1,1); if(c>.99999) return {...V};
   let tp=T.map((x,i)=>x-c*n[i]); const l=Math.hypot(...tp); tp=tp.map(x=>x/l); const a=Math.acos(c), cs=Math.cos(a)-1, sn=Math.sin(a);
   const Rt=x=>{ const xn=dot3(x,n), xt=dot3(x,tp); return x.map((q,i)=>q+n[i]*(xn*cs-xt*sn)+tp[i]*(xn*sn+xt*cs)); };
@@ -651,8 +651,8 @@ function renderMultiB(st,fu,fr){ const ids=MVB[+BS.screens], n=ids.length, W=inn
   ids.forEach((vi,i)=>{ const rect={x:i*pw,y:0,w:pw,h:Hh};
     if(vi===3){ const gy=0; renderer.setScissorTest(true); renderer.setScissor(rect.x,gy,pw,Hh); renderer.setViewport(rect.x,gy,pw,Hh);
       camera.aspect=pw/Hh; camera.updateProjectionMatrix(); renderer.render(scene,camera); camera.aspect=W/Hh; camera.updateProjectionMatrix(); renderer.setScissorTest(false); }
-    else { NOLBL=i>0; renderPOV(st,fu,fr,rect,0,rot3To(V0,[2,1,0][vi])); NOLBL=false; }
-    bandMark('mv'+i,rect.x,84,pw,Hh-84,VNMB[vi]+' · '+VHIDB[vi]); });
+    else { NOLBL=i>0; renderPOV(st,fu,fr,rect,0,vi<0?V0:rot3To(V0,[2,1,0][vi])); NOLBL=false; }
+    bandMark('mv'+i,rect.x,84,pw,Hh-84,vi<0?'YOUR VIEW':VNMB[vi]+' · '+VHIDB[vi]); });
   renderer.setViewport(0,0,W,Hh); }
 function renderPOVB(st,fu,fr,rect,nb,tag){
   if(!nb||!fu||fu.dead) return renderPOV(st,fu,fr,rect);
@@ -776,7 +776,7 @@ const MOPTS=[
   {k:'xtime',l:'TIME LIMIT', only:'cross', v:[300,600,900].map(n=>[n,n/60+' MIN'])},
   {k:'play', l:'PLAY AS', only:'ctf', v:[['free','YOUR OWN TANK — ON NO SIDE'],['watch','JUST WATCH'],['tank','A TANK ON THE TANK TEAM'],['ant','A FIRE ANT']]},
   {k:'view', l:'YOUR VIEW', v:[['shoulder','OVER THE SHOULDER'],['fps','FIRST PERSON'],['xwz','X·W·Z — Y HIDDEN (THE 4D CUBE)']]},
-  {k:'screens', l:'SCREENS', only:'ctf', v:[['1','1'],['2','2 — Y·X·Z | X·W·Z'],['3','3 — Y·X·Z | Y·X·W | X·W·Z'],['4','4 — Y·X·Z | Y·X·W | Y·Z·W | X·W·Z']]},
+  {k:'screens', l:'SCREENS', only:'ctf', v:[['1','1'],['2','2 — YOURS | X·W·Z'],['3','3 — YOURS | Y·X·W | X·W·Z'],['4','4 — YOURS | Y·X·W | Y·Z·W | X·W·Z']]},
   {k:'foes', l:'ENEMIES', only:'ctf', v:[['on','ON'],['off','OFF — ONLY YOUR OWN TEAM']]},
   {k:'teams',l:'TEAMS', v:[['best','BRED · BEST'],['pick','BRED · RANDOM PICK'],['start','STARTING TEAMS']]},
   {k:'tanks',l:'TANKS', v:[['auto','AUTO (EVEN FIGHT)'],...[1,2,3,4,5,6,8,10,12].map(n=>[n,String(n)])]},

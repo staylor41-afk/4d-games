@@ -621,7 +621,7 @@ function setViewIdx(i){ unlock(); const t=[0,0,0];
 function viewNext(d=1){ setViewIdx((viewIdx()+d+4)%4); }
 // SCREENS (multi-view): 2, 3 or 4 bars side by side, each the same maze from where you stand in a different straight view
 let multiN=+(localStorage.getItem('4db_screens')||0);
-const MV={2:[0,3],3:[0,1,3],4:[0,1,2,3]}, VNM=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHID=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN'], VN3=[2,1,0,2];
+const MV={2:[-1,3],3:[-1,1,3],4:[-1,1,2,3]}, VNM=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHID=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN'], VN3=[2,1,0,2];
 function multiStep(d=1){ const L=[0,2,3,4]; multiN=L[(L.indexOf(multiN)+d+L.length)%L.length]; localStorage.setItem('4db_screens',multiN);
   if(state!=='title') banner(multiN?multiN+' SCREENS':'ONE SCREEN','#7ff8ff',1100); try{ renderTMenu(); showPause(); }catch(e){} }
 function rot3N(k){ const n=F.N.slice(), T=[0,0,0]; T[k]=n[k]>=0?1:-1; const c=clamp(dot3(n,T),-1,1); if(c>.99999) return;
@@ -635,9 +635,9 @@ function mvLabels(list){ for(let i=0;i<4;i++){ let el=mvEls[i]; if(!el){ el=mvEl
   const L=list&&list[i]; el.style.display=L?'block':'none'; if(L){ el.style.left=(L.x+10)+'px'; el.innerHTML=`${L.name} <span style="color:#5a7ab0;font-size:10px">${L.hid}</span>`; } } }
 function renderMulti(time){ const ids=MV[multiN], n=ids.length, W=innerWidth, H=innerHeight, pw=Math.floor(W/n), labs=[];
   const save={E1:F.E1.slice(),E2:F.E2.slice(),N:F.N.slice()}, xw=XW; fitC(pw,H); renderer.setScissorTest(true);
-  ids.forEach((vi,i)=>{ F.E1=save.E1.slice(); F.E2=save.E2.slice(); F.N=save.N.slice(); XW=vi===3; rot3N(VN3[vi]);
+  ids.forEach((vi,i)=>{ F.E1=save.E1.slice(); F.E2=save.E2.slice(); F.N=save.N.slice(); XW=vi<0?xw:vi===3; if(vi>=0) rot3N(VN3[vi]);
     drawWorld(time); camera.aspect=pw/H; camera.updateProjectionMatrix();
-    renderer.setViewport(i*pw,0,pw,H); renderer.setScissor(i*pw,0,pw,H); composer.render(); labs.push({x:i*pw,name:VNM[vi],hid:VHID[vi]}); });
+    renderer.setViewport(i*pw,0,pw,H); renderer.setScissor(i*pw,0,pw,H); composer.render(); labs.push(vi<0?{x:i*pw,name:'YOUR VIEW',hid:viewIdx()>=0?VNM[viewIdx()]:'TURNED INTO 4D'}:{x:i*pw,name:VNM[vi],hid:VHID[vi]}); });
   F.E1=save.E1; F.E2=save.E2; F.N=save.N; XW=xw; renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); camera.aspect=W/H; camera.updateProjectionMatrix(); mvLabels(labs); }
 const pausePanel=document.getElementById('pausePanel');
 function showPause(){ const on=state==='paused'; pausePanel.style.display=on?'':'none'; if(!on) return; const vi=viewIdx();
@@ -683,7 +683,7 @@ const TMENU=[
   {t:()=>savedMaze?`▶  CONTINUE MAZE ${savedMaze.level} (${savedMaze.paint.length} PAINT MARKS)`:'▶  PLAY',go:()=>start()},
   {t:()=>'NEW MAZE FROM MAZE 1 (THE SAVED ONE IS REPLACED)',show:()=>!!savedMaze,go:()=>start(true)},
   {t:()=>'GUARDS: '+(enemiesOn?'ON':'OFF — AN EMPTY MAZE TO EXPLORE'),go:()=>toggleEnemies(),ch:()=>toggleEnemies()},
-  {t:()=>'SCREENS: '+(multiN?multiN+' VIEWS SIDE BY SIDE ('+MV[multiN].map(i=>VNM[i].replace(/ /g,'')).join(' | ')+')':'1'),go:()=>multiStep(1),ch:d=>multiStep(d)},
+  {t:()=>'SCREENS: '+(multiN?multiN+' SIDE BY SIDE (YOURS | '+MV[multiN].slice(1).map(i=>VNM[i].replace(/ /g,'')).join(' | ')+')':'1'),go:()=>multiStep(1),ch:d=>multiStep(d)},
   {t:()=>'BACK TO 4D TANKS',go:()=>toTanks()}];
 let tmF=0; const tmEl=document.getElementById('tmenu'), tmList=()=>TMENU.filter(m=>!m.show||m.show());
 function renderTMenu(){ const L=tmList(); tmF=(tmF+L.length)%L.length; tmEl.innerHTML=L.map((m,i)=>`<div class="tm${i===tmF?' f':''}" data-i="${i}">${m.ch?'◀ ':''}${m.t()}${m.ch?' ▶':''}</div>`).join(''); }
