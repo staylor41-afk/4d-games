@@ -122,6 +122,15 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   <div class="back">B · BACKSPACE — BACK TO 4D TANKS</div>
 </div>
 
+<div id="pausePanel" style="display:none;position:fixed;top:56%;left:50%;transform:translateX(-50%);z-index:30;text-align:center;font:13px 'Courier New',monospace;letter-spacing:2px;color:#8fa6c8;background:rgba(2,6,16,.85);border:1px solid #2a3a6a;padding:14px 22px;white-space:nowrap">
+  <div style="margin-bottom:7px;color:#c080ff">VIEW</div>
+  <button class="pBtn" data-v="0">Y·X·Z</button><button class="pBtn" data-v="1">Y·X·W</button><button class="pBtn" data-v="2">Y·Z·W</button><button class="pBtn" data-v="3">X·W·Z</button>
+  <div style="margin:12px 0 7px;color:#c080ff">GUARDS</div>
+  <button class="pBtn" id="foeBtn"></button>
+  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">pad: D-PAD ←/→ view · D-PAD ↓ guards · MENU or A resumes · keyboard: Y next view, E guards, ESC resumes</div>
+</div>
+<style>.pBtn{font:bold 13px 'Courier New',monospace;letter-spacing:2px;padding:7px 12px;margin:0 3px;cursor:pointer;background:#081226;color:#5a7ab0;border:1px solid #2a3a6a}
+.pBtn.on{background:#0d3a4a;color:#7ff8ff;border-color:#7ff8ff;box-shadow:0 0 10px #3ecfcf88}</style>
 <script type="module">
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -565,7 +574,7 @@ const recSnap=()=>({p:[player.p[0],player.y,player.p[1],player.p[2]],E1:F.E1,E2:
 let recId=0;
 function lockMouse(){ try{ const p=renderer.domElement.requestPointerLock(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
 function togglePause(){ if(state==='play'){ saveMaze(); rec.save(); state='paused'; banner('PAUSED — CLICK TO RESUME','#c080ff',1e9); if(document.pointerLockElement) document.exitPointerLock(); }
-  else if(state==='paused'){ state='play'; banner('','#c080ff',1); lockMouse(); } }
+  else if(state==='paused'){ state='play'; banner('','#c080ff',1); lockMouse(); } showPause(); }
 function turnToward(g){ const d=sub3(g,player.p); if(len3(d)<.5) return false; turnTo={which:'E1',t:norm3(d)}; return true; }
 // ═══ LOCK-ON (X / F): pick the foe nearest your line of sight that nothing blocks, then keep turning the whole
 //     4D view so your forward points at it — that keeps it in your slice and in front of you as it (or you) moves. ═══
@@ -598,15 +607,23 @@ function drawLock(){ const e=lockFoe; if(!e||state!=='play'){ lockEl.style.displ
   lockEl.style.display='block'; lockEl.style.left=((v.x+1)/2*innerWidth)+'px'; lockEl.style.top=((1-v.y)/2*innerHeight)+'px';
   lockEl.style.width=lockEl.style.height=sz+'px'; lockEl.style.margin=(-sz/2)+'px 0 0 '+(-sz/2)+'px';
   lockTx.textContent=`${e.K.name} · ${Math.round(L)} M${lockLost>0?' · HIDDEN':''}${Math.abs(h)>.3?' · W '+(h>0?'+':'')+h.toFixed(1):''}`; }
-function resetLook(){ unlock(); XW=false; const s=F.N[2]>=0?1:-1; turnTo={which:'N',t:[0,0,s]}; }
+function resetLook(){ unlock(); XW=false; viewI=null; const s=F.N[2]>=0?1:-1; turnTo={which:'N',t:[0,0,s]}; }
 // Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden). Swings your slice to the next one.
 const VIEWS3=[{n:2,name:'Y · X · Z'},{n:1,name:'Y · X · W'},{n:0,name:'Y · Z · W'}];
-function viewNext(){ unlock(); const a=F.N.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
-  if(XW){ XW=false; turnTo={which:'N',t:[0,0,F.N[2]>=0?1:-1]}; banner('VIEW Y · X · Z · W HIDDEN','#7ff8ff',1100); return; }
-  if(cur===0&&m>.95){ XW=true; banner('VIEW X · W · Z · Y HIDDEN','#7ff8ff',1100); return; }
-  let i=VIEWS3.findIndex(v=>v.n===cur); if(m>.95) i=(i+1)%3;
-  const v=VIEWS3[i], t=[0,0,0]; t[v.n]=F.N[v.n]>=0?1:-1; turnTo={which:'N',t};
+// view index 0..3: Y·X·Z, Y·X·W, Y·Z·W, X·W·Z (Y hidden: the maze at body height, W as screen up). viewI remembers the pick.
+let viewI=null;
+function viewIdx(){ if(viewI!=null) return viewI; if(XW) return 3; const a=F.N.map(Math.abs), m=Math.max(...a); return m>.95?VIEWS3.findIndex(v=>v.n===a.indexOf(m)):-1; }
+function setViewIdx(i){ unlock(); const t=[0,0,0];
+  if(i===3){ XW=true; t[2]=F.N[2]>=0?1:-1; turnTo={which:'N',t}; viewI=3; banner('VIEW X · W · Z · Y HIDDEN','#7ff8ff',1100); return; }
+  const v=VIEWS3[i]; XW=false; t[v.n]=F.N[v.n]>=0?1:-1; turnTo={which:'N',t}; viewI=i;
   banner('VIEW '+v.name+' · '+['X','Z','W'][v.n]+' HIDDEN','#7ff8ff',1100); }
+function viewNext(d=1){ setViewIdx((viewIdx()+d+4)%4); }
+const pausePanel=document.getElementById('pausePanel');
+function showPause(){ const on=state==='paused'; pausePanel.style.display=on?'':'none'; if(!on) return; const vi=viewIdx();
+  for(const b of pausePanel.querySelectorAll('[data-v]')) b.classList.toggle('on',+b.dataset.v===vi);
+  const fb=document.getElementById('foeBtn'); fb.textContent=enemiesOn?'ON':'OFF'; fb.classList.toggle('on',enemiesOn); }
+pausePanel.addEventListener('mousedown',e=>e.stopPropagation());
+pausePanel.addEventListener('click',e=>{ e.stopPropagation(); const b=e.target.closest('.pBtn'); if(!b) return; if(b.dataset.v) setViewIdx(+b.dataset.v); else toggleEnemies(); showPause(); });
 function lookW(){ unlock(); if(Math.abs(F.E1[2])>.7){ resetLook(); return; } turnTo={which:'E1',t:[0,0,F.E1[2]>=0?1:-1]}; }
 function setWep(i){ if(i===player.wep) return; player.wep=(i+3)%3; player.cool=Math.max(player.cool,.2); gunEdge.color.setHex(WEPS[player.wep].col); snd('click'); }
 function doAction(code){
@@ -627,6 +644,7 @@ addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','Backspace'].includes(e.code)) e.preventDefault();
   if(state==='title'){ if(e.code==='KeyE') toggleEnemies(); else if(e.code==='Enter'||e.code==='Space') start(); else if(e.code==='KeyN') start(true); else if(e.code==='Backspace'||e.code==='KeyB') toTanks(); return; }
   if(state==='paused'&&(e.code==='Enter'||e.code==='Escape'||e.code==='KeyP')){ togglePause(); return; }
+  if(state==='paused'){ if(e.code==='KeyY') viewNext(); else if(e.code==='KeyE') toggleEnemies(); showPause(); return; }
   if(e.code==='Escape'&&state==='play'&&!locked){ togglePause(); return; }
   keys[e.code]=true; if(!e.repeat&&state==='play') doAction(e.code);
 });
@@ -635,7 +653,7 @@ addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; mouseDown=fals
 // ENEMIES ON / OFF (start screen: E, D-pad ↓ or click the line): off leaves the mazes empty of guards. Remembered.
 let enemiesOn=localStorage.getItem('4db_enemies')!=='off';
 function showEnemies(){ document.getElementById('enemyLine').innerHTML=`GUARDS: <b style="color:${enemiesOn?'#ff8c40':'#7ff8ff'}">${enemiesOn?'ON':'OFF — AN EMPTY MAZE TO EXPLORE'}</b> &nbsp;·&nbsp; PRESS E (OR D-PAD ↓) OR CLICK HERE TO SWITCH`; }
-function toggleEnemies(){ enemiesOn=!enemiesOn; localStorage.setItem('4db_enemies',enemiesOn?'on':'off'); showEnemies(); }
+function toggleEnemies(){ enemiesOn=!enemiesOn; localStorage.setItem('4db_enemies',enemiesOn?'on':'off'); showEnemies(); if(state==='paused'&&enemiesOn) banner('GUARDS ON — THEY COME BACK IN THE NEXT MAZE','#ff8c40',1e9); }
 showEnemies();
 titleEl.addEventListener('click',e=>{ if(e.target.closest('#enemyLine')){ toggleEnemies(); return; } start(); });
 let mouseDown=false, mouseRight=false;
@@ -672,7 +690,7 @@ function pollPad(){
   PAD.fire=b(7)>.4; PAD.paint=b(6)>.4;
   if(!pressed(0)) padArmed=true;
   if(state==='title'){ if(edge(13)) toggleEnemies(); else if(edge(0)||edge(9)){ start(); padArmed=false; } else if(edge(3)){ start(true); padArmed=false; } else if(edge(1)) toTanks(); }
-  else if(state==='paused'){ if(edge(9)||edge(0)) togglePause(); }
+  else if(state==='paused'){ if(edge(9)||edge(0)) togglePause(); else if(edge(14)) viewNext(-1); else if(edge(15)) viewNext(1); else if(edge(13)) toggleEnemies(); showPause(); }
   else {
     if(edge(0)&&padArmed) doAction('Space');
     if(edge(13)) doAction('KeyG');
@@ -760,7 +778,7 @@ function step(dt){
   if(player.inv>0) player.inv-=dt; if(quipCool>0) quipCool-=dt;
   // ── look ──
   // spin into W: the wheel's turns are eased in over a few frames, Q/E/stick speed ramps up and down
-  const lk=clamp(PAD.look+((keys.KeyE?1:0)-(keys.KeyQ?1:0)),-1,1);
+  const lk=clamp(PAD.look+((keys.KeyE?1:0)-(keys.KeyQ?1:0)),-1,1); if(lk) viewI=null;
   wSpin+=(lk*1.3-wSpin)*(1-Math.exp(-(lk?7:10)*dt)); if(Math.abs(wSpin)<.002&&!lk) wSpin=0;
   let spinW=wSpin*dt; if(wheelW){ const k=wheelW*(1-Math.exp(-7*dt)); spinW+=k; wheelW-=k; if(Math.abs(wheelW)<1e-4) wheelW=0; }
   if(lockFoe){ spinW=0; wheelW=0; wSpin=0; }

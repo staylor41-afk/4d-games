@@ -719,7 +719,7 @@ function renderPOV(st,fu,fr,rect,rot=0,Vin=null){
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight);
 }
 // (views)
-const VIEWS=['stack','heli','fps','shoulder'], VNAME={stack:'◎ 4D CUBE',heli:'🚁 HELICOPTER',fps:'◉ FIRST PERSON',shoulder:'◉ OVER THE SHOULDER'};
+const VIEWS=['stack','heli','fps','shoulder'], VNAME={stack:'◎ 4D CUBE · X·W·Z',heli:'🚁 HELICOPTER',fps:'◉ FIRST PERSON',shoulder:'◉ OVER THE SHOULDER'};
 function setView(v){ viewMode=v; if(v!=='stack') xwzFrom=false; document.getElementById('viewB').textContent=VNAME[v]; controls.enabled=v!=='heli';
   if((v==='fps'||v==='shoulder')&&followId==null) followNext();
   if(v==='heli'&&H.fresh!==false){ H.fresh=false; const st=stateAt(T); if(st&&followId!=null){ const u=st.foes.find(e=>e.id===followId); if(u){ H.g=[u.p[0]-40,u.p[2],u.p[3]]; } } } }
@@ -755,7 +755,8 @@ const MOPTS=[
   {k:'pts',  l:'POINTS TO WIN', only:'cross', v:[30,50,100].map(n=>[n,String(n)])},
   {k:'xtime',l:'TIME LIMIT', only:'cross', v:[300,600,900].map(n=>[n,n/60+' MIN'])},
   {k:'play', l:'PLAY AS', only:'ctf', v:[['watch','JUST WATCH'],['tank','A TANK'],['ant','A FIRE ANT']]},
-  {k:'view', l:'YOUR VIEW', v:[['shoulder','OVER THE SHOULDER'],['fps','FIRST PERSON']]},
+  {k:'view', l:'YOUR VIEW', v:[['shoulder','OVER THE SHOULDER'],['fps','FIRST PERSON'],['xwz','X·W·Z — Y HIDDEN (THE 4D CUBE)']]},
+  {k:'foes', l:'ENEMIES', only:'ctf', v:[['on','ON'],['off','OFF — ONLY YOUR OWN TEAM']]},
   {k:'teams',l:'TEAMS', v:[['best','BRED · BEST'],['pick','BRED · RANDOM PICK'],['start','STARTING TEAMS']]},
   {k:'tanks',l:'TANKS', v:[['auto','AUTO (EVEN FIGHT)'],...[1,2,3,4,5,6,8,10,12].map(n=>[n,String(n)])]},
   {k:'ants', l:'ANTS AT THE START', v:[12,16,20,24,32,40,48,60].map(n=>[n,String(n)])},
@@ -774,17 +775,21 @@ function renderMenu(){ const it=mItems(); mFocus=clamp(mFocus,0,it.length-1);
   if(BS.mode==='cross'){ mhelp.innerHTML='<b>FOUR CORNERS</b>: one big square field with a base in each corner and ridges along both axes, open in the middle. The tanks hold the <b>NORTHEAST</b> corner, the ants the <b>SOUTHWEST</b>, and they keep playing capture the flag across the diagonal.<br>'+
     '<b>PLAYER 1</b> starts in the <b>NORTHWEST</b> corner, <b>PLAYER 2</b> in the <b>SOUTHEAST</b>, in better tanks (5 health, faster, longer laser). Hunt each other. The bots fight you both.<br>'+
     `POINTS: the other player <b>10</b> · a bot tank <b>2</b> · an ant <b>1</b> · grab either flag and bring it to your own start <b>10</b>. First to <b>${BS.pts}</b>, or the most when time runs out.<br>`+
-    'CONTROLLERS: the first is PLAYER 1, the second PLAYER 2 (without a second one, PLAYER 2 can use the arrow keys). Same layout as the tank: <b>LS ↕ / RS ↕</b> drive · <b>LS ↔</b> look into W · <b>RS ↔</b> turn · <b>RT</b> laser · <b>LT</b> flamethrower · <b>RB</b> fire wall · <b>X</b> lock on · <b>Y</b> view · <b>D-PAD ◀</b> side W view (bands 20° apart) · <b>MENU</b> this menu<br>'+
+    'CONTROLLERS: the first is PLAYER 1, the second PLAYER 2 (without a second one, PLAYER 2 can use the arrow keys). Same layout as the tank: <b>LS ↕ / RS ↕</b> drive · <b>LS ↔</b> look into W · <b>RS ↔</b> turn · <b>RT</b> laser · <b>LT</b> flamethrower · <b>RB</b> fire wall · <b>X</b> lock on · <b>Y</b> view (first person · shoulder · X·W·Z cube) · <b>D-PAD ◀</b> side W view (bands 20° apart) · <b>MENU</b> this menu<br>'+
     'KEYS: P1 <b>W/S A/D Q/E</b> · <b>SPACE</b> laser · <b>F</b> flame · <b>R</b> fire wall · <b>X</b> lock · <b>V</b> view · <b>O</b> side W view &nbsp; P2 <b>arrows</b> · <b>[ ]</b> look into W · <b>ENTER</b> laser · <b>RIGHT SHIFT</b> flame · <b>\\</b> fire wall · <b>/</b> lock · <b>.</b> view · <b>&#39;</b> side W view'; return; }
   mhelp.innerHTML=P==='watch'?'You watch the battle: <b>N</b> follow a unit · <b>V</b> views · <b>H</b> helicopter · <b>C</b> 4D cube.':
     (P==='tank'?'<b>TANK</b>: 3 health. Laser for range, flamethrower up close, a wall of fire against a rush.<br>':'<b>FIRE ANT</b>: 1 health, fast. Climb over rocks and walls, bite tanks, steal their flag and bring it to your nest.<br>')+
-    `KEYS: <b>W/S</b> drive · <b>A/D</b> turn · <b>Q/E</b> look into W · <b>SPACE</b> ${P==='tank'?'laser · <b>F</b> flamethrower · <b>R</b> fire wall':'bite'} · <b>X</b> lock on · <b>V</b> view · <b>ESC</b> menu<br>`+
-    `CONTROLLER: <b>LS ↕</b> or <b>RS ↕</b> drive · <b>LS ↔</b> look into W · <b>RS ↔</b> turn · <b>RT</b> ${P==='tank'?'laser · <b>LT</b> flamethrower · <b>RB</b> fire wall':'bite'} · <b>X</b> lock on · <b>Y</b> view · <b>D-PAD ◀</b> side W view · <b>MENU</b> this menu<br>`+
+    `KEYS: <b>W/S</b> drive · <b>A/D</b> turn · <b>Q/E</b> look into W · <b>SPACE</b> ${P==='tank'?'laser · <b>F</b> flamethrower · <b>R</b> fire wall':'bite'} · <b>X</b> lock on · <b>V</b> view (first person · shoulder · X·W·Z cube) · <b>ESC</b> menu<br>`+
+    `CONTROLLER: <b>LS ↕</b> or <b>RS ↕</b> drive · <b>LS ↔</b> look into W · <b>RS ↔</b> turn · <b>RT</b> ${P==='tank'?'laser · <b>LT</b> flamethrower · <b>RB</b> fire wall':'bite'} · <b>X</b> lock on · <b>Y</b> view (first person · shoulder · X·W·Z cube) · <b>D-PAD ◀</b> side W view · <b>MENU</b> this menu<br>`+
     'Flags: touch the enemy flag to grab it, and bring it to your own base while your flag is at home.'; }
 function mChange(d){ const x=mItems()[mFocus]; if(!x||x.btn) return; const o=x.o, i=o.v.findIndex(v=>String(v[0])===String(BS[o.k])); BS[o.k]=o.v[((i<0?0:i)+d+o.v.length)%o.v.length][0]; saveBS(); renderMenu(); }
 function mActivate(){ const x=mItems()[mFocus]; if(!x) return; if(x.btn==='start'){ closeMenu(false); startLive(); } else if(x.btn==='resume') closeMenu(true); else mChange(1); }
 function openMenu(){ if(menuOpen) return; menuOpen=true; mWasPlaying=playing; if(live) setPlay(false); mFocus=mItems().length-(live&&!live.M.over?1:2)-(live&&!live.M.over?1:0); renderMenu(); menuEl.classList.add('on'); }
-function closeMenu(resume){ menuOpen=false; menuEl.classList.remove('on'); if(live&&(resume??true)&&mWasPlaying) setPlay(true); }
+// ENEMIES OFF (battle menu, when you play a tank or an ant): the other team leaves the field and stays gone; ON brings them back
+function applyFoes(){ if(!live||!player||XS) return; const foe=1-player.team;
+  for(const u of live.M.units) if(u.team===foe){ if(BS.foes==='off'){ u.dead=true; u.respawnT=1e9; u.gone=true; } else if(u.gone){ u.gone=false; u.respawnT=.1; } } }
+const playView=()=>BS.view==='xwz'?'stack':BS.view==='fps'?'fps':'shoulder';
+function closeMenu(resume){ menuOpen=false; menuEl.classList.remove('on'); applyFoes(); if(live&&player&&!XS&&!live.M.over) setView(playView()); if(live&&(resume??true)&&mWasPlaying) setPlay(true); }
 mrows.addEventListener('click',e=>{ const r=e.target.closest('.mrow'); if(!r) return; mFocus=+r.dataset.i; const x=mItems()[mFocus];
   if(x.btn) mActivate(); else { const v=r.querySelector('.v').getBoundingClientRect(); mChange(e.clientX<v.left+v.width*.3?-1:1); } });
 menuEl.addEventListener('click',e=>{ if(e.target===menuEl) closeMenu(true); });
@@ -822,7 +827,7 @@ async function startLive(){
   live={M:Mm,next:0,saved:null,overT:0}; F=[]; T=0; followId=null; pushLive(); bounds();
   setPlay(true); controls.target.set(0,35,0); camera.position.set(0,190,300); runSel.value='';
   if(cross){ speed=1; spSel.value='1'; setView('stack'); followId=null; }
-  else if(player){ followId=player.id; follow=true; folB.classList.add('on'); speed=1; spSel.value='1'; setView(BS.view==='fps'?'fps':'shoulder'); }
+  else if(player){ followId=player.id; follow=true; folB.classList.add('on'); speed=1; spSel.value='1'; setView(playView()); applyFoes(); }
   document.getElementById('phud').style.display=player&&!cross?'block':'none';
 }
 // the newest state straight from the sim, so your own driving has no 10 Hz lag
@@ -846,7 +851,7 @@ function readPlayer(){
     padInfo=std?'':`${gp.id.slice(0,40)} · older layout`;
     if(player){ drive=drive||-ax(1)||-ry;   // either stick ↕ drives
       wlook=wlook||ax(0); turn=turn||rx; fire=fire||rt; flame=flame||lt; line=line||bt(5);
-      if(edge(2)) toggleLock(); if(edge(3)) setView(viewMode==='fps'?'shoulder':'fps'); if(edge(14)) vperiph=cycB(vperiph); } }
+      if(edge(2)) toggleLock(); if(edge(3)) setView(viewMode==='fps'?'shoulder':viewMode==='shoulder'?'stack':'fps'); if(edge(14)) vperiph=cycB(vperiph); } }
   if(!player||menuOpen) return;
   PC.drive=clamp(drive,-1,1); PC.turn=clamp(turn,-1,1); PC.wlook=clamp(wlook,-1,1); PC.fire=fire; PC.flame=flame; PC.line=line;
 }

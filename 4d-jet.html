@@ -503,10 +503,14 @@ function viewNext(){
   if(mode!=='field'){ unlock(); const inW=Math.abs(Math.sin(theta))>.97, inZ=Math.abs(Math.cos(theta))>.97;
     const toW=inZ?true:inW?false:Math.abs(Math.sin(theta))>=.7;   // straight already: swap; in between: the nearer one
     thTarget=toW?Math.PI/2:0; banner(toW?'VIEW Y · X · W · Z HIDDEN':'VIEW Y · X · Z · W HIDDEN','#7ff8ff',1100); return; }
-  const J=FJ; if(J.dead) return; const a=J.N.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
-  let i=VIEWS3.findIndex(v=>v.n===cur); if(i<0) i=0; else if(m>.97) i=(i+1)%VIEWS3.length;
-  const v=VIEWS3[i], T=[0,0,0,0]; T[v.n]=J.N[v.n]>=0?1:-1; J.viewTo=T;
+  const J=FJ; if(J.dead) return; setViewIdx(((viewIdx()<0?-1:viewIdx())+1)%VIEWS3.length); }
+// free flight: view index 0..3 (Y·X·Z, Y·X·W, Y·Z·W, X·W·Z); FJ.viewI remembers the pick until you steer the slice yourself
+function viewIdx(){ const J=FJ; if(J.viewI!=null) return J.viewI; const a=J.N.map(Math.abs), m=Math.max(...a); return m>.97?VIEWS3.findIndex(v=>v.n===a.indexOf(m)):-1; }
+function setViewIdx(i){ const J=FJ, v=VIEWS3[i], T=[0,0,0,0]; T[v.n]=J.N[v.n]>=0?1:-1; J.viewTo=T; J.viewI=i;
   banner('VIEW '+v.name+' · '+AXN4[v.n]+' HIDDEN','#7ff8ff',1100); }
+function viewName(){ if(mode!=='field') return Math.abs(Math.sin(theta))>.7?'Y · X · W':'Y · X · Z'; const i=viewIdx(); return i<0?'TURNED':VIEWS3[i].name; }
+// ENEMIES switched off mid-run: clear every enemy now (switched back on, the aces come on schedule; tanks, bees and drones next run)
+function foesOffNow(){ if(enemiesOn) return; enemies.length=0; ebolts.length=0; fTanks=[]; fBees=[]; fRockets=[]; fAces=[]; fEb=[]; fLock=null; }
 function doAction(code){
   if(mode==='field'){ switch(code){ case 'KeyY': viewNext(); break; case 'KeyF': fieldLock(); break; case 'KeyV': uTurn(); break; case 'KeyL': loopTheLoop(); break;
       case 'ShiftLeft': case 'ShiftRight': gearShift(1); break; case 'ControlLeft': case 'ControlRight': gearShift(-1); break;
@@ -1505,6 +1509,7 @@ function flyStep0(J,dt){
         const th=J.sw*dt; J.F=rotIn(J.F,A,B,th); J.U=rotIn(J.U,A,B,th); J.R=rotIn(J.R,A,B,th); J.N=rotIn(J.N,A,B,th); } }
     if(look) [J.F,J.N]=rotP(J.F,J.N,look*1.15*dt);
     if(tilt) [J.R,J.N]=rotP(J.R,J.N,tilt*1.15*dt);
+    if(look||tilt) J.viewI=null;
     if(J.viewTo){ if(look||tilt) J.viewTo=null; else {   // Y: swing the whole frame so the hidden direction N becomes the chosen axis
       const n=J.N, T=J.viewTo, c=clamp(d4(n,T),-1,1), ang=Math.acos(c);
       if(ang<2e-3) J.viewTo=null;
@@ -2711,7 +2716,7 @@ function jmGo(){ padArmed=false; const m=MODES[mF];
   m.go(); }
 jmEl.addEventListener('click',e=>{ const r=e.target.closest('.jrow'); if(!r) return; mF=+r.dataset.i; const o=e.target.closest('.o');
   if(o){ const b=o.getBoundingClientRect(); MODES[mF].opt.step(e.clientX<b.left+b.width/2?-1:1); renderJMenu(); } else jmGo(); });
-const PMENU=[{name:'RESUME',go:()=>togglePause()},{name:'RESTART THIS MODE',go:()=>restartMode()},{get name(){ return LP?'ONE PLAYER (P2 LEAVES)':'TWO PLAYERS (SPLIT SCREEN)'; },go:()=>{ lpSet(LP?0:1); renderPMenu(); }},{name:'MAIN MENU',go:()=>toMainMenu()}];
+const PMENU=[{name:'RESUME',go:()=>togglePause()},{name:'RESTART THIS MODE',go:()=>restartMode()},{get name(){ return LP?'ONE PLAYER (P2 LEAVES)':'TWO PLAYERS (SPLIT SCREEN)'; },go:()=>{ lpSet(LP?0:1); renderPMenu(); }},{get name(){ return 'VIEW: '+viewName()+' — A FOR THE NEXT'; },go:()=>{ viewNext(); renderPMenu(); }},{get name(){ return 'ENEMIES: '+(enemiesOn?'ON':'OFF'); },go:()=>{ foeToggle(); foesOffNow(); renderPMenu(); }},{name:'MAIN MENU',go:()=>toMainMenu()}];
 let pF=0; const pmEl=document.getElementById('pmenu');
 function renderPMenu(){ pF=(pF+PMENU.length)%PMENU.length;
   pmEl.innerHTML='<h3>PAUSED</h3>'+PMENU.map((m,i)=>`<div class="jrow${i===pF?' f':''}" data-i="${i}"><div class="n">${m.name}</div></div>`).join(''); }

@@ -151,7 +151,11 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 <div id="pausePanel" style="display:none;position:fixed;top:47%;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;white-space:nowrap;z-index:30;text-align:center;font:13px 'Courier New',monospace;letter-spacing:2px;color:#8fa6c8;background:rgba(2,6,16,.82);border:1px solid #2a3a6a;padding:14px 22px;">
   <div style="margin-bottom:9px;color:#c080ff">RIDE</div>
   <button class="rideBtn" data-ride="bike">MOTORCYCLE</button> <button class="rideBtn" data-ride="tank">TANK</button>
-  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">B switches (pad: MENU then B) · ESC / MENU resumes<br>MENU then X: add a hunter · MENU then Y: word mode</div>
+  <div style="margin:12px 0 7px;color:#c080ff">VIEW</div>
+  <button class="viewBtn rideBtn" data-v="0">Y·X·Z</button><button class="viewBtn rideBtn" data-v="1">Y·X·W</button><button class="viewBtn rideBtn" data-v="2">Y·Z·W</button><button class="viewBtn rideBtn" data-v="3">X·W·Z</button>
+  <div style="margin:12px 0 7px;color:#c080ff">ENEMIES</div>
+  <button class="foeBtn rideBtn" id="foeBtn"></button>
+  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">B switches ride (pad: MENU then B) · D-PAD ←/→ view · D-PAD ↓ enemies · ESC / MENU resumes<br>MENU then X: add a hunter · MENU then Y: word mode · keyboard: Y next view</div>
 </div>
 <style>.rideBtn{font:bold 13px 'Courier New',monospace;letter-spacing:2px;padding:7px 14px;margin:0 4px;cursor:pointer;background:#081226;color:#5a7ab0;border:1px solid #2a3a6a}
 .rideBtn.on{background:#0d3a4a;color:#7ff8ff;border-color:#7ff8ff;box-shadow:0 0 10px #3ecfcf88}</style>
@@ -179,7 +183,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>O</td><td>4D side view: bands turned 20°, 40°, 60° into W either side</td></tr>
     <tr><td>SPACE · J · F</td><td>fire the laser where you look · jump · spray paint (hold)</td></tr>
     <tr><td>T · V · X</td><td>reset 4D look · look straight into W · add armed hunter</td></tr>
-    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W → X·W·Z (swings your slice so W, Z, X or Y is the hidden one)</td></tr>
+    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W → X·W·Z (swings your slice so W, Z, X or Y is the hidden one) · also in the pause panel</td></tr>
     <tr><td>M</td><td>word mode on / off</td></tr>
     <tr><td>DRAG · WHEEL</td><td>free look · zoom</td></tr>
     <tr><td>N · R · P · I</td><td>camera · radar · laser sight line · detailed HUD</td></tr>
@@ -205,7 +209,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>MENU, then Y</td><td>word mode on / off</td></tr>
   </table>
   </div>
-  <div class="idea">You ride a fast <b style="color:#7ff8ff">motorcycle</b> that lays a glowing <b style="color:#7ff8ff">trail wall</b> behind it (K turns it off) — or pause (ESC / MENU) and pick the slower <b>tank</b> instead. <span style="color:#ff9a30">Chasers</span> come straight for you and ram — lead them across your wall.<br>
+  <div class="idea">You ride a fast <b style="color:#7ff8ff">motorcycle</b> that lays a glowing <b style="color:#7ff8ff">trail wall</b> behind it (K turns it off) — or pause (ESC / MENU) and pick the slower <b>tank</b> instead.<br>
   You always see a 3D slice through your own tank, laid out along where you are looking.
   Face a wall, then scroll your look into the 4th dimension: the view swings through W in that direction, showing what lies
   ahead in other slices. Your gun fires along that 4D direction, and driving forward carries you along it through every dimension.
@@ -607,7 +611,7 @@ function mkTank(isPlayer,spawn,col){
 }
 // PRACTICE MODE: a few slow, unarmed targets wander the field. `enemy` is whichever live one is nearest you.
 // Plus N_STILL stationary, tank-sized targets (S1…) that never move — for practising finding & shooting.
-const PRACTICE=true, N_FOES=6, N_STILL=5, N_CHASE=6;
+const PRACTICE=true, N_FOES=6, N_STILL=5, N_CHASE=0;   // (chasers taken out: she found them annoying)
 const COL_STILL=new THREE.Color('#ffd040');
 let player=mkTank(true,SPAWNS[0],COL_YOU); player.label='P1'; player.pname='PLAYER 1';
 const foes=[]; for(let i=0;i<N_FOES;i++){ const f=mkTank(false,SPAWNS[1],COL_FOE); f.unarmed=PRACTICE; f.label='T'+(i+1); foes.push(f); }
@@ -625,7 +629,7 @@ function applyEnemies(){
   for(const f of foes){ if(!enemiesOn){ f.dead=true; f.gone=true; f.respawn=1e9; } else if(f.gone){ f.gone=false; f.respawn=0; } }
   const el=document.getElementById('enemyLine');
   if(el) el.innerHTML=`ENEMIES: <b style="color:${enemiesOn?'#ff8c40':'#7ff8ff'}">${enemiesOn?'ON':'OFF — JUST YOU AND THE 4D FIELD'}</b> &nbsp;·&nbsp; PRESS E (OR D-PAD ↓) OR CLICK HERE TO SWITCH`; }
-function toggleEnemies(){ enemiesOn=!enemiesOn; localStorage.setItem('4dtanks.enemies',enemiesOn?'on':'off'); applyEnemies(); }
+function toggleEnemies(){ enemiesOn=!enemiesOn; localStorage.setItem('4dtanks.enemies',enemiesOn?'on':'off'); applyEnemies(); if(started) banner(enemiesOn?'ENEMIES ON':'ENEMIES OFF',enemiesOn?'#ff8c40':'#7ff8ff',1000); }
 const tanks=[player,...foes];
 // look frame: g = where you look on the ground (tilted into the 4th direction by om), n = the hidden direction
 function lookG(t){ const c=Math.cos(t.om), s=Math.sin(t.om); return [c*t.f[0]+s*t.a[0],0,c*t.f[2]+s*t.a[2],c*t.f[3]+s*t.a[3]]; }
@@ -987,8 +991,12 @@ function setRide(t,r){ t.ride=r; t.trailCut=true; banner(r==='tank'?'TANK':'MOTO
 function switchRide(t){ setRide(t,isBike(t)?'tank':'bike'); }
 const pausePanel=document.getElementById('pausePanel');
 function showPause(){ const on=started&&paused&&document.getElementById('title').style.display==='none';
-  pausePanel.style.display=on?'':'none'; if(on) for(const b of pausePanel.querySelectorAll('.rideBtn')) b.classList.toggle('on',(b.dataset.ride==='tank')===!isBike(player)); }
-pausePanel.addEventListener('click',e=>{ const b=e.target.closest('.rideBtn'); if(b) setRide(player,b.dataset.ride); e.stopPropagation(); });
+  pausePanel.style.display=on?'':'none'; if(!on) return;
+  for(const b of pausePanel.querySelectorAll('.rideBtn[data-ride]')) b.classList.toggle('on',(b.dataset.ride==='tank')===!isBike(player));
+  const vi=viewIdx(player); for(const b of pausePanel.querySelectorAll('.viewBtn')) b.classList.toggle('on',+b.dataset.v===vi);
+  const fb=document.getElementById('foeBtn'); fb.textContent=enemiesOn?'ON':'OFF'; fb.classList.toggle('on',enemiesOn); }
+pausePanel.addEventListener('click',e=>{ const b=e.target.closest('.rideBtn'); e.stopPropagation(); if(!b) return;
+  if(b.dataset.ride) setRide(player,b.dataset.ride); else if(b.dataset.v) setViewIdx(player,+b.dataset.v); else if(b.id==='foeBtn') toggleEnemies(); });
 requestAnimationFrame(function pauseLoop(){ showPause(); requestAnimationFrame(pauseLoop); });   // (first run after the script has finished loading)
 function trailLay(t){
   if(!t.trail) t.trail=[];
@@ -1094,8 +1102,8 @@ addEventListener('keyup',e=>{ keys[e.code]=false; });
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; });
 function doAction(code){
   switch(code){
-    case 'KeyV': unlock(); player.xw=false; omTarget = Math.abs(player.om)<Math.PI/4 ? Math.PI/2 : 0; break;
-    case 'KeyT': unlock(); player.xw=false; omTarget = 0; break;
+    case 'KeyV': unlock(); player.xw=false; player.viewI=null; omTarget = Math.abs(player.om)<Math.PI/4 ? Math.PI/2 : 0; break;
+    case 'KeyT': unlock(); player.xw=false; player.viewI=null; omTarget = 0; break;
     case 'KeyY': viewNext(player); break;
     case 'KeyB': if(paused) switchRide(player); break;
     case 'KeyK': wallOn=!wallOn; banner(wallOn?'TRAIL WALL ON':'TRAIL WALL OFF','#7ff8ff',900); break;
@@ -1176,6 +1184,9 @@ function pollPad(){
   PAD.jump=padJumpArmed&&pressed(0);
   if(twoP&&CUR===C2&&(!started||titleEl.style.display!=='none')){ if(edge(0)||edge(9)) start(); }
   else if(!started||titleEl.style.display!=='none'){ if(edge(0)||edge(9)) start(); else if(edge(13)) toggleEnemies(); else if(edge(3)){ start(); riddleToggle(); } else if(edge(2)) location.href='4d-jet.html'; else if(edge(5)) location.href='4d-blast.html'; else if(edge(4)) location.href='4d-viewer.html'; else if(edge(7)) location.href='4d-viewer.html#live'; }
+  else if(paused&&edge(14)) viewNext(player,-1);   // MENU then D-pad ←/→: view
+  else if(paused&&edge(15)) viewNext(player,1);
+  else if(paused&&edge(13)) toggleEnemies();        // MENU then D-pad ↓: enemies on/off
   else if(paused&&edge(1)) switchRide(player);   // MENU then B: motorcycle ↔ tank (stays paused so you see it)
   else if(paused&&edge(2)){ paused=false; banner('','#c080ff',1); spawnHunter(); }   // MENU then X: add a hunter
   else if(paused&&edge(3)){ paused=false; banner('','#c080ff',1); riddleToggle(); }   // MENU then Y: word mode on/off
@@ -1386,12 +1397,12 @@ function toggleLock(){
 }
 // Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden)
 const VIEWS3=[{n:3,name:'Y · X · Z'},{n:2,name:'Y · X · W'},{n:0,name:'Y · Z · W'}];
-function viewNext(t){ unlock(); omTarget=null; const n=lookN(t), a=n.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
-  if(t.xw){ t.xw=false; banner('VIEW Y · X · '+AXN[cur===3?2:cur===2?3:2]+' · '+AXN[cur]+' HIDDEN','#7ff8ff',1100); t.viewTo=null; return; }
-  if(cur===0&&m>.985){ t.xw=true; t.viewTo=null; banner('VIEW X · W · Z · Y HIDDEN','#7ff8ff',1100); return; }
-  let i=VIEWS3.findIndex(v=>v.n===cur); if(m>.985) i=(i+1)%3;
-  const v=VIEWS3[i], T=[0,0,0,0]; T[v.n]=n[v.n]>=0?1:-1; t.viewTo=T;
-  banner('VIEW '+v.name+' · '+AXN[v.n]+' HIDDEN','#7ff8ff',1100); }
+// view index 0..3: Y·X·Z, Y·X·W, Y·Z·W, X·W·Z (Y hidden: your slice turns flat, with W as screen up). t.viewI remembers the pick.
+function viewIdx(t){ if(t.viewI!=null) return t.viewI; if(t.xw) return 3; const a=lookN(t).map(Math.abs), m=Math.max(...a), i=VIEWS3.findIndex(v=>v.n===a.indexOf(m)); return m>.985?i:-1; }
+function setViewIdx(t,i){ unlock(); omTarget=null; const n=lookN(t), T=[0,0,0,0];
+  if(i===3){ t.xw=true; T[3]=n[3]>=0?1:-1; t.viewTo=T; t.viewI=3; banner('VIEW X · W · Z · Y HIDDEN','#7ff8ff',1100); return; }
+  const v=VIEWS3[i]; t.xw=false; T[v.n]=n[v.n]>=0?1:-1; t.viewTo=T; t.viewI=i; banner('VIEW '+v.name+' · '+AXN[v.n]+' HIDDEN','#7ff8ff',1100); }
+function viewNext(t,d=1){ setViewIdx(t,(viewIdx(t)+d+4)%4); }
 function unlock(msg){ if(!lockT) return; lockT=null; if(msg) banner(msg,'#3a5a8a',700); rec.ev('unlock',{why:msg||''}); }
 function lockStep(t,dt){
   const e=lockT; if(e.dead){ unlock('TARGET DOWN · LOCK RELEASED'); return; }
@@ -1428,7 +1439,7 @@ function updatePlayer(dt){
   // left stick ↔ / Q-E: scroll where you look into the 4th dimension
   const scroll=lockT?0:cl1(k('KeyE')-k('KeyQ')+k('ArrowRight')-k('ArrowLeft')+PAD.look);
   if(lockT){ omTarget=null; lockStep(t,dt); }
-  if(scroll){ t.om+=scroll*1.1*dt; omTarget=null; }
+  if(scroll){ t.om+=scroll*1.1*dt; omTarget=null; t.viewI=null; }
   else if(omTarget!==null){ let d=omTarget-t.om; t.om+=d*Math.min(1,dt*6); if(Math.abs(d)<.002){ t.om=omTarget; omTarget=null; } }
   if(t.viewTo){ if(scroll||lockT) t.viewTo=null; else {   // Y: swing the whole frame so the hidden direction becomes the chosen axis
     const n=norm(lookN(t)), T=t.viewTo, c=clamp(dot(n,T),-1,1), ang=Math.acos(c);
