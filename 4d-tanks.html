@@ -121,7 +121,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 <div id="keys" class="hud keys">
 <b>W/S</b> drive along your aim &nbsp; <b>A/D</b> turn &nbsp; <b>↑/↓</b> aim up/down &nbsp; <b>SPACE</b> fire &nbsp; <b>J</b> jump &nbsp; <b>F</b> spray paint &nbsp; <b>U</b> fullscreen &nbsp; <b>SHIFT+WASD</b> pen aim<br>
 <b>Q/E · ←/→</b> scroll your look into ∓4D &nbsp; <b>Z/C</b> step to neighbouring slice<br>
-<b>T</b> reset 4D look &nbsp; <b>V</b> look into W &nbsp; <b>Y</b> view Y·X·Z / Y·X·W / Y·Z·W &nbsp; <b>X</b> lock on / let go &nbsp; <b>H</b> add hunter &nbsp; <b>M</b> word mode &nbsp; <b>DRAG</b> free look &nbsp; <b>WHEEL</b> zoom<br>
+<b>T</b> reset 4D look &nbsp; <b>V</b> look into W &nbsp; <b>Y</b> view Y·X·Z / Y·X·W / Y·Z·W / X·W·Z &nbsp; <b>X</b> lock on / let go &nbsp; <b>H</b> add hunter &nbsp; <b>M</b> word mode &nbsp; <b>DRAG</b> free look &nbsp; <b>WHEEL</b> zoom<br>
 <b>N</b> camera &nbsp; <b>R</b> radar &nbsp; <b>P</b> sight line &nbsp; <b>H</b> help
 </div>
 <div id="padkeys" class="hud keys" style="display:none">
@@ -179,7 +179,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>O</td><td>4D side view: bands turned 20°, 40°, 60° into W either side</td></tr>
     <tr><td>SPACE · J · F</td><td>fire the laser where you look · jump · spray paint (hold)</td></tr>
     <tr><td>T · V · X</td><td>reset 4D look · look straight into W · add armed hunter</td></tr>
-    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
+    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W → X·W·Z (swings your slice so W, Z, X or Y is the hidden one)</td></tr>
     <tr><td>M</td><td>word mode on / off</td></tr>
     <tr><td>DRAG · WHEEL</td><td>free look · zoom</td></tr>
     <tr><td>N · R · P · I</td><td>camera · radar · laser sight line · detailed HUD</td></tr>
@@ -213,6 +213,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   <span style="color:#ff8c40">PRACTICE:</span> T1–T3 wander slowly and are unarmed; <span style="color:#ffd040">S1–S5</span> stand still. Find them across the 4th dimension and shoot them.<br>
   You have 4 hull points; one repairs every 15 s, and each target you destroy gives one back. Each press of X adds a slow, armed <span style="color:#ff3050">HUNTER</span> (2 hits) — up to 5 at once.<br>
   <span style="color:#5f8">WORD MODE:</span> you get a short word — spell it by shooting the giant letters in order (either case counts), against the clock. Hunters keep coming until you finish.</div>
+  <div class="go" id="enemyLine" style="color:#ff8c40;animation:none;cursor:pointer;margin-bottom:10px"></div>
   <div class="go">CLICK · ENTER · OR PRESS A &nbsp;—&nbsp; PRESS Y (OR M) FOR WORD MODE</div>
   <div class="go" style="margin-top:10px;color:#7dff5a;animation:none">TWO PLAYERS: PRESS A ON A SECOND CONTROLLER (OR KEY 2) — SPLIT SCREEN, SAME CONTROLS · KEY 1 BACK TO ONE</div>
   <div class="go" style="margin-top:10px;color:#f0b030;animation:none">PRESS X (OR G) FOR 4D JET — A RUN DOWN A 4D CITY</div>
@@ -270,13 +271,15 @@ function palW(w){ const t=clamp((w+F)/(2*F),0,1)*3, i=Math.min(2,Math.floor(t));
 //   screen X = where you look (tilted into W by the 4D look angle), screen Y = up, screen Z = your right.
 //   The hidden direction n is the rest of 4D. The slice always passes through the tank, so it never leaves the view.
 // ═══════════════════════════════════════════════════════════
-const VIEW={O:[0,0,0,0], e1:[1,0,0,0], e2:[0,0,1,0], n:[0,0,0,1]};
+// X·W·Z VIEW (Y key, t.xw): the slice is the flat 3D world at your tank's height, so Y is the hidden direction:
+//   screen ahead = where you look, screen right = your right, screen UP = the ground direction that is normally hidden.
+const VIEW={O:[0,0,0,0], e1:[1,0,0,0], eu:[0,1,0,0], e2:[0,0,1,0], n:[0,0,0,1]};
 let omTarget=null;     // animated snap for the 4D look angle (reset / flip)
-function P3(p){ const d=[p[0]-VIEW.O[0],0,p[2]-VIEW.O[2],p[3]-VIEW.O[3]];
-  return [d[0]*VIEW.e1[0]+d[2]*VIEW.e1[2]+d[3]*VIEW.e1[3], p[1], d[0]*VIEW.e2[0]+d[2]*VIEW.e2[2]+d[3]*VIEW.e2[3]]; }
-function hid(p){ return (p[0]-VIEW.O[0])*VIEW.n[0]+(p[2]-VIEW.O[2])*VIEW.n[2]+(p[3]-VIEW.O[3])*VIEW.n[3]; }
+function P3(p){ const d=[p[0]-VIEW.O[0],p[1]-VIEW.O[1],p[2]-VIEW.O[2],p[3]-VIEW.O[3]];
+  return [dot(d,VIEW.e1), dot(d,VIEW.eu), dot(d,VIEW.e2)]; }
+function hid(p){ return (p[0]-VIEW.O[0])*VIEW.n[0]+(p[1]-VIEW.O[1])*VIEW.n[1]+(p[2]-VIEW.O[2])*VIEW.n[2]+(p[3]-VIEW.O[3])*VIEW.n[3]; }
 function screenTo4(X,Z){ return [VIEW.O[0]+X*VIEW.e1[0]+Z*VIEW.e2[0],0,VIEW.O[2]+X*VIEW.e1[2]+Z*VIEW.e2[2],VIEW.O[3]+X*VIEW.e1[3]+Z*VIEW.e2[3]]; }
-function hidName(){ const n=VIEW.n, c=[Math.abs(n[0]),0,Math.abs(n[2]),Math.abs(n[3])], m=Math.max(...c), i=c.indexOf(m);
+function hidName(){ const n=VIEW.n, c=[Math.abs(n[0]),Math.abs(n[1]),Math.abs(n[2]),Math.abs(n[3])], m=Math.max(...c), i=c.indexOf(m);
   return {name:(m>.985?'':'~')+AXN[i], axis:i}; }
 
 // ═══════════════════════════════════════════════════════════
@@ -543,7 +546,7 @@ const TC=[]; for(let k=0;k<4;k++) for(let b=0;b<2;b++){ const es=[];
 const LIGHT=(()=>{const l=[.45,.8,.35],n=Math.hypot(...l);return l.map(x=>x/n);})();
 function tessVerts(c,cols,h){ const out=[]; for(let i=0;i<16;i++){ const v=c.slice();
   for(let k=0;k<4;k++){ const s=TV[i][k]*h; for(let d=0;d<4;d++) v[d]+=s*cols[k][d]; } out.push(v);} return out; }
-function dir3(v){ return [v[0]*VIEW.e1[0]+v[2]*VIEW.e1[2]+v[3]*VIEW.e1[3], v[1], v[0]*VIEW.e2[0]+v[2]*VIEW.e2[2]+v[3]*VIEW.e2[3]]; }
+function dir3(v){ return [dot(v,VIEW.e1), dot(v,VIEW.eu), dot(v,VIEW.e2)]; }
 const _ep=new Array(32);
 function sliceTess(c,cols,h,col,alpha=1,faceAlpha=1,fm=.3){
   const wv=tessVerts(c,cols,h), dist=wv.map(v=>hid(v)+1e-5);
@@ -616,6 +619,13 @@ for(let i=0;i<N_CHASE;i++){ const f=mkTank(false,SPAWNS[1],COL_CHASE); f.chaser=
 if(PRACTICE) for(const f of foes){ f.maxHp=f.hp=PRACTICE_HP; }
 player.maxHp=player.hp=5;   // your tank takes 5 hits
 let enemy=foes[0];
+// ENEMIES ON / OFF (start menu: E, D-pad ↓ or click): off clears every target, chaser and hunter, so the field is yours to explore. Remembered.
+let enemiesOn=localStorage.getItem('4dtanks.enemies')!=='off';
+function applyEnemies(){
+  for(const f of foes){ if(!enemiesOn){ f.dead=true; f.gone=true; f.respawn=1e9; } else if(f.gone){ f.gone=false; f.respawn=0; } }
+  const el=document.getElementById('enemyLine');
+  if(el) el.innerHTML=`ENEMIES: <b style="color:${enemiesOn?'#ff8c40':'#7ff8ff'}">${enemiesOn?'ON':'OFF — JUST YOU AND THE 4D FIELD'}</b> &nbsp;·&nbsp; PRESS E (OR D-PAD ↓) OR CLICK HERE TO SWITCH`; }
+function toggleEnemies(){ enemiesOn=!enemiesOn; localStorage.setItem('4dtanks.enemies',enemiesOn?'on':'off'); applyEnemies(); }
 const tanks=[player,...foes];
 // look frame: g = where you look on the ground (tilted into the 4th direction by om), n = the hidden direction
 function lookG(t){ const c=Math.cos(t.om), s=Math.sin(t.om); return [c*t.f[0]+s*t.a[0],0,c*t.f[2]+s*t.a[2],c*t.f[3]+s*t.a[3]]; }
@@ -1074,7 +1084,7 @@ const titleEl=document.getElementById('title');
 addEventListener('keydown',e=>{
   if(e.code==='Digit2'&&!e.repeat){ if(!started) start(); twoP?leaveP2():joinP2(); return; }
   if(e.code==='Digit1'&&twoP){ leaveP2(); return; }
-  if(!started||titleEl.style.display!=='none'){ if(e.code==='Enter'||e.code==='Space'){ e.preventDefault(); start(); } else if(e.code==='KeyM'){ start(); riddleToggle(); } else if(e.code==='KeyG') location.href='4d-jet.html'; else if(e.code==='KeyB') location.href='4d-blast.html'; else if(e.code==='KeyV') location.href='4d-viewer.html'; else if(e.code==='KeyF') location.href='4d-viewer.html#live'; return; }
+  if(!started||titleEl.style.display!=='none'){ if(e.code==='Enter'||e.code==='Space'){ e.preventDefault(); start(); } else if(e.code==='KeyE') toggleEnemies(); else if(e.code==='KeyM'){ start(); riddleToggle(); } else if(e.code==='KeyG') location.href='4d-jet.html'; else if(e.code==='KeyB') location.href='4d-blast.html'; else if(e.code==='KeyV') location.href='4d-viewer.html'; else if(e.code==='KeyF') location.href='4d-viewer.html#live'; return; }
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Tab'].includes(e.code)) e.preventDefault();
   if(e.repeat){ keys[e.code]=true; return; }
   keys[e.code]=true;
@@ -1084,8 +1094,8 @@ addEventListener('keyup',e=>{ keys[e.code]=false; });
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; });
 function doAction(code){
   switch(code){
-    case 'KeyV': unlock(); omTarget = Math.abs(player.om)<Math.PI/4 ? Math.PI/2 : 0; break;
-    case 'KeyT': unlock(); omTarget = 0; break;
+    case 'KeyV': unlock(); player.xw=false; omTarget = Math.abs(player.om)<Math.PI/4 ? Math.PI/2 : 0; break;
+    case 'KeyT': unlock(); player.xw=false; omTarget = 0; break;
     case 'KeyY': viewNext(player); break;
     case 'KeyB': if(paused) switchRide(player); break;
     case 'KeyK': wallOn=!wallOn; banner(wallOn?'TRAIL WALL ON':'TRAIL WALL OFF','#7ff8ff',900); break;
@@ -1101,7 +1111,8 @@ function doAction(code){
     case 'Escape': paused=!paused; banner(paused?'PAUSED':'','#c080ff',paused?1e9:1); break;
   }
 }
-titleEl.addEventListener('click',start);
+titleEl.addEventListener('click',e=>{ if(e.target.closest('#enemyLine')){ toggleEnemies(); return; } start(); });
+applyEnemies();
 document.getElementById('gReset').addEventListener('click',()=>{ omTarget=0; });
 function start(){ player.jumpHeld=true; padJumpArmed=false; titleEl.style.display='none'; if(!started){ started=true; initAudio(); banner('ENGAGE','#3ecfcf'); rec.begin({foes:foes.length}); } paused=false; }
 // ═══ RUN RECORDING (rec4d.js → F:\\4d-tanks\\runs\\tanks_<date>.json). Each frame: you + every tank + the view slice. ═══
@@ -1164,7 +1175,7 @@ function pollPad(){
   if(!pressed(0)&&started&&titleEl.style.display==='none') padJumpArmed=true;
   PAD.jump=padJumpArmed&&pressed(0);
   if(twoP&&CUR===C2&&(!started||titleEl.style.display!=='none')){ if(edge(0)||edge(9)) start(); }
-  else if(!started||titleEl.style.display!=='none'){ if(edge(0)||edge(9)) start(); else if(edge(3)){ start(); riddleToggle(); } else if(edge(2)) location.href='4d-jet.html'; else if(edge(5)) location.href='4d-blast.html'; else if(edge(4)) location.href='4d-viewer.html'; else if(edge(7)) location.href='4d-viewer.html#live'; }
+  else if(!started||titleEl.style.display!=='none'){ if(edge(0)||edge(9)) start(); else if(edge(13)) toggleEnemies(); else if(edge(3)){ start(); riddleToggle(); } else if(edge(2)) location.href='4d-jet.html'; else if(edge(5)) location.href='4d-blast.html'; else if(edge(4)) location.href='4d-viewer.html'; else if(edge(7)) location.href='4d-viewer.html#live'; }
   else if(paused&&edge(1)) switchRide(player);   // MENU then B: motorcycle ↔ tank (stays paused so you see it)
   else if(paused&&edge(2)){ paused=false; banner('','#c080ff',1); spawnHunter(); }   // MENU then X: add a hunter
   else if(paused&&edge(3)){ paused=false; banner('','#c080ff',1); riddleToggle(); }   // MENU then Y: word mode on/off
@@ -1376,6 +1387,8 @@ function toggleLock(){
 // Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden)
 const VIEWS3=[{n:3,name:'Y · X · Z'},{n:2,name:'Y · X · W'},{n:0,name:'Y · Z · W'}];
 function viewNext(t){ unlock(); omTarget=null; const n=lookN(t), a=n.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
+  if(t.xw){ t.xw=false; banner('VIEW Y · X · '+AXN[cur===3?2:cur===2?3:2]+' · '+AXN[cur]+' HIDDEN','#7ff8ff',1100); t.viewTo=null; return; }
+  if(cur===0&&m>.985){ t.xw=true; t.viewTo=null; banner('VIEW X · W · Z · Y HIDDEN','#7ff8ff',1100); return; }
   let i=VIEWS3.findIndex(v=>v.n===cur); if(m>.985) i=(i+1)%3;
   const v=VIEWS3[i], T=[0,0,0,0]; T[v.n]=n[v.n]>=0?1:-1; t.viewTo=T;
   banner('VIEW '+v.name+' · '+AXN[v.n]+' HIDDEN','#7ff8ff',1100); }
@@ -1455,10 +1468,11 @@ function updateView(){
   // the slice is spanned by where you look (tilted into W), up, and your right; it always passes through you
   if(player.dead) return;
   const t=player;
-  VIEW.O=[t.pos[0],0,t.pos[2],t.pos[3]];
   VIEW.e1=norm(lookG(t));
   VIEW.e2=t.s.slice();
-  VIEW.n =norm(lookN(t));
+  if(t.xw){ VIEW.O=t.pos.slice(); VIEW.eu=norm(lookN(t)); VIEW.n=YH.slice(); }
+  else { VIEW.O=[t.pos[0],0,t.pos[2],t.pos[3]]; VIEW.eu=YH.slice(); VIEW.n=norm(lookN(t)); }
+  ground.visible=hillMesh.visible=mtn.visible=!t.xw;   // the ground and the far hills lie outside an X·W·Z slice
   const u=groundMat.uniforms;
   u.uO.value.set(VIEW.O[0],VIEW.O[2],VIEW.O[3]);
   u.uE1.value.set(VIEW.e1[0],VIEW.e1[2],VIEW.e1[3]);
@@ -1472,7 +1486,7 @@ function updateView(){
     if(h){ u.uHill.value[i].set(h.c[0],h.c[2],h.c[3],h.r); u.uHA.value[i]=h.a; } else u.uHA.value[i]=0; }
 }
 function respawnCheck(dt){
-  for(const t of tanks){ if(!t.dead) continue; t.respawn-=dt;
+  for(const t of tanks){ if(!t.dead||t.gone) continue; t.respawn-=dt;
     if(t.respawn<=0){ const other=t.isPlayer?(twoP?(t===C1.player?C2.player:C1.player):enemy):player;   // respawn far from the other side
       t.pos=freeSpot(other); t.hp=t.maxHp; t.dead=false; t.cool=1.5; t.air=false; t.vy=0;
       [t.f,t.s,t.a]=buildFrame(sub(other.pos,t.pos)); t.om=0;t.el=.05; t.aim=t.f.slice(); t.mode='hunt'; t.think=0;
@@ -1485,7 +1499,7 @@ function updateCamera(dt){
   if(camMode===0||camMode===1){
     const p=clamp(.32+pitchOff-t.el*.45,-.2,1.45), dir=[Math.cos(yaw),0,Math.sin(yaw)];
     camera.position.set(T[0]-dir[0]*camDist*Math.cos(p), T[1]+camDist*Math.sin(p)+1, T[2]-dir[2]*camDist*Math.cos(p));
-    const gy=terrain(screenTo4(camera.position.x,camera.position.z))+1.2;
+    const gy=t.xw?-1e9:terrain(screenTo4(camera.position.x,camera.position.z))+1.2;
     if(camera.position.y<gy) camera.position.y=gy;
     camera.lookAt(T[0]+dir[0]*4, T[1]+1.5+t.el*9, T[2]+dir[2]*4);
   } else if(camMode===2){
@@ -1505,10 +1519,12 @@ const GR_OBS=16, GR_TANK=60, WHITE=new THREE.Color(1,1,1);
 const cTmp=new THREE.Color();
 function drawWorld(time){
   faces.n=0; solid.n=0; ghost.n=0;
-  const n=VIEW.n, an=[Math.abs(n[0]),0,Math.abs(n[2]),Math.abs(n[3])];
+  const n=VIEW.n;
+  if(player.xw&&!player.dead){ const B=[]; for(let i=0;i<8;i++) B.push(P3([i&1?F:-F,player.pos[1],i&2?F:-F,i&4?F:-F]));   // X·W·Z: the edges of the field
+    for(let i=0;i<8;i++) for(const b of [1,2,4]) if(!(i&b)) solid.seg(B[i],B[i|b],b===4?PAL[3]:PAL[1],.5); }
   for(const o of obstacles){
     if(o.type==='box'){
-      const d=hid(o.c), rad=an[0]*o.hs[0]+an[2]*o.hs[2]+an[3]*o.hs[3], gap=Math.abs(d)-rad;
+      const d=hid(o.c), rad=o.cols.reduce((a,c)=>a+Math.abs(dot(c,n)),0), gap=Math.abs(d)-rad;
       if(gap<=0){ const L=o.letter, fl=L&&L.flashT>0?Math.min(1,L.flashT):0;
         sliceTess(o.c,o.cols,1,fl?cTmp.copy(o.col).lerp(WHITE,fl*.8):o.col,1,1,.17+fl*.5); }
       else if(ghostsOn&&gap<GR_OBS) projTess(o.c,o.cols,1,o.col,.34*(1-gap/GR_OBS),.8);
@@ -1609,6 +1625,7 @@ const COL_HUNT=new THREE.Color('#ff3050'), MAX_HUNTERS=8;
 const hunters=[];
 const huntersAlive=()=>hunters.filter(h=>!h.dead).length;
 function spawnHunter(quiet){
+  if(!enemiesOn){ if(!quiet) banner('ENEMIES ARE OFF — SWITCH THEM ON IN THE START MENU','#3a5a8a',1400); return; }
   if(huntersAlive()>=MAX_HUNTERS){ if(quiet) return; banner(`ALREADY ${MAX_HUNTERS} HUNTERS — THAT'S THE MAX`,'#ff3050',1400); return; }
   let h=hunters.find(x=>x.dead);
   if(!h){ h=mkTank(false,SPAWNS[1],COL_HUNT); h.label='H'+(hunters.length+1); h.hunter=true; h.speedMul=.5;
@@ -1713,10 +1730,10 @@ function updateHUD(){
   const deg=Math.round(player.om*57.2958); gLook.textContent=deg+'°';
   const paintNow=`<span style="color:#${PAINT_COLS[(paintColI+(paintWas?0:1))%PAINT_COLS.length].getHexString()};font-weight:bold">●</span>`;
   if(!hudFull){
-    viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b>`+(hn.name.length===1&&hn.axis!==1?` &nbsp;·&nbsp; VIEW <b>${VIEWS3.find(v=>v.n===hn.axis).name}</b>`:'')+(PAD.lt?' &nbsp;<span style="color:#f0b030;font-weight:bold">◆ FREE LOOK</span>':'')+
+    viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b>`+(hn.name.length===1?` &nbsp;·&nbsp; VIEW <b>${hn.axis===1?'X · W · Z':VIEWS3.find(v=>v.n===hn.axis).name}</b>`:'')+(PAD.lt?' &nbsp;<span style="color:#f0b030;font-weight:bold">◆ FREE LOOK</span>':'')+
       (paintWas?` &nbsp;${paintNow} SPRAYING`:'')+(player.drawing?' &nbsp;<span style="color:#ffe23c;font-weight:bold">✎ DRAWING</span>':'');
   } else
-  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span class="ax${hn.axis}">${hn.name}</span>${hn.name.length===1&&hn.axis!==1?' &nbsp;·&nbsp; VIEW <b>'+VIEWS3.find(v=>v.n===hn.axis).name+'</b>':''}`+
+  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span class="ax${hn.axis}">${hn.name}</span>${hn.name.length===1?' &nbsp;·&nbsp; VIEW <b>'+(hn.axis===1?'X · W · Z':VIEWS3.find(v=>v.n===hn.axis).name)+'</b>':''}`+
     (PAD.lt?' &nbsp;<span style="color:#f0b030;font-weight:bold">◆ FREE LOOK (LB) ◆</span>':'')+
     `<br>CAM ${CAMS[camMode]} &nbsp;·&nbsp; PAINT <span style="color:#${PAINT_COLS[(paintColI+(paintWas?0:1))%PAINT_COLS.length].getHexString()};font-weight:bold">●</span>${paintWas?' <b style="font-size:11px">SPRAYING</b>':''}${player.drawing?' &nbsp;<span style="color:#ffe23c;font-weight:bold">✎ DRAWING MODE</span>':''}`;
   const hp=(k,mx=4)=>'■'.repeat(Math.max(0,k))+'<span style="color:#1e2c44">'+'■'.repeat(Math.max(0,mx-Math.max(0,k)))+'</span>';
@@ -1728,7 +1745,9 @@ function updateHUD(){
     if(preview&&preview.hit==='tank') s+='<span class="lock">◆ ON TARGET</span><br>';
     infoEl.innerHTML=s; if(radarOn) drawRadar(spotted&&!enemy.dead); return;
   }
-  if(PRACTICE){
+  if(PRACTICE&&!enemiesOn){
+    s=`<span class="dim">ENEMIES OFF</span><br>HULL <span class="val">${hp(player.hp,player.maxHp)}</span><br>`;
+  } else if(PRACTICE){
     s=`<span class="dim">PRACTICE</span> &nbsp; TARGETS ${foes.map(f=>`<span style="font-weight:bold;color:#${f.col.getHexString()};opacity:${f.dead?.25:1}">${f.label}</span>`).join(' ')} &nbsp; DESTROYED <span class="val">${score.you}</span><br>`;
     s+=`HULL <span class="val">${hp(player.hp,player.maxHp)}</span>`+(player.hp<player.maxHp?` <span style="color:#2a5a48">repair in ${Math.ceil(REGEN_S-(player.regenT||0))}s</span>`:'')+(huntersAlive()?` &nbsp; <span style="color:#ff3050;font-weight:bold">HUNTERS ${huntersAlive()}/${MAX_HUNTERS}</span>`:'')+'<br>';
     s+=`NEAREST <span style="font-weight:bold;color:#${enemy.col.getHexString()}">${enemy.label}${enemy.still?' (still)':''}</span> <span class="foe">${hp(enemy.hp,enemy.maxHp)}</span><br>`;

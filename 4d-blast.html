@@ -90,7 +90,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>X</td><td>lock on: your view follows that foe through all 4 dimensions · X again lets go</td></tr>
     <tr><td>B · Y</td><td>reset 4D look · look straight into W</td></tr>
     <tr><td>D-PAD ↔ · ↓</td><td>weapon · throw a hyper-grenade</td></tr>
-    <tr><td>D-PAD ↑</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
+    <tr><td>D-PAD ↑</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W → X·W·Z (swings your slice so W, Z, X or Y is the hidden one)</td></tr>
     <tr><td>VIEW · MENU</td><td>4D map · pause</td></tr>
   </table>
   <table>
@@ -104,7 +104,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>F</td><td>lock on: your view follows that foe through all 4 dimensions · F again lets go</td></tr>
     <tr><td>U</td><td>fullscreen on / off</td></tr>
     <tr><td>T · V</td><td>reset 4D look · look straight into W</td></tr>
-    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
+    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W → X·W·Z (swings your slice so W, Z, X or Y is the hidden one)</td></tr>
     <tr><td>1 2 3</td><td>weapon</td></tr>
     <tr><td>TAB · K · ESC</td><td>4D map · voice on/off · pause</td></tr>
   </table>
@@ -115,6 +115,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   <b style="color:#ff3cc8">Spray paint</b> the walls and floors to mark where you've been — paint sits in the slice you sprayed it from, so you see it again when you come back that way.
   The map only shows rooms you've explored; <span style="color:#55ff88">GOAL</span> on the HUD says how far away it is in a straight 4D line.
   A few <span style="color:#ff3050">guards</span> roam the maze — they only see you, and you them, while your slice passes through them.</div>
+  <div class="go" id="enemyLine" style="color:#ff8c40;animation:none;cursor:pointer;margin-bottom:10px"></div>
   <div class="go" id="goLine">CLICK · ENTER · OR PRESS A TO PLAY</div>
   <div class="back" id="newLine" style="display:none">N · OR Y — START A NEW MAZE FROM MAZE 1 (THE SAVED ONE IS REPLACED)</div>
   <div class="back" id="recLine">YOUR RUNS ARE RECORDED TO F:\4d-tanks\runs</div>
@@ -203,7 +204,11 @@ function rotFrameToward(which,t,step){
   ortho(); return s>=ang-1e-4;
 }
 const g3=q=>[q[0],q[2],q[3]];                      // 4D point → its ground part
-function toScr(q){ const d=[q[0]-player.p[0],q[2]-player.p[1],q[3]-player.p[2]]; return [dot3(F.E2,d),q[1],-dot3(F.E1,d)]; }
+// X·W·Z VIEW (Y hidden): your slice is the flat 3D world at body height (player.y+1), so the whole maze of X, Z and W shows at once:
+//   screen right = your right (E2), screen up = the ground direction that is normally hidden (N), ahead = where you look (E1).
+let XW=false; const SY=()=>player.y+1;
+function toScr(q){ const d=[q[0]-player.p[0],q[2]-player.p[1],q[3]-player.p[2]]; return [dot3(F.E2,d),XW?dot3(F.N,d):q[1],-dot3(F.E1,d)]; }
+function hid4(q){ return XW?q[1]-SY():hidOf(g3(q)); }   // how far a 4D point sits off your slice
 function hidOf(g){ return dot3(F.N,sub3(g,player.p)); }
 function scrDir(v){ return [F.E2[0]*v[0]-F.E1[0]*v[2], v[1], F.E2[1]*v[0]-F.E1[1]*v[2], F.E2[2]*v[0]-F.E1[2]*v[2]]; }   // screen direction → 4D direction
 const eye4=()=>[player.p[0],player.y+EYE,player.p[1],player.p[2]];
@@ -228,7 +233,18 @@ function slicePoly(lo,hi){
 }
 const scaleC=(c,k)=>({r:c.r*k,g:c.g*k,b:c.b*k});
 function faceCols(col,fm){ return [scaleC(col,fm), scaleC(col,fm*.74), scaleC(col.clone().lerp(COL_W,.5),fm*.9), scaleC(col,fm*1.25)]; }
+function drawBoxXW(lo,hi,y0,y1,fc,lc,o){   // Y hidden: a 4D box is in your slice when its height range covers SY, and then it shows whole, as a 3D box
+  const sy=SY(); if(sy<y0||sy>y1) return null;
+  const V=[]; for(let i=0;i<8;i++) V.push(toScr([i&1?hi[0]:lo[0],0,i&2?hi[1]:lo[1],i&4?hi[2]:lo[2]]));
+  const lb=o.glow?glow:solid, la=o.la??.75;
+  for(let ax=0;ax<3;ax++){ const b1=(ax+1)%3, b2=(ax+2)%3;
+    for(const sd of [0,1]){ const q=[0,1,3,2].map(k=>{ let i=sd<<ax; if(k&1) i|=1<<b1; if(k&2) i|=1<<b2; return i; }).map(i=>V[i]);
+      if(fc){ const c=fc[ax]; faces.tri(q[0],q[1],q[2],c,1); faces.tri(q[0],q[2],q[3],c,1); } } }
+  for(let i=0;i<8;i++) for(let b=0;b<3;b++){ const j=i|(1<<b); if(j===i) continue; lb.seg(V[i],V[j],b===2&&o.wTint?o.wTint:lc,la); }
+  return true;
+}
 function drawBox(lo,hi,y0,y1,fc,lc,o={}){
+  if(XW) return drawBoxXW(lo,hi,y0,y1,fc,lc,o);
   const poly=slicePoly(lo,hi); if(!poly) return null;
   const n=poly.length, A=poly.map(p=>[p.u,y0,-p.v]), B=poly.map(p=>[p.u,y1,-p.v]), lb=o.glow?glow:solid, la=o.la??.75;
   for(let k=0;k<n;k++){ const p=poly[k], q=poly[(k+1)%n], k2=(k+1)%n;
@@ -243,7 +259,7 @@ function drawBox(lo,hi,y0,y1,fc,lc,o={}){
 function circle(c,r,ax,col,a,n=24,buf=glow){ for(let i=0;i<n;i++){ const t0=i/n*6.2832, t1=(i+1)/n*6.2832;
   const p=t=>ax===0?[c[0],c[1]+Math.cos(t)*r,c[2]+Math.sin(t)*r]:ax===1?[c[0]+Math.cos(t)*r,c[1],c[2]+Math.sin(t)*r]:[c[0]+Math.cos(t)*r,c[1]+Math.sin(t)*r,c[2]];
   buf.seg(p(t0),p(t1),col,a); } }
-function hyperSphere(q,R,col,a,inner){ const h=hidOf(g3(q)); if(Math.abs(h)>=R) return false;     // a hypersphere's slice is a sphere that shrinks off-centre
+function hyperSphere(q,R,col,a,inner){ const h=hid4(q); if(Math.abs(h)>=R) return false;     // a hypersphere's slice is a sphere that shrinks off-centre
   const r=Math.sqrt(R*R-h*h), c=toScr(q); circle(c,r,0,col,a); circle(c,r,1,col,a*.7); circle(c,r,2,col,a*.7); if(inner) circle(c,r*.45,1,WHITE,a*.6,14); return true; }
 
 // ═══ LEVEL: a 4D grid of rooms ═══
@@ -372,7 +388,7 @@ const plumeMat=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, bl
 const plumePts=new THREE.Points(plumeGeo,plumeMat); plumePts.frustumCulled=false; plumePts.renderOrder=6; scene.add(plumePts);
 function drawPaint(){
   paintBuf.n=0;
-  for(const sp of splats){ const hd=hidOf(g3(sp.p)); if(Math.abs(hd)>=PAINT_R4) continue;
+  for(const sp of splats){ if(XW) break; const hd=hidOf(g3(sp.p)); if(Math.abs(hd)>=PAINT_R4) continue;
     const n3=[F.E2[0]*sp.n[0]+F.E2[1]*sp.n[2]+F.E2[2]*sp.n[3], sp.n[1], -(F.E1[0]*sp.n[0]+F.E1[1]*sp.n[2]+F.E1[2]*sp.n[3])], nl=Math.hypot(...n3);
     if(nl<.25) continue;                                  // the surface faces mostly into the hidden direction
     n3[0]/=nl; n3[1]/=nl; n3[2]/=nl;
@@ -384,7 +400,7 @@ function drawPaint(){
   paintBuf.commit();
   plumeMat.uniforms.uScale.value=innerHeight*renderer.getPixelRatio()/(2*Math.tan(camera.fov*Math.PI/360))*.1;
   let n=0;
-  for(const q of plume){ const hd=Math.abs(hidOf(g3(q.p))); if(hd>2.5) continue;
+  for(const q of plume){ const hd=Math.abs(hid4(q.p)); if(hd>2.5) continue;
     const u=q.age/q.life, P=toScr(q.p), fade=(1-u*u)*(1-hd/2.5)*q.a;
     plPos[n*3]=P[0]; plPos[n*3+1]=P[1]; plPos[n*3+2]=P[2]; plCol[n*3]=q.col.r*fade; plCol[n*3+1]=q.col.g*fade; plCol[n*3+2]=q.col.b*fade;
     plSz[n]=q.s0+(q.s1-q.s0)*Math.sqrt(u); n++; }
@@ -582,10 +598,12 @@ function drawLock(){ const e=lockFoe; if(!e||state!=='play'){ lockEl.style.displ
   lockEl.style.display='block'; lockEl.style.left=((v.x+1)/2*innerWidth)+'px'; lockEl.style.top=((1-v.y)/2*innerHeight)+'px';
   lockEl.style.width=lockEl.style.height=sz+'px'; lockEl.style.margin=(-sz/2)+'px 0 0 '+(-sz/2)+'px';
   lockTx.textContent=`${e.K.name} · ${Math.round(L)} M${lockLost>0?' · HIDDEN':''}${Math.abs(h)>.3?' · W '+(h>0?'+':'')+h.toFixed(1):''}`; }
-function resetLook(){ unlock(); const s=F.N[2]>=0?1:-1; turnTo={which:'N',t:[0,0,s]}; }
+function resetLook(){ unlock(); XW=false; const s=F.N[2]>=0?1:-1; turnTo={which:'N',t:[0,0,s]}; }
 // Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden). Swings your slice to the next one.
 const VIEWS3=[{n:2,name:'Y · X · Z'},{n:1,name:'Y · X · W'},{n:0,name:'Y · Z · W'}];
 function viewNext(){ unlock(); const a=F.N.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
+  if(XW){ XW=false; turnTo={which:'N',t:[0,0,F.N[2]>=0?1:-1]}; banner('VIEW Y · X · Z · W HIDDEN','#7ff8ff',1100); return; }
+  if(cur===0&&m>.95){ XW=true; banner('VIEW X · W · Z · Y HIDDEN','#7ff8ff',1100); return; }
   let i=VIEWS3.findIndex(v=>v.n===cur); if(m>.95) i=(i+1)%3;
   const v=VIEWS3[i], t=[0,0,0]; t[v.n]=F.N[v.n]>=0?1:-1; turnTo={which:'N',t};
   banner('VIEW '+v.name+' · '+['X','Z','W'][v.n]+' HIDDEN','#7ff8ff',1100); }
@@ -607,14 +625,19 @@ function doAction(code){
 }
 addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','Backspace'].includes(e.code)) e.preventDefault();
-  if(state==='title'){ if(e.code==='Enter'||e.code==='Space') start(); else if(e.code==='KeyN') start(true); else if(e.code==='Backspace'||e.code==='KeyB') toTanks(); return; }
+  if(state==='title'){ if(e.code==='KeyE') toggleEnemies(); else if(e.code==='Enter'||e.code==='Space') start(); else if(e.code==='KeyN') start(true); else if(e.code==='Backspace'||e.code==='KeyB') toTanks(); return; }
   if(state==='paused'&&(e.code==='Enter'||e.code==='Escape'||e.code==='KeyP')){ togglePause(); return; }
   if(e.code==='Escape'&&state==='play'&&!locked){ togglePause(); return; }
   keys[e.code]=true; if(!e.repeat&&state==='play') doAction(e.code);
 });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; mouseDown=false; mouseRight=false; });
-titleEl.addEventListener('click',start);
+// ENEMIES ON / OFF (start screen: E, D-pad ↓ or click the line): off leaves the mazes empty of guards. Remembered.
+let enemiesOn=localStorage.getItem('4db_enemies')!=='off';
+function showEnemies(){ document.getElementById('enemyLine').innerHTML=`GUARDS: <b style="color:${enemiesOn?'#ff8c40':'#7ff8ff'}">${enemiesOn?'ON':'OFF — AN EMPTY MAZE TO EXPLORE'}</b> &nbsp;·&nbsp; PRESS E (OR D-PAD ↓) OR CLICK HERE TO SWITCH`; }
+function toggleEnemies(){ enemiesOn=!enemiesOn; localStorage.setItem('4db_enemies',enemiesOn?'on':'off'); showEnemies(); }
+showEnemies();
+titleEl.addEventListener('click',e=>{ if(e.target.closest('#enemyLine')){ toggleEnemies(); return; } start(); });
 let mouseDown=false, mouseRight=false;
 renderer.domElement.addEventListener('mousedown',e=>{ if(state==='paused'){ togglePause(); return; } if(state!=='play') return;
   if(!locked){ lockMouse(); return; } if(e.button===0) mouseDown=true; else if(e.button===2) mouseRight=true; });
@@ -648,7 +671,7 @@ function pollPad(){
   PAD.mx=(pressed(5)?1:0)-(pressed(4)?1:0);
   PAD.fire=b(7)>.4; PAD.paint=b(6)>.4;
   if(!pressed(0)) padArmed=true;
-  if(state==='title'){ if(edge(0)||edge(9)){ start(); padArmed=false; } else if(edge(3)){ start(true); padArmed=false; } else if(edge(1)) toTanks(); }
+  if(state==='title'){ if(edge(13)) toggleEnemies(); else if(edge(0)||edge(9)){ start(); padArmed=false; } else if(edge(3)){ start(true); padArmed=false; } else if(edge(1)) toTanks(); }
   else if(state==='paused'){ if(edge(9)||edge(0)) togglePause(); }
   else {
     if(edge(0)&&padArmed) doAction('Space');
@@ -681,8 +704,8 @@ function updateHUD(){
   const gd=Math.round(Math.hypot(exitP.p[0]-player.p[0],exitP.p[1]-player.p[1],exitP.p[2]-player.p[2]));
   infoEl.innerHTML=`MAZE <span class="val">${level}</span>`+
     ` &nbsp; <span style="color:#55ff88">GOAL <b>${gd} M</b></span>`+(paintWas?` &nbsp; <span style="color:#${PAINT_COLS[paintColI].getHexString()};font-weight:bold">● SPRAYING</span>`:'');
-  const deg=Math.round(Math.asin(clamp(F.E1[2],-1,1))*180/Math.PI), hn=hiddenName();
-  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span style="color:${hn==='W'?'#f0b030':hn==='MIXED'?'#c080ff':'#3ecfcf'};font-weight:bold">${hn}</span>${hn==='MIXED'?'':' &nbsp;·&nbsp; VIEW <b>'+VIEWS3.find(v=>['X','Z','W'][v.n]===hn).name+'</b>'} <span style="opacity:.6">(Y)</span>`;
+  const deg=Math.round(Math.asin(clamp(F.E1[2],-1,1))*180/Math.PI), hn=XW?'Y':hiddenName();
+  viewEl.innerHTML=`LOOK INTO 4D <b>${deg>0?'+':''}${deg}°</b> &nbsp;·&nbsp; HIDDEN <span style="color:${hn==='W'?'#f0b030':hn==='MIXED'?'#c080ff':'#3ecfcf'};font-weight:bold">${hn}</span>${hn==='MIXED'?'':' &nbsp;·&nbsp; VIEW <b>'+(hn==='Y'?'X · W · Z':VIEWS3.find(v=>['X','Z','W'][v.n]===hn).name)+'</b>'} <span style="opacity:.6">(Y)</span>`;
   const hp=Math.max(0,Math.ceil(player.hp)); hpEl.innerHTML=`HEALTH <b style="color:${hp>50?'#5f8':hp>25?'#f0b030':'#ff3050'}">${hp}</b>`;
   ammoEl.innerHTML=WEPS.map((w,i)=>`<div class="${i===player.wep?'on':''}">${i+1} ${w.name} ${i===0?'∞':player.ammo[i]}</div>`).join('')+
     `<div>PAINT <span style="color:#${PAINT_COLS[(paintColI+(paintWas?0:1))%PAINT_COLS.length].getHexString()};font-size:16px">●</span></div>`;
@@ -731,6 +754,7 @@ function drawMap(){
 
 // ═══ UPDATE ═══
 function step(dt){
+  if(!enemiesOn&&enemies.length){ enemies.length=0; lockFoe=null; }   // enemies off: no guards in any maze
   if(state!=='play') return;
   levelT+=dt; rec.tick(recSnap); saveT+=dt; if(saveT>10){ saveT=0; saveMaze(); }
   if(player.inv>0) player.inv-=dt; if(quipCool>0) quipCool-=dt;
@@ -827,6 +851,7 @@ function step(dt){
 
 // ═══ DRAW ═══
 function drawGrid(){
+  if(XW) return;   // the floor lies outside an X·W·Z slice
   // floor lines where your slice crosses the X, Z and W grid planes — they swing around as you look into 4D
   const cols=[COL_X,COL_Z,COL_W], P=player.p, E1=F.E1, E2=F.E2;
   for(let a=0;a<3;a++){ const na=E2[a], nv=E1[a], l2=na*na+nv*nv; if(l2<.0016) continue; const alpha=.32*Math.min(1,Math.sqrt(l2)*1.6);
@@ -848,16 +873,16 @@ function drawWorld(time){
   drawGrid();
   for(const d of doors) drawBox(d.lo,d.hi,0,DOOR_H,null,d.col,{glow:true,la:d.w?.9:.45});
   // exit: a big glowing hypersphere
-  const ea=.75+.25*Math.sin(time*4); if(hyperSphere([exitP.p[0],exitP.y,exitP.p[1],exitP.p[2]],exitP.R,COL_GO,ea,true)){
+  const ea=.75+.25*Math.sin(time*4); if(hyperSphere([exitP.p[0],XW?SY():exitP.y,exitP.p[1],exitP.p[2]],exitP.R,COL_GO,ea,true)&&!XW){
     const c=toScr([exitP.p[0],0,exitP.p[1],exitP.p[2]]); for(let k=0;k<3;k++) circle([c[0],.05+k*.03,c[2]],exitP.R*(1+.3*k+.2*Math.sin(time*3+k)),1,COL_GO,.5); }
   for(const p of pickups){ const col=p.kind==='health'?COL_GO:p.kind==='ammo'?COL_AMMO:COL_NADE, q=[p.p[0],p.y+.25*Math.sin(p.t*2.5),p.p[1],p.p[2]];
     if(hyperSphere(q,p.R,col,.9,false)&&p.kind==='health'){ const c=toScr(q); glow.seg([c[0]-.5,c[1],c[2]],[c[0]+.5,c[1],c[2]],WHITE,1); glow.seg([c[0],c[1]-.5,c[2]],[c[0],c[1]+.5,c[2]],WHITE,1); } }
   // foes: 4D boxes (grunts, brutes) and hyperspheres (drifters), so their slice changes shape as you turn
   for(const e of enemies){ if(e.dead) continue; const K=e.K, col=e.flash>0?WHITE:K.c, r=K.r;
-    if(e.kind==='drifter'){ const q=foeCentre(e); if(hyperSphere(q,r,col,1,false)){ const c=toScr(q), h=hidOf(e.p), rr=Math.sqrt(Math.max(0,r*r-h*h));
+    if(e.kind==='drifter'){ const q=foeCentre(e); if(hyperSphere(q,r,col,1,false)){ const c=toScr(q), h=hid4(q), rr=Math.sqrt(Math.max(0,r*r-h*h));
         for(let k=0;k<5;k++){ const a=e.t*2.5+k*1.2566; glow.seg([c[0]+Math.cos(a)*rr*1.6,c[1]+Math.sin(a)*.3,c[2]+Math.sin(a)*rr*1.6],[c[0]+Math.cos(a+.7)*rr*1.6,c[1]+Math.sin(a+.7)*.3,c[2]+Math.sin(a+.7)*rr*1.6],col,.9); }
         if(e.wind) circle(c,rr*.4,2,WHITE,1,10); }
-      else if(Math.abs(hidOf(e.p))<r+2.2){ const c=toScr(q); circle(c,r*1.4,1,col,.35*(.5+.5*Math.sin(time*28)),12); }   // shimmer just outside your slice
+      else if(Math.abs(hid4(q))<r+2.2){ const c=toScr(q); circle(c,r*1.4,1,col,.35*(.5+.5*Math.sin(time*28)),12); }   // shimmer just outside your slice
       continue; }
     const fc=faceCols(col,e.flash>0?1:.5), lc=col.clone().lerp(WHITE,.3), y0=e.y;
     if(e.kind==='grunt'){
@@ -871,15 +896,15 @@ function drawWorld(time){
       if(hp){ const c=toScr([e.p[0],y0+K.hy,e.p[1],e.p[2]]); for(const sd of [-1,1]) glow.seg([c[0]+sd*r*.4,c[1],c[2]],[c[0]+sd*r*.9,c[1]+.6,c[2]],col,1); }
     }
   }
-  for(const b of bolts){ if(Math.abs(hidOf(g3(b.q)))>1) continue; const c=toScr(b.q); circle(c,.22,0,b.col,1,8); circle(c,.22,1,WHITE,1,8); circle(c,.22,2,b.col,1,8); }
-  for(const n of nades){ const h=hidOf(g3(n.q)); if(Math.abs(h)>.35) continue; const c=toScr(n.q), r=Math.sqrt(.35*.35-h*h)+.05, a=n.fuse%.3<.15?1:.5;
+  for(const b of bolts){ if(Math.abs(hid4(b.q))>1) continue; const c=toScr(b.q); circle(c,.22,0,b.col,1,8); circle(c,.22,1,WHITE,1,8); circle(c,.22,2,b.col,1,8); }
+  for(const n of nades){ const h=hid4(n.q); if(Math.abs(h)>.35) continue; const c=toScr(n.q), r=Math.sqrt(.35*.35-h*h)+.05, a=n.fuse%.3<.15?1:.5;
     circle(c,r,0,COL_AMMO,a,10); circle(c,r,1,COL_AMMO,a,10); }
   for(const t of tracers){ glow.seg(toScr(t.a),toScr(t.b),t.col,t.t/.07); }
   for(const b of booms){ const u=b.t/b.T, R=b.R*(.25+.85*Math.sqrt(u)); hyperSphere(b.q,R,b.col,1-u,false); if(b.R>4) hyperSphere(b.q,R*.6,WHITE,(1-u)*.7,false); }
   faces.commit(); solid.commit(); glow.commit(); drawPaint();
   // camera: your eyes, with the gun bobbing a little
   const sh=shake, bob=Math.hypot(PAD.my+((keys.KeyW?1:0)-(keys.KeyS?1:0)),PAD.mx+((keys.KeyD?1:0)-(keys.KeyA?1:0)))>0&&player.onGround?Math.sin(time*9):0;
-  camera.position.set((Math.random()-.5)*sh*.3,player.y+EYE+(player.dead?-1.2*Math.min(1,(2.8-player.deadT)*2):0)+(Math.random()-.5)*sh*.3+bob*.04,0);
+  camera.position.set((Math.random()-.5)*sh*.3,(XW?0:player.y+EYE)+(player.dead?-1.2*Math.min(1,(2.8-player.deadT)*2):0)+(Math.random()-.5)*sh*.3+bob*.04,0);
   camera.rotation.set(player.pitch,0,player.dead?.4:0);
   gun.visible=!player.dead; player.recoil*=Math.exp(-12*(1/60));
   gun.position.set(.27+bob*.01,-.24+Math.abs(bob)*.008,-.62+player.recoil*.07); gun.rotation.x=player.recoil*.25;

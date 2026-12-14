@@ -185,7 +185,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
     <tr><td>W A S D · ARROWS</td><td>pitch and turn</td></tr>
     <tr><td>Q / E</td><td>turn your nose into W</td></tr>
     <tr><td>Z / C · B</td><td>tilt your slice into W · missile (hold to lock on, let go to fire)</td></tr>
-    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W (swings your slice so W, Z or X is the hidden one)</td></tr>
+    <tr><td>Y</td><td>next view: Y·X·Z → Y·X·W → Y·Z·W → X·W·Z (swings your slice so W, Z, X or Y is the hidden one)</td></tr>
     <tr><td>, / .</td><td>sharp turn left / right (hold)</td></tr>
     <tr><td>MOUSE</td><td>FREE LOOK + GUN PLATFORM: click the game to capture the mouse (Esc lets go). Move it to look round your jet, 360° every way, without changing course — the guns follow your eyes. RIGHT button: main gun · LEFT button: missile (hold to lock, let go to fire) · WHEEL: turn your slice into W · press the WHEEL: look straight ahead. Touch the controller and it all snaps back to straight ahead.</td></tr>
     <tr><td>SHIFT · CTRL</td><td>throttle: hold to open up / close down (smooth, with a notch at cruise)</td></tr>
@@ -306,6 +306,8 @@ function circle(c,r,ax,col,a,n=26){ for(let i=0;i<n;i++){ const t0=i/n*6.2832, t
   glow.seg(p(t0),p(t1),col,a); } }
 
 // ═══ LEVEL ═══
+// ENEMIES ON / OFF (main menu): off means no aces, rocket tanks, bees or hallway drones — just you, the rocks and the city. Remembered.
+let enemiesOn=localStorage.getItem('4dj_enemies')!=='0';
 let boxes=[], holes=[], orbs=[], enemies=[], bolts=[], ebolts=[], booms=[];
 let genX=0, nextGate=0, waveT=0, score=0, sectorShown=1, gateWarned=null;
 const best=()=>+(localStorage.getItem('4dj_best')||0);
@@ -367,7 +369,7 @@ function spawnWave(force){
     const e=Object.assign({x,y0:clamp(y,8,58),y,z0:clamp(z,-CW+4,CW-4),w0:clamp(w,-CW+4,CW-4),z,w,uz:Math.cos(a),uw:Math.sin(a),
       ay:RR(2,7),fy:RR(.8,1.8),au:RR(0,8),fu:RR(.4,1.2),vx:-RR(4,22),h:2.4,hp:1,phi:RR(0,3),phiV:RR(.6,1.6),ang:0,spin:RR(-2,2),
       t:RR(0,6),cool:RR(1,2.5),kind:'drone',pts:100,flash:0},o);
-    e.hx=e.hx||e.h; e.hy=e.hy||e.h; e.maxHp=e.hp; e.col=KCOL[e.kind]; enemies.push(e); return e; };
+    e.hx=e.hx||e.h; e.hy=e.hy||e.h; e.maxHp=e.hp; e.col=KCOL[e.kind]; if(enemiesOn) enemies.push(e); return e; };
   const X=jet.x+RR(360,420), rz=()=>RR(-CW+8,CW-8);
   switch(kind){
     case 'fan': { const a=Math.random()*6.283, uz=Math.cos(a), uw=Math.sin(a), y=RR(14,46);   // a squadron in one 4D slice through you
@@ -494,15 +496,15 @@ function findNext(){
   let bestE=null, bd=1e9; for(const e of enemies){ const dx=e.x-jet.x; if(dx<15||dx>450) continue; if(dx<bd){ bd=dx; bestE=e; } }
   if(bestE&&lookToward(bestE.z,bestE.w)) banner('TURNING TO A DRONE','#ff3050',900);
 }
-// Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden).
+// Y: the straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden), X·W·Z (Y hidden).
 //   In the hallway you always fly along X, so there it swaps between the first two.
-const VIEWS3=[{n:3,name:'Y · X · Z'},{n:2,name:'Y · X · W'},{n:0,name:'Y · Z · W'}], AXN4=['X','Y','Z','W'];
+const VIEWS3=[{n:3,name:'Y · X · Z'},{n:2,name:'Y · X · W'},{n:0,name:'Y · Z · W'},{n:1,name:'X · W · Z'}], AXN4=['X','Y','Z','W'];
 function viewNext(){
   if(mode!=='field'){ unlock(); const inW=Math.abs(Math.sin(theta))>.97, inZ=Math.abs(Math.cos(theta))>.97;
     const toW=inZ?true:inW?false:Math.abs(Math.sin(theta))>=.7;   // straight already: swap; in between: the nearer one
     thTarget=toW?Math.PI/2:0; banner(toW?'VIEW Y · X · W · Z HIDDEN':'VIEW Y · X · Z · W HIDDEN','#7ff8ff',1100); return; }
-  const J=FJ; if(J.dead) return; const a=J.N.map(Math.abs), m=Math.max(a[0],a[2],a[3]), cur=a.indexOf(m);
-  let i=VIEWS3.findIndex(v=>v.n===cur); if(i<0) i=0; else if(m>.97) i=(i+1)%3;
+  const J=FJ; if(J.dead) return; const a=J.N.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
+  let i=VIEWS3.findIndex(v=>v.n===cur); if(i<0) i=0; else if(m>.97) i=(i+1)%VIEWS3.length;
   const v=VIEWS3[i], T=[0,0,0,0]; T[v.n]=J.N[v.n]>=0?1:-1; J.viewTo=T;
   banner('VIEW '+v.name+' · '+AXN4[v.n]+' HIDDEN','#7ff8ff',1100); }
 function doAction(code){
@@ -1072,7 +1074,7 @@ const ACES9=ACES.concat([
   {name:'SHADE', col:'#8a6aff',style:'hide', speed:76,turn:1.6, hp:6,note:'hides behind the rocks'},
   {name:'GRIT',  col:'#d8ff40',style:'slash',speed:102,turn:1.1,hp:5,note:'fast slashing passes'},
   {name:'FURY',  col:'#20ffd0',style:'tail', speed:86,turn:1.5, hp:7,note:'sits on your tail'}]);
-const aceList=()=>fKind==='rocks'&&TB.on?ACES9:ACES, ACE_N=()=>aceList().length;
+const aceList=()=>fKind==='rocks'&&TB.on?ACES9:ACES, ACE_N=()=>enemiesOn?aceList().length:0;
 const BEE_MAT={y:new THREE.MeshBasicMaterial({color:0x9a6a08}),k:new THREE.MeshBasicMaterial({color:0x151005}),
   w:new THREE.MeshBasicMaterial({color:0x8aa0b0,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false})};
 const beePool=[]; for(let i=0;i<70;i++){ const g=new THREE.Group();
@@ -1355,7 +1357,7 @@ function fieldInit(kind){ fKind=kind||'aces'; tbOff(); SQ=[];
   fAst=[]; for(let i=0;i<3400;i++){ const r=rockR(), p=k4(rnd4(),FR*Math.pow(Math.random(),.25)); if(l4(p)<55+r) continue;
     fAst.push({p,r,v:k4(rnd4(),RR(0,4)),m:Math.floor(Math.random()*4),rx:RR(0,6),ry:RR(0,6),sx:RR(-.4,.4),sy:RR(-.4,.4)}); }
   fDeb=[]; for(let i=0;i<260;i++) fDeb.push(newDebris(true));
-  fAces=makeAces(true); fAcesT=0;
+  fAces=enemiesOn?makeAces(true):[]; fAcesT=0;
   tapeBegin(); fBolts=[]; fEb=[]; fBooms=[]; fHeal=[]; contrail=[]; fT=0; fLock=null; fScore=0; fWarn=0; fOutT=0; fNew=[]; fBees=[]; fTanks=[]; fTanksAll=[]; fRockets=[]; fHintT=0; fMis=[]; fBombs=4; fStacks=[]; fLinks=[]; fBeamPairs=[]; ML.on=false; ML.o=null; ML.t=0; FSTAT=newStat(); apT=null; applyDiff();
   // ASTEROIDS: no aces and no aid ship — just big rocks scattered around you through all four dimensions (half of them near your starting slice)
   if(fKind==='rocks'){ aid=null; fAces=[]; fAst=[]; fStacks=[]; fSecs=[{id:0,main:true}]; const n=RCOUNTS[fRockI];
@@ -1365,10 +1367,10 @@ function fieldInit(kind){ fKind=kind||'aces'; tbOff(); SQ=[];
       if(fStacks.some(b=>l4(s4(b.p,SK.p))<b.R+SK.R+24)||l4(s4(SK.p,F3?[RING3,0,0,0]:[TOR.R1,TOR.R2,0,0]))<110+SK.R) continue;
       SK.home=home; SK.v=qVel(home); for(const a of SK.stones){ a.v=SK.v.slice(); fAst.push(a); } fStacks.push(SK);
       const big=SK.stones.reduce((x,y)=>y.r>x.r?y:x), rock=big, p=big.p, v=SK.v;
-      if(Math.random()<.5){ const u=xyz3(), t=perp4(xyz3(),u); let sv=xyz3(); sv=perp4(perp4(sv,u),t);   // a rocket tank on the stack's biggest stone
+      if(enemiesOn&&Math.random()<.5){ const u=xyz3(), t=perp4(xyz3(),u); let sv=xyz3(); sv=perp4(perp4(sv,u),t);   // a rocket tank on the stack's biggest stone
         const tk={rock,u,t,s:sv,sp:RR(4,7),tt:RR(0,3),tr:0,hp:2,fl:0,cool:RR(2,5),seen:0,kick:0,dead:false,name:'ROCKET TANK',p4:null,v,dmg:0,
           gi:TGS.length?fTanksAll.length%TGS.length:-1}; tk.g=TGS.length?TGS[tk.gi]:null; fTanks.push(tk); fTanksAll.push(tk); }
-      if(beesOn&&Math.random()<.10) for(let k=0,m=5+Math.floor(Math.random()*4);k<m;k++){ const o=n4([RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]);
+      if(enemiesOn&&beesOn&&Math.random()<.10) for(let k=0,m=5+Math.floor(Math.random()*4);k<m;k++){ const o=n4([RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]);
         let o2=[RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]; o2=perp4(o2,o);
         fBees.push({p:a4(p,k4(o,rock.r*1.5)),o,o2,rock,orR:RR(1.6,2.4),orS:RR(.45,.95)*(Math.random()<.5?-1:1),st:'rest',v:[0,0,0,0],cool:0,t:0,ph:RR(0,6),dead:false}); } }
     // THE BIG ASTEROIDS: most of the ring (95 to 25 stacks at the usual size) — each a lone planetoid with 3 fuel facilities holding it in its slot on the torus
@@ -1377,10 +1379,10 @@ function fieldInit(kind){ fKind=kind||'aces'; tbOff(); SQ=[];
       const rock=mkRock(p,RR(18,28),v.slice(),0); rock.slot=slot; rock.name='ASTEROID'; fAst.push(rock); nb++;
       rock.facs=[]; for(let q=0;q<3;q++){ let u, tr=0; do u=xyz3(); while(tr++<40&&rock.facs.some(f=>d4(f.u,u)>.35));   // spread round the rock
         rock.facs.push({u,hp:4,fl:0,dead:false,name:'FUEL FACILITY',p4:null,v}); }
-      if(Math.random()<.75) for(let k=0,m=Math.random()<.45?2:1;k<m;k++){ const u=xyz3(), t=perp4(xyz3(),u); let sv=xyz3(); sv=perp4(perp4(sv,u),t);   // lots of rocket tanks
+      if(enemiesOn&&Math.random()<.75) for(let k=0,m=Math.random()<.45?2:1;k<m;k++){ const u=xyz3(), t=perp4(xyz3(),u); let sv=xyz3(); sv=perp4(perp4(sv,u),t);   // lots of rocket tanks
         const tk={rock,u,t,s:sv,sp:RR(4,7),tt:RR(0,3),tr:0,hp:2,fl:0,cool:RR(2,5),seen:0,kick:0,dead:false,name:'ROCKET TANK',p4:null,v,dmg:0,
           gi:TGS.length?fTanksAll.length%TGS.length:-1}; tk.g=TGS.length?TGS[tk.gi]:null; fTanks.push(tk); fTanksAll.push(tk); }
-      if(beesOn&&Math.random()<.10) for(let k=0,m=5+Math.floor(Math.random()*4);k<m;k++){ const o=n4([RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]);
+      if(enemiesOn&&beesOn&&Math.random()<.10) for(let k=0,m=5+Math.floor(Math.random()*4);k<m;k++){ const o=n4([RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]);
         let o2=[RR(-1,1),RR(-1,1),RR(-1,1),RR(-.15,.15)]; o2=perp4(o2,o);
         fBees.push({p:a4(p,k4(o,rock.r*1.5)),o,o2,rock,orR:RR(1.3,1.75),orS:RR(.45,.95)*(Math.random()<.5?-1:1),st:'rest',v:[0,0,0,0],cool:0,t:0,ph:RR(0,6),dead:false}); } }
     buildLinks();
@@ -2682,6 +2684,8 @@ const MODES=[
     opt:{get:()=>ASTN(RCOUNTS[fRockI])+' ASTEROIDS + '+RCOUNTS[fRockI]+' STACKS', step:d=>{ fRockI=clamp(fRockI+d,0,RCOUNTS.length-1); try{ localStorage.setItem('4dj_rocks4',fRockI); }catch(e){} }}},
   {id:'bees',name:'&nbsp;&nbsp;↳ BEES IN ASTEROIDS', desc:'hives on 1 in 10 big rocks — fly close or shoot their rock and the bees swarm out to sting you', help:'fly',
     go:()=>beeToggle(), opt:{get:()=>beesOn?'BEES ON':'BEES OFF', step:()=>beeToggle()}},
+  {id:'foes',name:'ENEMIES', desc:'aces, rocket tanks, bees and the hallway\'s drones — switch them off to just fly', help:'fly',
+    go:()=>foeToggle(), opt:{get:()=>enemiesOn?'ENEMIES ON':'ENEMIES OFF', step:()=>foeToggle()}},
   {id:'two',name:'SPLIT SCREEN · 2 PLAYERS', get desc(){ return lpMode===2?'player 1 on the keyboard (left half), player 2 on the controller (right half) — in every mode':lpMode===1?'two controllers: player 1 on the left, player 2 on the right — in every mode (on an iPad, the touch controls are player 2)':'two players on one screen, side by side, in every mode — or press A on a second controller to join'; }, help:'fly',
     go:()=>lpSet(lpMode?0:1), opt:{get:()=>['OFF','2 CONTROLLERS','KEYBOARD + CONTROLLER'][lpMode], step:d=>lpSet((lpMode+d+3)%3)}},
   {id:'god',name:'INFINITE MODE', desc:'your hull never runs down and the nova bombs never run out (in every mode) — records aren\'t kept while it\'s on', help:'fly',
@@ -2693,6 +2697,7 @@ const MODES=[
   {id:'tape',name:'WATCH LAST RADAR', get desc(){ return lastTape?`replay the radar from your last free-flight run (${lastTape.kind==='rocks'?'Asteroids':'Debris Field'}, ${fmtT(lastTape.end?lastTape.end.t:0)}${lastTape.end&&lastTape.end.why?' — '+lastTape.end.why.toLowerCase():''})`:'no recording yet: every Debris Field or Asteroids run records its radar'; }, help:'fly', go:()=>tapeOpen()},
   {id:'back',name:'◀ BACK TO 4D TANKS', desc:'', go:()=>toTanks()}];
 function diffStep(d){ fDiff=DIFF_ORDER[(DIFF_ORDER.indexOf(fDiff)+d+DIFF_ORDER.length)%DIFF_ORDER.length]; try{ localStorage.setItem('4dj_diff',fDiff); }catch(e){} renderJMenu(); snd('ping'); }
+function foeToggle(){ enemiesOn=!enemiesOn; try{ localStorage.setItem('4dj_enemies',enemiesOn?'1':'0'); }catch(e){} renderJMenu(); snd('ping'); }
 function beeToggle(){ beesOn=!beesOn; try{ localStorage.setItem('4dj_bees',beesOn?'1':'0'); }catch(e){} renderJMenu(); snd('ping'); }
 let mF=Math.max(0,MODES.findIndex(m=>'#'+m.id===location.hash));
 const jmEl=document.getElementById('jmenu');

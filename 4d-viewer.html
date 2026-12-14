@@ -73,7 +73,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   locked target<i style="background:#ff3cc8"></i><br>
   trail — the last 3 seconds<i style="background:#55607a"></i>
 </div>
-<div id="keys">BATTLE: <b>C</b> 4D cube · <b>H</b> helicopter (WASD fly · R/F up/down · ←→ turn · ↑↓ tilt · Q/E or WHEEL turn into W · Y view Y·X·Z / Y·X·W / Y·Z·W · SHIFT fast) · CLICK a tank or ant to see as it · N / SHIFT+N next / previous unit · V cycles views · ZOOM IN on the cube for more detail · B new battle · charts at breed.html<br>SPACE play/pause · ← → 2 s · , . one frame · 1–5 speed · F follow you · U fullscreen · L layers · T trails · G links · DRAG orbit · WHEEL zoom · RIGHT-DRAG pan</div>
+<div id="keys">BATTLE: <b>C</b> 4D cube · <b>H</b> helicopter (WASD fly · R/F up/down · ←→ turn · ↑↓ tilt · Q/E or WHEEL turn into W · Y view Y·X·Z / Y·X·W / Y·Z·W / X·W·Z (the 4D cube) · SHIFT fast) · CLICK a tank or ant to see as it · N / SHIFT+N next / previous unit · V cycles views · ZOOM IN on the cube for more detail · B new battle · charts at breed.html<br>SPACE play/pause · ← → 2 s · , . one frame · 1–5 speed · F follow you · U fullscreen · L layers · T trails · G links · DRAG orbit · WHEEL zoom · RIGHT-DRAG pan</div>
 <div id="reticle" style="position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:1px solid #7ff8ffaa;border-radius:50%;display:none;pointer-events:none"></div>
 <div id="empty">NO RECORDINGS YET<br>Play 4D Tanks, 4D Jet or 4D Blast — every run is saved to F:\4d-tanks\runs<br>then come back here.</div>
 <div id="bar">
@@ -354,6 +354,7 @@ function drawBattle(){
     `kill points (tank 3, ant 1): tanks <b>${kp[0]}</b> · ants <b>${kp[1]}</b> — breaks a tie in captures when time runs out`+
     (over?`<br><b style="color:#ffd24a">MATCH OVER — ${over.winner<0?'DRAW':TEAM_NAME[over.winner]+' WIN'} (${over.why})</b>${live.saved?' · saved to runs\\'+live.saved:''} · B for a new battle`:'')+fol+
     (heli?`<br><b style="color:#ffffff">HELICOPTER</b> at x ${H.g[0].toFixed(0)} z ${H.g[1].toFixed(0)} w ${H.g[2].toFixed(0)} · height ${H.y.toFixed(0)} · its slice is turned <b>${Math.round(Math.acos(clamp(Math.abs(H.N[2]),0,1))*180/Math.PI)}°</b> from a flat W layer · view <b>${heliView()}</b> (Y) · CLICK a tank or ant to see as it · C cube · faint rings: off your slice (amber W+, blue W−)`:'')+
+    (viewMode==='stack'&&xwzFrom?`<br><b style="color:#7ff8ff">VIEW X · W · Z</b> — Y hidden: the whole battle in X, Z and W, with W up · Y goes back to the helicopter`:'')+
     (fu&&viewMode!=='stack'?`<br><b style="color:#7ff8ff">SEEING AS THIS ${fu.kind==='tank'?'TANK':'ANT'} — ${viewMode==='fps'?'FIRST PERSON':'OVER THE SHOULDER'}</b> · what's drawn solid is in its 3D slice · faint rings are things off its slice (amber W+, blue W−) · small window: the whole stack`:'');
   if(XS){ renderCross(st,fr); return; }
   if(heli) renderPOV(st,null,fr); else if(fu&&viewMode!=='stack') renderPOVB(st,fu,fr,null,vperiph,'s'); else { renderer.setViewport(0,0,innerWidth,innerHeight); renderer.render(scene,camera); }
@@ -426,7 +427,9 @@ function hYaw(a){ const c=Math.cos(a), s=Math.sin(a), e1=H.E1, e2=H.E2; H.E1=e1.
 function hLook4(b){ const c=Math.cos(b), s=Math.sin(b), e1=H.E1, n=H.N; H.E1=e1.map((x,i)=>c*x+s*n[i]); hOrtho(); }
 // Y: the three straight views — Y·X·Z (W hidden), Y·X·W (Z hidden), Y·Z·W (X hidden); swings the helicopter's slice to the next one
 const VIEWS3=[{n:2,name:'Y · X · Z'},{n:1,name:'Y · X · W'},{n:0,name:'Y · Z · W'}];
+// …and a fourth, X·W·Z (Y hidden): that is the 4D cube, the whole battle laid out in X, Z and W with W up and Y flattened.
 function heliViewNext(){ const a=H.N.map(Math.abs), m=Math.max(...a), cur=a.indexOf(m);
+  if(cur===0&&m>.97){ setView('stack'); xwzFrom=true; return; }
   let i=VIEWS3.findIndex(v=>v.n===cur); if(m>.97) i=(i+1)%3; const t=[0,0,0]; t[VIEWS3[i].n]=H.N[VIEWS3[i].n]>=0?1:-1; H.viewTo=t; H.viewName=VIEWS3[i].name; }
 function heliView(){ const a=H.N.map(Math.abs), m=Math.max(...a); return m>.97?VIEWS3.find(v=>v.n===a.indexOf(m)).name:'MIXED'; }
 function heliYou(){ return {p:[H.g[0],H.y,H.g[1],H.g[2]],N:H.N,E1:H.E1,hp:1}; }
@@ -442,7 +445,8 @@ function heliStep(dt){
   const want=[0,1,2].map(i=>(H.E1[i]*f+H.E2[i]*st)*sp); H.v=H.v.map((x,i)=>x+(want[i]-x)*Math.min(1,4*dt));
   H.g=H.g.map((x,i)=>x+H.v[i]*dt); H.g[0]=clamp(H.g[0],-540,540); const zl=runMap()&&(runMap().cross||runMap().square)?540:140; H.g[1]=clamp(H.g[1],-zl,zl); H.g[2]=clamp(H.g[2],-140,140);
   H.y=Math.max(gH(H.g)+6,Math.min(260,H.y+up*30*fast*dt)); }
-addEventListener('keydown',e=>{ hk[e.code]=true; if(e.code==='KeyY'&&viewMode==='heli'&&!e.repeat) heliViewNext(); }); addEventListener('keyup',e=>{ hk[e.code]=false; });
+let xwzFrom=false;
+addEventListener('keydown',e=>{ hk[e.code]=true; if(e.code==='KeyY'&&!e.repeat){ if(viewMode==='heli') heliViewNext(); else if(viewMode==='stack'&&xwzFrom){ xwzFrom=false; setView('heli'); } } }); addEventListener('keyup',e=>{ hk[e.code]=false; });
 renderer.domElement.addEventListener('wheel',e=>{ if(viewMode!=='heli') return; e.preventDefault(); hLook4(clamp(e.deltaY,-200,200)*.0012); },{passive:false});
 let hDrag=null;
 renderer.domElement.addEventListener('pointermove',e=>{ if(viewMode!=='heli'||!(e.buttons&1)) return; hYaw(e.movementX*.004); H.pitch=clamp(H.pitch-e.movementY*.003,-1.3,.4); });
@@ -716,7 +720,7 @@ function renderPOV(st,fu,fr,rect,rot=0,Vin=null){
 }
 // (views)
 const VIEWS=['stack','heli','fps','shoulder'], VNAME={stack:'◎ 4D CUBE',heli:'🚁 HELICOPTER',fps:'◉ FIRST PERSON',shoulder:'◉ OVER THE SHOULDER'};
-function setView(v){ viewMode=v; document.getElementById('viewB').textContent=VNAME[v]; controls.enabled=v!=='heli';
+function setView(v){ viewMode=v; if(v!=='stack') xwzFrom=false; document.getElementById('viewB').textContent=VNAME[v]; controls.enabled=v!=='heli';
   if((v==='fps'||v==='shoulder')&&followId==null) followNext();
   if(v==='heli'&&H.fresh!==false){ H.fresh=false; const st=stateAt(T); if(st&&followId!=null){ const u=st.foes.find(e=>e.id===followId); if(u){ H.g=[u.p[0]-40,u.p[2],u.p[3]]; } } } }
 function cycleView(){ setView(VIEWS[(VIEWS.indexOf(viewMode)+1)%VIEWS.length]); }
