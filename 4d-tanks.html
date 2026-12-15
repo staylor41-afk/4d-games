@@ -130,7 +130,7 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
 <div id="padkeys" class="hud keys" style="display:none">
 <b style="color:#50c878">PAD</b> &nbsp; <b>LS ↕</b> forward / reverse along line of sight &nbsp; <b>LS ↔</b> scroll look W−/W+ &nbsp; <b>RT</b> fire<br>
 <b>RS ↔</b> turn &nbsp; <b>RS ↕</b> aim up/down<br>
-<b>hold RB</b> spray paint &nbsp; <b>hold LT</b> LS aims like a pen &nbsp; <b>hold LB + RS</b> free look &nbsp; <b>D←→</b> step slice (tap ← side W view) &nbsp; <b>D↑↓</b> zoom<br>
+<b>hold RB</b> spray paint &nbsp; <b>hold LT</b> LS aims like a pen &nbsp; <b>hold LB + RS</b> free look &nbsp; <b>D←→</b> step slice (tap ← side W view) &nbsp; <b>D↑↓</b> zoom (BOX screens: tap ↑ swaps)<br>
 <b>A</b> jump &nbsp; <b>B</b> reset 4D look &nbsp; <b>Y</b> look into W &nbsp; <b>X</b> lock on / let go &nbsp; <b>R3</b> camera &nbsp; <b>MENU then Y</b> word mode &nbsp; <b>MENU then X</b> add hunter
 </div>
 <canvas id="compass" width="300" height="92"></canvas>
@@ -157,10 +157,10 @@ addEventListener('keydown',e=>{ if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaK
   <div style="margin:12px 0 7px;color:#c080ff">VIEW</div>
   <button class="viewBtn rideBtn" data-v="0">Y·X·Z</button><button class="viewBtn rideBtn" data-v="1">Y·X·W</button><button class="viewBtn rideBtn" data-v="2">Y·Z·W</button><button class="viewBtn rideBtn" data-v="3">X·W·Z</button>
   <div style="margin:12px 0 7px;color:#c080ff">SCREENS</div>
-  <button class="mBtn rideBtn" data-m="0">1</button><button class="mBtn rideBtn" data-m="2">2</button><button class="mBtn rideBtn" data-m="3">3</button><button class="mBtn rideBtn" data-m="4">4</button>
+  <button class="mBtn rideBtn" data-m="0">1</button><button class="mBtn rideBtn" data-m="1">BOX</button><button class="mBtn rideBtn" data-m="2">2</button><button class="mBtn rideBtn" data-m="3">3</button><button class="mBtn rideBtn" data-m="4">4</button>
   <div style="margin:12px 0 7px;color:#c080ff">ENEMIES</div>
   <button class="foeBtn rideBtn" id="foeBtn"></button>
-  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">B switches ride (pad: MENU then B) · D-PAD ←/→ view · D-PAD ↑ screens · D-PAD ↓ enemies · ESC / MENU resumes<br>MENU then X: add a hunter · MENU then Y: word mode · keyboard: Y next view · L screens</div>
+  <div style="margin-top:10px;font-size:10px;letter-spacing:1px;opacity:.8">B switches ride (pad: MENU then B) · D-PAD ←/→ view · D-PAD ↑ screens (in play: tap ↑ swaps the box) · D-PAD ↓ enemies · ESC / MENU resumes<br>MENU then X: add a hunter · MENU then Y: word mode · keyboard: Y next view · L screens · K swaps the box</div>
 </div>
 <style>.rideBtn{font:bold 13px 'Courier New',monospace;letter-spacing:2px;padding:7px 14px;margin:0 4px;cursor:pointer;background:#081226;color:#5a7ab0;border:1px solid #2a3a6a}
 .rideBtn.on{background:#0d3a4a;color:#7ff8ff;border-color:#7ff8ff;box-shadow:0 0 10px #3ecfcf88}</style>
@@ -278,10 +278,13 @@ function palW(w){ const t=clamp((w+F)/(2*F),0,1)*3, i=Math.min(2,Math.floor(t));
 //   screen ahead = where you look, screen right = your right, screen UP = the ground direction that is normally hidden.
 const VIEW={O:[0,0,0,0], e1:[1,0,0,0], eu:[0,1,0,0], e2:[0,0,1,0], n:[0,0,0,1], xw:false};
 // SCREENS (multi-view): 2, 3 or 4 bars side by side, each the same rider seen in a different straight view. VOVR = the panel being drawn.
-let VOVR=null, multiN=+(localStorage.getItem('4dtanks.screens')||0);
+// multiN 1 = BOX: your view fills the screen, X·W·Z sits in a box in the top right; boxSwap trades them (tap D-pad ↑ or K)
+let VOVR=null, multiN=+(localStorage.getItem('4dtanks.screens')??1), boxSwap=false;
+function boxSwapToggle(){ if(multiN!==1) return; boxSwap=!boxSwap; banner(boxSwap?'BIG: X · W · Z   ·   BOX: YOUR VIEW':'BIG: YOUR VIEW   ·   BOX: X · W · Z','#7ff8ff',1100); }
+const scrName=n=>n===1?'BOX (YOUR VIEW + X·W·Z IN THE CORNER, TAP D-PAD ↑ TO SWAP)':n?n+' SIDE BY SIDE (YOURS | '+MV[n].slice(1).map(i=>VNM[i].replace(/ /g,'')).join(' | ')+')':'1';
 const MV={2:[-1,3],3:[-1,1,3],4:[-1,1,2,3]}, VNM=['Y · X · Z','Y · X · W','Y · Z · W','X · W · Z'], VHID=['W HIDDEN','Z HIDDEN','X HIDDEN','Y HIDDEN'];   // -1: your own view, steered as always
-function multiStep(d=1){ const L=[0,2,3,4]; multiN=L[(L.indexOf(multiN)+d+L.length)%L.length]; localStorage.setItem('4dtanks.screens',multiN);
-  if(started) banner(multiN?`${multiN} SCREENS · YOUR VIEW  |  ${MV[multiN].slice(1).map(i=>VNM[i]).join('  |  ')}`:'ONE SCREEN','#7ff8ff',1400); try{ renderTMenu(); }catch(e){} }
+function multiStep(d=1){ const L=[0,1,2,3,4]; multiN=L[(L.indexOf(multiN)+d+L.length)%L.length]; localStorage.setItem('4dtanks.screens',multiN);
+  if(started) banner(multiN===1?'BOX · TAP D-PAD ↑ (OR K) TO SWAP':multiN?`${multiN} SCREENS · YOUR VIEW  |  ${MV[multiN].slice(1).map(i=>VNM[i]).join('  |  ')}`:'ONE SCREEN','#7ff8ff',1400); try{ renderTMenu(); }catch(e){} }
 let omTarget=null;     // animated snap for the 4D look angle (reset / flip)
 function P3(p){ const d=[p[0]-VIEW.O[0],p[1]-VIEW.O[1],p[2]-VIEW.O[2],p[3]-VIEW.O[3]];
   return [dot(d,VIEW.e1), dot(d,VIEW.eu), dot(d,VIEW.e2)]; }
@@ -313,10 +316,12 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const composerB = new EffectComposer(renderer);   // PERIPHERAL BANDS (see renderBands)
 composerB.addPass(new RenderPass(scene,camera)); composerB.addPass(new UnrealBloomPass(new THREE.Vector2(200,200), 0.85, 0.45, 0.18)); composerB.addPass(new OutputPass());
+const composerC = new EffectComposer(renderer);   // BOX: the small picture in the top right
+composerC.addPass(new RenderPass(scene,camera)); composerC.addPass(new UnrealBloomPass(new THREE.Vector2(200,200), 0.85, 0.45, 0.18)); composerC.addPass(new OutputPass());
 function fitComp(c,w,h){ if(c._w!==w||c._h!==h){ c._w=w; c._h=h; c.setSize(w,h); } }
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight); composer.setSize(typeof twoP!=='undefined'&&twoP?Math.floor(innerWidth/2):innerWidth,innerHeight); composer._w=composerB._w=0;
+  renderer.setSize(innerWidth,innerHeight); composer.setSize(typeof twoP!=='undefined'&&twoP?Math.floor(innerWidth/2):innerWidth,innerHeight); composer._w=composerB._w=composerC._w=0;
 });
 
 // ─── 4D hills: height is a function of (x, z, w) ───
@@ -1110,6 +1115,7 @@ function doAction(code){
     case 'KeyT': unlock(); player.xw=false; player.viewI=null; omTarget = 0; break;
     case 'KeyY': viewNext(player); break;
     case 'KeyL': multiStep(1); break;
+    case 'KeyK': boxSwapToggle(); break;
     case 'KeyB': if(paused) switchRide(player); break;
     case 'KeyX': toggleLock(); break;
     case 'KeyO': cyclePeriph(); break;
@@ -1128,7 +1134,7 @@ const TMENU=[
   {t:()=>'▶  PLAY',go:()=>start()},
   {t:()=>'WORD MODE — SPELL A WORD BY SHOOTING THE GIANT LETTERS',go:()=>{ start(); riddleToggle(); }},
   {t:()=>'ENEMIES: '+(enemiesOn?'ON':'OFF — JUST YOU AND THE 4D FIELD'),go:()=>toggleEnemies(),ch:()=>toggleEnemies()},
-  {t:()=>'SCREENS: '+(multiN?multiN+' SIDE BY SIDE (YOURS | '+MV[multiN].slice(1).map(i=>VNM[i].replace(/ /g,'')).join(' | ')+')':'1'),go:()=>multiStep(1),ch:d=>multiStep(d)},
+  {t:()=>'SCREENS: '+scrName(multiN),go:()=>multiStep(1),ch:d=>multiStep(d)},
   {t:()=>'TWO PLAYERS — SPLIT SCREEN (OR A ON A SECOND CONTROLLER)',go:()=>{ if(!started) start(); if(!twoP) joinP2(); }},
   {t:()=>'4D JET — A RUN DOWN A 4D CITY',go:()=>location.href='4d-jet.html'},
   {t:()=>'4D BLAST — A 4D FIRST-PERSON MAZE',go:()=>location.href='4d-blast.html'},
@@ -1198,7 +1204,10 @@ function pollPad(){
     if(!pressed(14)&&padPrev[14]&&PAD.dlDown!=null&&now-PAD.dlDown<=260&&started&&titleEl.style.display==='none') cyclePeriph();
     const holdL=pressed(14)&&PAD.dlDown!=null&&now-PAD.dlDown>260; if(!pressed(14)) PAD.dlDown=null;
     PAD.slide=(pressed(15)?1:0)-(holdL?1:0); }
-  PAD.zoom=(pressed(13)?1:0)-(pressed(12)?1:0);
+  { const now=performance.now(), box=multiN===1&&started&&titleEl.style.display==='none'&&!paused; if(edge(12)) PAD.duDown=now;
+    if(box&&!pressed(12)&&padPrev[12]&&PAD.duDown!=null&&now-PAD.duDown<=260) boxSwapToggle();
+    const holdU=pressed(12)&&(!box||(PAD.duDown!=null&&now-PAD.duDown>260)); if(!pressed(12)) PAD.duDown=null;
+    PAD.zoom=(pressed(13)?1:0)-(holdU?1:0); }
   PAD.fire=b(7)>.5;
   // A = jump. After A starts the game it must be released once before it can jump.
   if(!pressed(0)&&started&&titleEl.style.display==='none') padJumpArmed=true;
@@ -1957,28 +1966,44 @@ function singleFrame(dt,time){
   wasIn=inSlice; wasSpotted=spotted;
   preview = player.dead?null:laserPreview(player,enemy.dead?null:enemy);
   for(let i=beams.length-1;i>=0;i--){ beams[i].age+=dt; if(beams[i].age>.28) beams.splice(i,1); }
-  const L=multiN?null:bandLayout(0,innerWidth);
-  if(!multiN){ updateCamera(dt); drawWorld(time); drawPlume(); }
-  if(!multiN){ updateHUD(); drawLock(); }
+  const big=multiN===1&&!boxSwap||!multiN, L=big?bandLayout(0,innerWidth):null;
+  if(big){ updateCamera(dt); drawWorld(time); drawPlume(); }
+  if(big){ updateHUD(); drawLock(); }
   if(bannerT>0){ bannerT-=dt; if(bannerT<=0) bannerEl.style.opacity=0; }
   flashV*=Math.exp(-5*dt); flashEl.style.opacity=flashV*.35;
   for(const t of tanks) if(t.flashT>0) t.flashT-=dt;
   updateBlinkers(time);
   if(hitT>0){ hitT-=dt; if(hitT<=0){ hitEl.style.transition='opacity .25s'; hitEl.style.opacity=0; } }
-  if(multiN) renderMulti(dt,time); else { mvLabels(null); renderBands(L,time,'s'); }
+  if(multiN===1) renderBox(L,dt,time); else if(multiN) renderMulti(dt,time); else { mvLabels(null); renderBands(L,time,'s'); }
 }
 // SCREENS: draw the world once per bar, each through its own straight view of the same rider; HUD labels follow the first bar
 const mvEls=[];
-function mvLabels(list){ for(let i=0;i<4;i++){ let el=mvEls[i]; if(!el){ el=mvEls[i]=document.createElement('div');
+function mvLabels(list){ if(boxEl&&multiN!==1) boxEl.style.display='none'; for(let i=0;i<4;i++){ let el=mvEls[i]; if(!el){ el=mvEls[i]=document.createElement('div');
     el.style.cssText="position:fixed;top:58px;z-index:6;pointer-events:none;font:bold 13px 'Courier New',monospace;letter-spacing:3px;color:#7ff8ff;text-shadow:0 0 6px #000;padding:3px 8px;background:rgba(2,6,16,.6);border-left:2px solid #7ff8ff";
     document.body.appendChild(el); }
-  const L=list&&list[i]; el.style.display=L?'block':'none'; if(L){ el.style.left=(L.x+10)+'px'; el.innerHTML=`${L.name} <span style="color:#5a7ab0;font-size:10px">${L.hid}</span>`; } } }
+  const L=list&&list[i]; el.style.display=L?'block':'none'; if(L){ el.style.left=(L.x+10)+'px'; el.style.top=(L.top??58)+'px'; el.innerHTML=`${L.name} <span style="color:#5a7ab0;font-size:10px">${L.hid}</span>`; } } }
 function renderMulti(dt,time){ const ids=MV[multiN], n=ids.length, pw=Math.floor(innerWidth/n), h=innerHeight, labs=[];
   ids.forEach((vi,i)=>{ VOVR=vi<0?null:vi; updateView(); camera.aspect=pw/h; camera.updateProjectionMatrix();
     if(i===0) SX={x:0,w:pw};
     updateCamera(i?0:dt); drawWorld(time); drawPlume(); if(i===0){ updateHUD(); drawLock(); }
     setVP(i*pw,pw,h); fitComp(composer,pw,h); composer.render(); labs.push(vi<0?{x:i*pw,name:'YOUR VIEW',hid:viewIdx(player)>=0?VNM[viewIdx(player)]:'TURNED INTO 4D'}:{x:i*pw,name:VNM[vi],hid:VHID[vi]}); });
   renderer.setScissorTest(false); renderer.setViewport(0,0,innerWidth,innerHeight); VOVR=null; updateView(); mvLabels(labs); }
+// BOX: one view fills the screen, the other sits in a framed box in the top right (left of the W gauge)
+let boxEl=null;
+function renderBox(L,dt,time){ const W=innerWidth, H=innerHeight, bw=Math.round(Math.min(W*.3,H*.5)), bh=Math.round(bw*.62), bx=W-bw-90, by=12;
+  const yours={name:'YOUR VIEW',hid:viewIdx(player)>=0?VNM[viewIdx(player)]:'TURNED INTO 4D'}, xwz={name:VNM[3],hid:VHID[3]};
+  if(!boxSwap) renderBands(L,time,'s');
+  else { VOVR=3; updateView(); camera.aspect=W/H; camera.updateProjectionMatrix(); SX={x:0,w:W};
+    updateCamera(dt); drawWorld(time); drawPlume(); updateHUD(); lockEl.style.display='none';
+    setVP(0,W,H); fitComp(composer,W,H); composer.render(); }
+  // the box
+  VOVR=boxSwap?null:3; updateView(); camera.aspect=bw/bh; camera.updateProjectionMatrix(); updateCamera(0); drawWorld(time); drawPlume();
+  renderer.setScissorTest(true); renderer.setViewport(bx,H-by-bh,bw,bh); renderer.setScissor(bx,H-by-bh,bw,bh); fitComp(composerC,bw,bh); composerC.render();
+  renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); VOVR=null; updateView(); camera.aspect=(L?L.cw:W)/H; camera.updateProjectionMatrix(); updateCamera(0);
+  if(!boxEl){ boxEl=document.createElement('div'); boxEl.style.cssText="position:fixed;z-index:6;pointer-events:none;border:2px solid #7ff8ff;box-shadow:0 0 10px rgba(127,248,255,.45);box-sizing:border-box"; document.body.appendChild(boxEl); }
+  boxEl.style.display='block'; Object.assign(boxEl.style,{left:(bx-2)+'px',top:(by-2)+'px',width:(bw+4)+'px',height:(bh+4)+'px'});
+  const b=boxSwap?yours:xwz, m=boxSwap?xwz:yours;
+  mvLabels([{x:bx-8,name:b.name,hid:b.hid,top:by+bh+6}].concat(boxSwap?[{x:0,name:m.name,hid:m.hid}]:[])); }
 function frame(now){
   requestAnimationFrame(frame);
   const dt=clamp((now-last)/1000,0,.05); last=now;
