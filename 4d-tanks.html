@@ -643,6 +643,19 @@ const tanks=[player,...foes];
 function lookG(t){ const c=Math.cos(t.om), s=Math.sin(t.om); return [c*t.f[0]+s*t.a[0],0,c*t.f[2]+s*t.a[2],c*t.f[3]+s*t.a[3]]; }
 function lookN(t){ const c=Math.cos(t.om), s=Math.sin(t.om); return [-s*t.f[0]+c*t.a[0],0,-s*t.f[2]+c*t.a[2],-s*t.f[3]+c*t.a[3]]; }
 const tankCols=t=>[lookG(t),YH,t.s,lookN(t)];
+// JET STEERING (start menu): fly your tank like the 4D jet inside the X·W·Z slice. Heading = yaw ψ across X–Z and pitch θ into W.
+//   right stick ↔ turn, ↕ climb / dive in W · left stick ↕ forward / back, ↔ slide sideways. X·W·Z fills the screen, your own slice sits in the box.
+let jetSteer=localStorage.getItem('4dtanks.steer')==='jet';
+function setJetSteer(on){ jetSteer=on; localStorage.setItem('4dtanks.steer',on?'jet':'tank'); player.jetInit=false;
+  if(on){ if(multiN!==1){ multiN=1; localStorage.setItem('4dtanks.screens',1); } boxSwap=true; } else boxSwap=false;
+  if(started) banner(on?'JET STEERING IN X · W · Z':'TANK STEERING','#7ff8ff',1200); try{ renderTMenu(); }catch(e){} }
+function jetStep(t,dt,k){ const cl1=v=>clamp(v,-1,1);
+  if(!t.jetInit){ const g=norm(lookG(t)); t.jy=Math.atan2(g[2],g[0]); t.jp=Math.asin(clamp(g[3],-1,1)); t.jetInit=true; }
+  const yaw=cl1(k('KeyD')-k('KeyA')+PAD.turn), pit=cl1(k('ArrowUp')-k('ArrowDown')+PAD.el);
+  t.jy+=yaw*(isBike(t)?2.0:1.5)*dt; t.jp=clamp(t.jp+pit*1.1*dt,-1.35,1.35);
+  const cy=Math.cos(t.jy), sy=Math.sin(t.jy), cp=Math.cos(t.jp), sp=Math.sin(t.jp);
+  t.f=[cp*cy,0,cp*sy,sp]; t.s=[-sy,0,cy,0]; t.a=[-sp*cy,0,-sp*sy,cp]; t.om=0; t.viewTo=null; t.viewI=null; t.xw=false; t.el=.05; omTarget=null;
+  const side=cl1(k('KeyE')-k('KeyQ')+PAD.look); if(side) t.pos=add(t.pos,scl(t.s,side*(isBike(t)?14:10)*dt)); }
 function orthoTank(t){
   t.f=norm(gnd(t.f)); let s=gnd(t.s); s=norm(sub(s,scl(t.f,dot(s,t.f)))); let a=gnd(t.a);
   a=sub(a,scl(t.f,dot(a,t.f))); a=norm(sub(a,scl(s,dot(a,s)))); t.s=s; t.a=a;
@@ -1134,6 +1147,7 @@ const TMENU=[
   {t:()=>'▶  PLAY',go:()=>start()},
   {t:()=>'WORD MODE — SPELL A WORD BY SHOOTING THE GIANT LETTERS',go:()=>{ start(); riddleToggle(); }},
   {t:()=>'ENEMIES: '+(enemiesOn?'ON':'OFF — JUST YOU AND THE 4D FIELD'),go:()=>toggleEnemies(),ch:()=>toggleEnemies()},
+  {t:()=>'STEERING: '+(jetSteer?'JET IN X·W·Z (RS TURNS AND CLIMBS IN W, LS FLIES)':'TANK (YOUR OWN SLICE)'),go:()=>setJetSteer(!jetSteer),ch:()=>setJetSteer(!jetSteer)},
   {t:()=>'SCREENS: '+scrName(multiN),go:()=>multiStep(1),ch:d=>multiStep(d)},
   {t:()=>'TWO PLAYERS — SPLIT SCREEN (OR A ON A SECOND CONTROLLER)',go:()=>{ if(!started) start(); if(!twoP) joinP2(); }},
   {t:()=>'4D JET — A RUN DOWN A 4D CITY',go:()=>location.href='4d-jet.html'},
@@ -1145,11 +1159,12 @@ function renderTMenu(){ tmF=(tmF+TMENU.length)%TMENU.length; tmEl.innerHTML=TMEN
 function tmMove(d){ tmF+=d; renderTMenu(); }
 function tmGo(){ TMENU[tmF].go(); }
 function tmChange(d){ const m=TMENU[tmF]; if(m.ch) m.ch(d); }
+tmEl.addEventListener('mousemove',e=>{ const r=e.target.closest('.tm'); if(r&&+r.dataset.i!==tmF){ tmF=+r.dataset.i; renderTMenu(); } });   // the mouse moves the same single cursor
 titleEl.addEventListener('click',e=>{ const r=e.target.closest('.tm'); if(r){ tmF=+r.dataset.i; renderTMenu(); tmGo(); return; } start(); });
 renderTMenu();
 applyEnemies();
 document.getElementById('gReset').addEventListener('click',()=>{ omTarget=0; });
-function start(){ player.jumpHeld=true; padJumpArmed=false; titleEl.style.display='none'; if(!started){ started=true; initAudio(); banner('ENGAGE','#3ecfcf'); rec.begin({foes:foes.length}); } paused=false; }
+function start(){ if(jetSteer&&!started) setJetSteer(true); player.jumpHeld=true; padJumpArmed=false; titleEl.style.display='none'; if(!started){ started=true; initAudio(); banner('ENGAGE','#3ecfcf'); rec.begin({foes:foes.length}); } paused=false; }
 // ═══ RUN RECORDING (rec4d.js → F:\\4d-tanks\\runs\\tanks_<date>.json). Each frame: you + every tank + the view slice. ═══
 const rec=Rec4D('tanks');
 const recSnap=()=>({lock:lockT?lockT.label||'':null,you:{p:player.pos,f:player.f,s:player.s,aim:player.aim,hp:player.hp,dead:player.dead},view:{O:VIEW.O,e1:VIEW.e1,e2:VIEW.e2,n:VIEW.n},
@@ -1214,10 +1229,11 @@ function pollPad(){
   PAD.jump=padJumpArmed&&pressed(0);
   if(twoP&&CUR===C2&&(!started||titleEl.style.display!=='none')){ if(edge(0)||edge(9)) start(); }
   else if(!started||titleEl.style.display!=='none'){
-    const now=performance.now(), ud=(pressed(12)?-1:0)+(pressed(13)?1:0)+(Math.abs(ly)>.55?Math.sign(ly):0), lr=(pressed(14)?-1:0)+(pressed(15)?1:0)+(Math.abs(lx)>.55?Math.sign(lx):0);
-    if((ud||lr)&&now>(PAD.navT||0)){ PAD.navT=now+(PAD.navHeld?150:330); PAD.navHeld=true; if(ud) tmMove(ud); else tmChange(lr); }
+    const now=performance.now(), sy=Math.abs(ly)>.55&&Math.abs(ly)>=Math.abs(lx), sx=Math.abs(lx)>.55&&Math.abs(lx)>Math.abs(ly),   // the stick counts only along its stronger direction
+      ud=(pressed(12)?-1:0)+(pressed(13)?1:0)+(sy?Math.sign(ly):0), lr=(pressed(14)?-1:0)+(pressed(15)?1:0)+(sx?Math.sign(lx):0);
+    if((ud||lr)&&now>(PAD.navT||0)){ PAD.navT=now+(PAD.navHeld?170:480); PAD.navHeld=true; if(Math.abs(ud)>=Math.abs(lr)&&ud) tmMove(Math.sign(ud)); else if(lr) tmChange(Math.sign(lr)); }
     if(!ud&&!lr){ PAD.navHeld=false; PAD.navT=0; }
-    if(edge(0)) tmGo(); else if(edge(9)) start(); else if(edge(3)){ start(); riddleToggle(); } else if(edge(2)) location.href='4d-jet.html'; else if(edge(5)) location.href='4d-blast.html'; else if(edge(4)) location.href='4d-viewer.html'; else if(edge(7)) location.href='4d-viewer.html#live'; }
+    if(edge(0)) tmGo(); else if(edge(9)) start(); }   // one cursor: A acts on the line it is on, START plays — nothing else jumps away
   else if(paused&&edge(14)) viewNext(player,-1);   // MENU then D-pad ←/→: view
   else if(paused&&edge(15)) viewNext(player,1);
   else if(paused&&edge(13)) toggleEnemies();
@@ -1293,6 +1309,9 @@ function updateBlinkers(time){
   const inSlice=Math.abs(hid(T.pos))<T.half;
   const on=Math.floor(time*3)%2===0;                    // car-indicator blink, ~1.5 Hz
   if(inSlice){ bEl.L.style.opacity=bEl.R.style.opacity=.12; bEl.M.innerHTML=`● ${T.lbl} IN SLICE`; }
+  else if(jetSteer&&P.jetInit){ // jet steering: say how far to climb or dive in W to point at it
+    const want=Math.atan2(v[3],Math.hypot(v[0],v[2])), d=want-P.jp, deg=Math.abs(d*57.3).toFixed(0);
+    bEl.L.style.opacity=bEl.R.style.opacity=.12; bEl.M.innerHTML=`RS ${d>0?'↑ CLIMB':'↓ DIVE'} ${deg}° IN W TO ${T.lbl}`; }
   else { const right=dOm>0, deg=Math.abs(dOm*57.3).toFixed(0);
     bEl.L.style.opacity=!right&&on?1:.12; bEl.R.style.opacity=right&&on?1:.12;
     bEl.M.innerHTML=`${right?'':'◀ '}LS ${deg}° INTO 4D TO ${T.lbl}${right?' ▶':''}`; }
@@ -1468,11 +1487,12 @@ function updatePlayer(dt){
     t.ay=clamp((t.ay||0)+ax*.45*dt,-.6,.6);
     t.el=clamp(t.el+ay*.35*dt,-.75,1.1);
   } else if(t.ay){ t.ay*=Math.exp(-6*dt); if(Math.abs(t.ay)<.002) t.ay=0; }
-  const turn=drawing||lockT?0:cl1(k('KeyD')-k('KeyA')+PAD.turn);
+  const jet=jetSteer&&!drawing&&!lockT; if(!jet) t.jetInit=false;
+  const turn=drawing||lockT||jet?0:cl1(k('KeyD')-k('KeyA')+PAD.turn);
   if(turn){ const g=lookG(t); rotInPlane(norm(g),t.s.slice(),turn*(isBike(t)?2.3:1.7)*dt,t.f,t.s,t.a); }
   orthoTank(t);
   // left stick ↔ / Q-E: scroll where you look into the 4th dimension
-  const scroll=lockT?0:cl1(k('KeyE')-k('KeyQ')+k('ArrowRight')-k('ArrowLeft')+PAD.look);
+  const scroll=lockT||jet?0:cl1(k('KeyE')-k('KeyQ')+k('ArrowRight')-k('ArrowLeft')+PAD.look);
   if(lockT){ omTarget=null; lockStep(t,dt); }
   if(scroll){ t.om+=scroll*1.1*dt; omTarget=null; t.viewI=null; }
   else if(omTarget!==null){ let d=omTarget-t.om; t.om+=d*Math.min(1,dt*6); if(Math.abs(d)<.002){ t.om=omTarget; omTarget=null; } }
@@ -1483,6 +1503,7 @@ function updatePlayer(dt){
       const R=x=>{ const xn=dot(x,n), xt=dot(x,tp); return add(x,add(scl(n,xn*cs-xt*sn),scl(tp,xn*sn+xt*cs))); };
       t.f=R(t.f); t.s=R(t.s); t.a=R(t.a); orthoTank(t); } } }
   t.om=Math.atan2(Math.sin(t.om),Math.cos(t.om));
+  if(jet) jetStep(t,dt,k);
   // drive along the aimed path — through X, Z and W together
   const drive=drawing?0:cl1(k('KeyW')-k('KeyS')+PAD.drive), slide=cl1(k('KeyC')-k('KeyZ')+PAD.slide);
   const g=norm(lookG(t)), n=norm(lookN(t));
@@ -1498,7 +1519,7 @@ function updatePlayer(dt){
     t.vy-=GRAV*dt; t.pos[1]+=t.vy*dt;
     if(t.pos[1]<=t.sup && t.vy<=0){ t.pos[1]=t.sup; t.air=false; if(t.vy<-6){ rumble(.5,.3,120); snd('thud',.5); } t.vy=0; }
   } else t.pos[1]=t.sup;
-  if(!lockT) t.el=clamp(t.el+cl1(k('ArrowUp')-k('ArrowDown')+PAD.el)*.7*dt,-.75,1.1);   // down to ~43° for shooting off hills / mid-jump
+  if(!lockT&&!jet) t.el=clamp(t.el+cl1(k('ArrowUp')-k('ArrowDown')+PAD.el)*.7*dt,-.75,1.1);   // down to ~43° for shooting off hills / mid-jump
   playerAim(t);
   if(t.hp<t.maxHp){ t.regenT=(t.regenT||0)+dt; if(t.regenT>=REGEN_S){ t.hp++; t.regenT=0; banner('+1 HULL (REPAIR)','#5f8',900); } } else t.regenT=0;
   t.cool-=dt;
@@ -1515,7 +1536,12 @@ function updateView(){
   if(player.dead) return;
   const t=player;
   let e1=norm(lookG(t)), e2=t.s.slice(), nn=norm(lookN(t)), xw=!!t.xw;
-  if(VOVR!=null){ // a multi-view panel: turn your own frame the short way until the hidden direction is that panel's axis
+  if(VOVR===3){ // the X·W·Z panel: a steady frame, +W always straight up; ahead/right follow your heading (right stick), not your 4D look
+    const flat=v=>[v[0],0,v[2],0];
+    let a=flat(t.f); if(len(a)<.2) a=flat(lookG(t)); if(len(a)<.2) a=[1,0,0,0]; e1=norm(a);
+    let b=flat(t.s); b=sub(b,scl(e1,dot(b,e1))); if(len(b)<.2){ const q=[-e1[2],0,e1[0],0]; b=dot(q,t.s)>=0?q:scl(q,-1); } e2=norm(b);
+    nn=[0,0,0,1]; xw=true; }
+  else if(VOVR!=null){ // a multi-view panel: turn your own frame the short way until the hidden direction is that panel's axis
     const k=VOVR===3?3:[3,2,0][VOVR], T=[0,0,0,0]; T[k]=nn[k]>=0?1:-1; const c=clamp(dot(nn,T),-1,1);
     if(c<.99999){ const tp=norm(sub(T,scl(nn,c))), a=Math.acos(c), cs=Math.cos(a)-1, sn=Math.sin(a), n0=nn.slice();
       const Rt=x=>{ const xn=dot(x,n0), xt=dot(x,tp); return add(x,add(scl(n0,xn*cs-xt*sn),scl(tp,xn*sn+xt*cs))); };
@@ -1573,7 +1599,16 @@ function drawWorld(time){
   faces.n=0; solid.n=0; ghost.n=0;
   const n=VIEW.n;
   if(VIEW.xw&&!player.dead){ const B=[]; for(let i=0;i<8;i++) B.push(P3([i&1?F:-F,player.pos[1],i&2?F:-F,i&4?F:-F]));   // X·W·Z: the edges of the field
-    for(let i=0;i<8;i++) for(const b of [1,2,4]) if(!(i&b)) solid.seg(B[i],B[i|b],b===4?PAL[3]:PAL[1],.5); }
+    for(let i=0;i<8;i++) for(const b of [1,2,4]) if(!(i&b)) solid.seg(B[i],B[i|b],b===4?PAL[3]:PAL[1],.5);
+    // a faint floor grid at your own W level, so up (+W) and down (−W) read at a glance
+    const py=player.pos[1], pw=player.pos[3];
+    for(let k=-F;k<=F;k+=20){ solid.seg(P3([k,py,-F,pw]),P3([k,py,F,pw]),PAL[1],k?.16:.3); solid.seg(P3([-F,py,k,pw]),P3([F,py,k,pw]),PAL[1],k?.16:.3); }
+    // drop lines from nearby blocks and tanks to that floor: how far above or below you each one is in W
+    for(const o of obstacles){ if(o.type!=='box') continue; const c=o.c; if(Math.abs(c[0]-player.pos[0])>70||Math.abs(c[2]-player.pos[2])>70||Math.abs(c[3]-pw)<2) continue;
+      if(Math.abs(hid(c))>o.cols.reduce((a,v)=>a+Math.abs(dot(v,n)),0)) continue;
+      const q=[c[0],py,c[2],c[3]]; solid.seg(P3(q),P3([c[0],py,c[2],pw]),o.col,.35); }
+    for(const t of tanks){ if(t.dead||t===player||Math.abs(hid(t.pos))>H*2) continue; const q=[t.pos[0],py,t.pos[2],t.pos[3]];
+      solid.seg(P3(q),P3([q[0],py,q[2],pw]),t.col,.7); } }
   for(const o of obstacles){
     if(o.type==='box'){
       const d=hid(o.c), rad=o.cols.reduce((a,c)=>a+Math.abs(dot(c,n)),0), gap=Math.abs(d)-rad;
